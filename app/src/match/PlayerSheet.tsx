@@ -19,12 +19,12 @@ export function PlayerSheet({ id, onClose }: { id: number | null; onClose: () =>
       <Pressable style={s.back} onPress={onClose} accessibilityLabel="סגירה" />
       <View style={[s.sheet, { paddingBottom: bottom + 10 }]}>
         <View style={s.bar} />
-        <View style={s.head}><Face id={p?.athleteId} size={64} /><View style={{ flex: 1, gap: 2 }}><T size={18} w={600}>{p?.name}</T><T size={13} color={C.dim}>{[team.name, l?.formation?.name ?? l?.position?.name].filter(Boolean).join(' · ')}</T></View><Rating r={l?.ranking} /></View>
+        <View style={s.head}><Face id={p?.athleteId} size={64} /><View style={{ flex: 1, gap: 2 }}><T size={15.5} w={600}>{p?.name}</T><T size={11} color={C.dim}>{[team.name, l?.formation?.name ?? l?.position?.name].filter(Boolean).join(' · ')}</T></View><Rating r={l?.ranking} /></View>
         <ScrollView style={{ flexShrink: 1 }}>
           {l?.heatMap ? <Image source={l.heatMap} style={s.heat} contentFit="contain" transition={150} accessibilityLabel="מפת חום" /> : null}
           {stats.map((x) => <Line key={`${x.type}${x.name}`} label={x.name} value={ltr(x.value.replace(/׳/g, "'"))} />)}
         </ScrollView>
-        {p?.athleteId ? <Press onPress={() => { onClose(); openPlayer(p.athleteId); }} style={s.full}><T size={15} w={600}>לכל הפרטים</T></Press> : null}
+        {p?.athleteId ? <Press onPress={() => { onClose(); openPlayer(p.athleteId); }} style={s.full}><T size={13} w={600}>לכל הפרטים</T></Press> : null}
       </View>
     </Modal>
   );

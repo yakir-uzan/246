@@ -6,7 +6,7 @@ import { api } from '../../src/api/client';
 import { useLive } from '../../src/api/useLive';
 import type { Athlete, AthleteAnswer, CareerTable } from '../../src/api/types';
 import { shortDay, teamHex } from '../../src/lib/game';
-import { openGame, openTeam } from '../../src/ui/games';
+import { openGame, openLeague, openTeam } from '../../src/ui/games';
 import { Box, Crest, Face, Hero, LeagueMark, Line, PageHead, Pills, Press } from '../../src/ui/kit';
 import { State } from '../../src/ui/State';
 import { TabScroll } from '../../src/ui/TabScroll';
@@ -26,7 +26,7 @@ export default function PlayerScreen() {
   return (
     <TabScroll tab={tab} roof={`${teamHex(club?.color)}aa`} head={<Hero color={teamHex(club?.color)} title="">
         <Face id={a.id} size={96} rw={3} ring="#ffffff" />
-        <T size={22} w={600} center>{a.name}</T>
+        <T size={19} w={600} center>{a.name}</T>
         <T color="#ffffffcc" center>{[a.formationPosition?.name ?? a.position?.name, a.jerseyNum && a.jerseyNum > 0 ? `מספר ${a.jerseyNum}` : ''].filter(Boolean).join(' · ')}</T>
         {club ? <Press onPress={() => openTeam(club.id)} style={s.club}><Crest id={club.id} size={24} /><T w={500}>{club.name}</T></Press> : null}
       </Hero>} bar={<Pills items={tabs} value={tab} onChange={setTab} />}>
@@ -44,13 +44,13 @@ function Info({ a }: { a: Athlete }) {
         {a.contractUntil && !a.contractUntil.startsWith('0001') ? <Line label="חוזה עד" value={ltr(`${new Date(a.contractUntil).getMonth() + 1}/${new Date(a.contractUntil).getFullYear()}`)} /> : null}
         {a.nationalTeamStatsText ? <Line label="נבחרת" value={a.nationalTeamStatsText} onPress={a.nationalTeamId ? () => openTeam(a.nationalTeamId as number) : undefined} /> : null}
       </Box>
-      {a.shortBio ? <Box title="על השחקן"><Press onPress={() => setMore(!more)} style={{ padding: 12 }}><T lh={21} numberOfLines={more ? undefined : 6}>{a.shortBio}</T></Press></Box> : null}
+      {a.shortBio ? <Box title="על השחקן"><Press onPress={() => setMore(!more)} style={{ padding: 12 }}><T lh={18} numberOfLines={more ? undefined : 6}>{a.shortBio}</T></Press></Box> : null}
     </>
   );
 }
 function Season({ a }: { a: Athlete }) {
   return <>{(a.highlightStats ?? []).map((h) => (
-    <Box key={`${h.competitionId}${h.name}`} title={h.name}><View style={s.grid}>{h.stats.map((x) => <View key={`${x.type}${x.name}`} style={s.cell}><T size={19} w={600}>{ltr(x.value)}</T><T size={12} lh={15} color={C.dim} center>{x.name}</T></View>)}</View></Box>
+    <Box key={`${h.competitionId}${h.name}`} title={h.name}><View style={s.grid}>{h.stats.map((x) => <View key={`${x.type}${x.name}`} style={s.cell}><T size={16.5} w={600}>{ltr(x.value)}</T><T size={10.5} lh={13} color={C.dim} center>{x.name}</T></View>)}</View></Box>
   ))}</>;
 }
 /* The answer names these by number only (football: checked against real goals, cards and minutes). */
@@ -59,8 +59,8 @@ function Last({ a }: { a: Athlete }) {
   return <Box title="משחקים אחרונים">{(a.lastMatches?.games ?? []).map(({ game: g, played, relatedCompetitor, athleteStats }, i) => {
     const home = g.homeCompetitor.id === relatedCompetitor, us = home ? g.homeCompetitor : g.awayCompetitor, them = home ? g.awayCompetitor : g.homeCompetitor, x = us.score ?? 0, y = them.score ?? 0;
     return <Press key={g.id} onPress={() => openGame(g.id)} style={[s.match, !i && { borderTopWidth: 0 }]}>
-      <View style={s.vs}><T size={12.5} color={C.dim} style={{ width: 40 }}>{ltr(shortDay(g.startTime))}</T><Crest id={them.id} size={26} /><View style={{ flex: 1 }}><T>{them.name}</T><T size={12} color={C.dim}>{g.competitionDisplayName}</T></View><View style={[s.res, { backgroundColor: x > y ? C.green : x < y ? C.red : '#5c676b' }]}><T size={13} w={700}>{ltr(`${x}-${y}`)}</T></View></View>
-      {played ? <View style={s.stats}>{(athleteStats ?? []).filter((v) => v.value && v.type !== undefined && MATCH[v.type]).map((v) => <View key={v.type} style={{ alignItems: 'center', flex: 1 }}><T size={14} w={600}>{ltr(v.value)}</T><T size={11.5} color={C.dim} center numberOfLines={1}>{MATCH[v.type as number]}</T></View>)}</View> : <T size={12.5} color={C.dim} style={{ paddingStart: 40 }}>לא שיחק</T>}
+      <View style={s.vs}><T size={11} color={C.dim} style={{ width: 40 }}>{ltr(shortDay(g.startTime))}</T><Crest id={them.id} size={26} /><View style={{ flex: 1 }}><T>{them.name}</T><T size={10.5} color={C.dim}>{g.competitionDisplayName}</T></View><View style={[s.res, { backgroundColor: x > y ? C.green : x < y ? C.red : '#5c676b' }]}><T size={11} w={700}>{ltr(`${x}-${y}`)}</T></View></View>
+      {played ? <View style={s.stats}>{(athleteStats ?? []).filter((v) => v.value && v.type !== undefined && MATCH[v.type]).map((v) => <View key={v.type} style={{ alignItems: 'center', flex: 1 }}><T size={12} w={600}>{ltr(v.value)}</T><T size={10} color={C.dim} center numberOfLines={1}>{MATCH[v.type as number]}</T></View>)}</View> : <T size={11} color={C.dim} style={{ paddingStart: 40 }}>לא שיחק</T>}
     </Press>;
   })}</Box>;
 }
@@ -71,23 +71,23 @@ function CareerRows({ t, title, legend }: { t: CareerTable; title?: string; lege
   if (!t.rows.length) return null;
   return (
     <View>
-      {title ? <T size={13} w={500} style={{ paddingHorizontal: 12, paddingTop: 10 }}>{title}</T> : null}
-      <View style={s.tr}><View style={{ flex: 1 }} />{t.columns.slice(0, 5).map((c, i) => <T key={c.num} size={11} lh={13} color={C.dim} center numberOfLines={2} style={s.num}>{c.name ?? legend[i] ?? ''}</T>)}</View>
-      {t.rows.map((r) => <View key={`${r.entityId}${r.title}`} style={[s.tr, s.sep]}><T size={13} lh={16} style={{ flex: 1 }}>{r.title}</T>{t.columns.slice(0, 5).map((c, i) => <T key={c.num} size={13.5} center style={s.num}>{ltr((r.values.find((v) => v.columnNum === c.num) ?? r.values[i])?.value ?? '-')}</T>)}</View>)}
+      {title ? <T size={11} w={500} style={{ paddingHorizontal: 12, paddingTop: 10 }}>{title}</T> : null}
+      <View style={s.tr}><View style={{ flex: 1 }} />{t.columns.slice(0, 5).map((c, i) => <T key={c.num} size={10} lh={11} color={C.dim} center numberOfLines={2} style={s.num}>{c.name ?? legend[i] ?? ''}</T>)}</View>
+      {t.rows.map((r) => <View key={`${r.entityId}${r.title}`} style={[s.tr, s.sep]}><T size={11} lh={14} style={{ flex: 1 }}>{r.title}</T>{t.columns.slice(0, 5).map((c, i) => <T key={c.num} size={12} center style={s.num}>{ltr((r.values.find((v) => v.columnNum === c.num) ?? r.values[i])?.value ?? '-')}</T>)}</View>)}
     </View>
   );
 }
 function Moves({ a, all }: { a: Athlete; all: AthleteAnswer }) {
   const names = new Map((all.competitors ?? []).map((c) => [c.id, c.name]));
-  return <Box title="העברות">{(a.transfers ?? []).map((m, i) => <Press key={i} onPress={() => openTeam(m.competitorId)} style={[s.move, !i && { borderTopWidth: 0 }]}><Crest id={m.competitorId} size={32} /><View style={{ flex: 1 }}><T>{names.get(m.competitorId) ?? ''}</T><T size={12.5} color={C.dim}>{[ltr(`${new Date(m.date).getMonth() + 1}/${new Date(m.date).getFullYear()}`), m.transferTitle].filter(Boolean).join(' · ')}</T></View>{m.price ? <T w={600}>{ltr(m.price)}</T> : null}</Press>)}</Box>;
+  return <Box title="העברות">{(a.transfers ?? []).map((m, i) => <Press key={i} onPress={() => openTeam(m.competitorId)} style={[s.move, !i && { borderTopWidth: 0 }]}><Crest id={m.competitorId} size={32} /><View style={{ flex: 1 }}><T>{names.get(m.competitorId) ?? ''}</T><T size={11} color={C.dim}>{[ltr(`${new Date(m.date).getMonth() + 1}/${new Date(m.date).getFullYear()}`), m.transferTitle].filter(Boolean).join(' · ')}</T></View>{m.price ? <T w={600}>{ltr(m.price)}</T> : null}</Press>)}</Box>;
 }
 function Cups({ a }: { a: Athlete }) {
-  return <>{(a.trophies?.categories ?? []).map((c) => <Box key={c.name} title={`תארים - ${c.name}`}>{c.trophies.map((t, i) => <View key={`${t.competitionId}${t.name}`} style={[s.move, !i && { borderTopWidth: 0 }]}><LeagueMark id={t.competitionId} size={32} /><View style={{ flex: 1 }}><T>{t.displayName ?? t.name}</T><T size={12.5} lh={16} color={C.dim}>{(t.stats?.rows ?? []).map((r) => [r.title, r.secondaryTitle ? ltr(r.secondaryTitle) : ''].filter(Boolean).join(' ')).join(', ')}</T></View><T size={18} w={600}>{t.count}</T></View>)}</Box>)}</>;
+  return <>{(a.trophies?.categories ?? []).map((c) => <Box key={c.name} title={`תארים - ${c.name}`}>{c.trophies.map((t, i) => <Press key={`${t.competitionId}${t.name}`} role="link" onPress={() => openLeague(t.competitionId)} style={[s.move, !i && { borderTopWidth: 0 }]}><LeagueMark id={t.competitionId} size={32} /><View style={{ flex: 1 }}><T>{t.displayName ?? t.name}</T><T size={11} lh={14} color={C.dim}>{(t.stats?.rows ?? []).map((r) => [r.title, r.secondaryTitle ? ltr(r.secondaryTitle) : ''].filter(Boolean).join(' ')).join(', ')}</T></View><T size={15.5} w={600}>{t.count}</T></Press>)}</Box>)}</>;
 }
 const s = StyleSheet.create({
   club: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: '#ffffff1f' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 12, rowGap: 16 }, cell: { width: '33.33%', alignItems: 'center', gap: 3, paddingHorizontal: 6 },
-  match: { paddingHorizontal: 12, paddingVertical: 11, gap: 9, borderTopWidth: 1.5, borderColor: C.line }, vs: { flexDirection: 'row', alignItems: 'center', gap: 8 }, res: { borderRadius: 7, minWidth: 48, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 3 }, stats: { flexDirection: 'row' },
-  tr: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40, paddingHorizontal: 12 }, sep: { borderTopWidth: 1.5, borderColor: C.line }, num: { width: 46 },
-  move: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 58, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1.5, borderColor: C.line },
+  match: { paddingHorizontal: 12, paddingVertical: 11, gap: 9, borderTopWidth: 1, borderColor: C.line }, vs: { flexDirection: 'row', alignItems: 'center', gap: 8 }, res: { borderRadius: 7, minWidth: 48, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 3 }, stats: { flexDirection: 'row' },
+  tr: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40, paddingHorizontal: 12 }, sep: { borderTopWidth: 1, borderColor: C.line }, num: { width: 46 },
+  move: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 58, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderColor: C.line },
 });

@@ -48,21 +48,21 @@ export function Stage({ g }: { g: Game }) {
     : done ? (old ? <State compact mood="empty" title="אין תקציר למשחק הזה" /> : <State compact mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
     : site ? <State compact mood="live" title="השידור באתר של הערוץ" action={site} /> : <State compact mood="link" title="מחכים לשידור" note="כשייפתח שידור רשמי הוא יעלה כאן" />;
   return (
-    <View style={[s.box, size === 'in' ? undefined : { aspectRatio: undefined, height: win.height }]}>
+    <View style={[s.box, { height: size === 'in' ? (win.width * 9) / 16 : win.height }]}>
       {v ? (
         <>
           <Image source={v.image} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000059' }]} />
           <Press label={done ? 'תקציר המשחק' : 'שידור רשמי'} onPress={start} style={s.play}><Play size={30} color="#000" /></Press>
-          <View style={s.low}><T size={13.5}>{blocked ? 'הווידאו נפתח בדף שלו' : done ? 'תקציר המשחק' : 'שידור רשמי'}</T><T size={12} color="#ffffffb0" numberOfLines={1} style={{ flexShrink: 1 }}>{v.owner}</T></View>
+          <View style={s.low}><T size={12}>{blocked ? 'הווידאו נפתח בדף שלו' : done ? 'תקציר המשחק' : 'שידור רשמי'}</T><T size={10.5} color="#ffffffb0" numberOfLines={1} style={{ flexShrink: 1 }}>{v.owner}</T></View>
         </>
       ) : wait}
-      <View pointerEvents="none" style={s.top}>{c ? <ChannelChip c={c} h={26} /> : <View />}{live ? <View style={s.live}><View style={s.dot} /><T size={12.5} w={700}>שידור חי</T></View> : null}</View>
-      {play && v ? <Player src={v.play} onError={() => { setPlay(false); setBlocked(true); }} /> : null}
+      <View pointerEvents="none" style={s.top}>{c ? <ChannelChip c={c} h={26} /> : <View />}{live ? <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View> : null}</View>
+      {play && v ? <Player src={v.play} image={v.image} onError={() => { setPlay(false); setBlocked(true); }} /> : null}
     </View>
   );
 }
 const s = StyleSheet.create({
-  box: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#05080a', overflow: 'hidden' },
+  box: { width: '100%', backgroundColor: '#05080a', overflow: 'hidden' },
   top: { position: 'absolute', top: 11, start: 12, end: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   low: { position: 'absolute', bottom: 10, start: 12, end: 12, flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   live: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red, borderRadius: 7, paddingHorizontal: 9, paddingVertical: 3 }, dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#fff' },

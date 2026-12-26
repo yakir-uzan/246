@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../../src/api/client';
@@ -15,10 +15,10 @@ import { PlayerSheet } from '../../src/match/PlayerSheet';
 import { makeCtx, MatchCtx } from '../../src/match/shared';
 import { Stats } from '../../src/match/Stats';
 import { picks, usePicks } from '../../src/store/picks';
-import { openLeague, openTeam, Score } from '../../src/ui/games';
+import { openLeague, openTeam, said, Score } from '../../src/ui/games';
 import { Box, Crest, IconButton, PageHead, Pills, Press } from '../../src/ui/kit';
 import { State } from '../../src/ui/State';
-import { Star } from '../../src/ui/Icon';
+import { Share as ShareIcon, Star } from '../../src/ui/Icon';
 import { LeagueTable } from '../../src/ui/Standings';
 import { TabScroll } from '../../src/ui/TabScroll';
 import { T } from '../../src/ui/T';
@@ -42,20 +42,20 @@ export default function MatchScreen() {
   return (
     <MatchCtx.Provider value={ctx}>
       <TabScroll full={big} tab={now} head={<View><Glow home={teamHex(g.homeCompetitor.color)} away={teamHex(g.awayCompetitor.color)} x="42%" />
-            <PageHead title={g.competitionDisplayName ?? ''} sub={g.stageName ?? (g.roundNum ? `${g.roundName ?? 'מחזור'} ${g.roundNum}` : ' ')}
-              right={<IconButton label={starred ? 'הסרה מהמשחקים שלי' : 'הוספה למשחקים שלי'} selected={starred} onPress={() => { picks.game(g.id); void remind(g, !starred); }}><Star on={starred} size={24} /></IconButton>} />
-            <View style={s.head}><Side c={g.homeCompetitor} /><View style={s.mid}><T size={13} color={C.dim}>{ltr(shortDay(g.startTime))}</T><Score g={g} size={32} w={600} /><Status g={g} /></View><Side c={g.awayCompetitor} /></View>
+            <PageHead onTitle={() => openLeague(g.competitionId)} title={(g.competitionDisplayName ?? '').replace(` - ${g.stageName}`, '')} sub={g.stageName ?? (g.roundNum ? `${g.roundName ?? 'מחזור'} ${g.roundNum}` : ' ')}
+              right={<View style={{ flexDirection: 'row' }}><IconButton label="שיתוף" onPress={() => { void Share.share({ message: said(g) }).catch(() => {}); }}><ShareIcon size={23} sw={1.9} /></IconButton><IconButton label={starred ? 'הסרה מהמשחקים שלי' : 'הוספה למשחקים שלי'} selected={starred} onPress={() => { picks.game(g.id); void remind(g, !starred); }}><Star on={starred} size={23} /></IconButton></View>} />
+            <View style={s.head}><Side c={g.homeCompetitor} /><View style={s.mid}><T size={11.5} lh={16} color={C.dim}>{ltr(shortDay(g.startTime))}</T><Score g={g} size={27} w={600} /><Status g={g} /></View><Side c={g.awayCompetitor} /></View>
           </View>} bar={<><Stage g={g} />{big ? null : <Pills items={tabs} value={now} onChange={setTab} />}</>}>
         {now === 'info' ? <Details /> : now === 'line' ? <Lineups /> : now === 'box' ? <BoxScore /> : now === 'stats' ? <Stats /> : now === 'h2h' ? <Meetings />
-              : <Box><Press onPress={() => openLeague(g.competitionId)} style={s.toLeague}><T w={500}>{g.competitionDisplayName}</T><T size={13} color={C.blue}>לדף הליגה</T></Press><LeagueTable id={g.competitionId} sport={g.sportId} mark={[g.homeCompetitor.id, g.awayCompetitor.id]} /></Box>}
+              : <Box><Press onPress={() => openLeague(g.competitionId)} style={s.toLeague}><T w={500}>{g.competitionDisplayName}</T><T size={11} color={C.blue}>לדף הליגה</T></Press><LeagueTable id={g.competitionId} sport={g.sportId} mark={[g.homeCompetitor.id, g.awayCompetitor.id]} /></Box>}
       </TabScroll>
       <PlayerSheet id={who} onClose={() => setWho(null)} />
     </MatchCtx.Provider>
   );
 }
-const Side = ({ c }: { c: Competitor }) => <Press onPress={() => openTeam(c.id)} label={c.name} style={{ flex: 1, alignItems: 'center', gap: 8 }}><Crest id={c.id} size={54} /><T size={14.5} lh={18} center>{c.name}</T></Press>;
-const Status = ({ g }: { g: Game }) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>{isLive(g) ? <View style={s.dot} /> : null}<T size={13} color={isLive(g) ? C.red : C.dim}>{stateText(g) || 'טרם החל'}</T></View>;
+const Side = ({ c }: { c: Competitor }) => <Press onPress={() => openTeam(c.id)} label={c.name} style={{ flex: 1, alignItems: 'center', gap: 6 }}><Crest id={c.id} size={51} /><T size={13} lh={17} center>{c.name}</T></Press>;
+const Status = ({ g }: { g: Game }) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>{isLive(g) ? <View style={s.dot} /> : null}<T size={11} color={isLive(g) ? C.red : C.dim}>{stateText(g) || 'טרם החל'}</T></View>;
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 10, paddingBottom: 18, paddingTop: 2 }, mid: { minWidth: 104, alignItems: 'center', gap: 6, paddingTop: 2 }, dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.red },
-  toLeague: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 46, paddingHorizontal: 12, borderBottomWidth: 1.5, borderColor: C.line },
+  head: { flexDirection: 'row', alignItems: 'flex-start', paddingBottom: 14, paddingTop: 8 }, mid: { width: 111, alignItems: 'center', gap: 6.5, marginTop: -6 }, dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.red },
+  toLeague: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 46, paddingHorizontal: 12, borderBottomWidth: 1, borderColor: C.line },
 });

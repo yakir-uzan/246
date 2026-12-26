@@ -23,8 +23,8 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const [ready, failed] = useFonts({
-    'GS-Regular': require('../assets/fonts/GS-Regular.ttf'), 'GS-Medium': require('../assets/fonts/GS-Medium.ttf'),
-    'GS-SemiBold': require('../assets/fonts/GS-SemiBold.ttf'), 'GS-Bold': require('../assets/fonts/GS-Bold.ttf'),
+    'App-Regular': require('../assets/fonts/App-Regular.ttf'), 'App-Medium': require('../assets/fonts/App-Medium.ttf'),
+    'App-SemiBold': require('../assets/fonts/App-SemiBold.ttf'), 'App-Bold': require('../assets/fonts/App-Bold.ttf'),
   });
   useEffect(() => startAutoUpdate(), []);
   useEffect(() => startAlerts(), []);

@@ -5,7 +5,7 @@ import { Directory, Paths } from 'expo-file-system';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alertsOn, setAlerts } from '../src/lib/alerts';
-import { Back } from '../src/ui/Icon';
+import { Right } from '../src/ui/Icon';
 import { Card, PageHead, Press } from '../src/ui/kit';
 import { T } from '../src/ui/T';
 import { UYCredit } from '../src/ui/UYCredit';
@@ -21,8 +21,8 @@ function clearSaved(): boolean {
 
 const Row = ({ label, value, onPress, first }: { label: string; value?: ReactNode; onPress?: () => void; first?: boolean }) => (
   <Press onPress={onPress} label={label} style={[s.row, !first && s.sep]}>
-    <T size={16}>{label}</T>
-    {typeof value === 'string' ? <T size={14.5} color={C.dim}>{value}</T> : value}
+    <T size={14}>{label}</T>
+    {typeof value === 'string' ? <T size={12.5} color={C.dim}>{value}</T> : value}
   </Press>
 );
 
@@ -37,7 +37,7 @@ export default function Settings() {
       <PageHead title="הגדרות" />
       <ScrollView contentContainerStyle={[s.body, { paddingBottom: bottom }]} showsVerticalScrollIndicator={false}>
         <Card>
-          <Row first label="הבחירות שלי" onPress={() => router.navigate('/picks')} value={<Back size={18} color={C.dim} />} />
+          <Row first label="הבחירות שלי" onPress={() => router.navigate('/picks')} value={<Right size={18} color={C.dim} />} />
           <Row label="התראה על שידור ותקציר" onPress={() => flip(!ring)} value={<Switch value={ring} onValueChange={flip} accessibilityLabel="התראה על שידור ותקציר למועדפים" trackColor={{ true: C.blue, false: C.inset }} thumbColor="#fff" />} />
           <Row label="ניקוי נתונים שמורים" onPress={() => setCleared(clearSaved() ? 'ok' : 'fail')} value={cleared === 'ok' ? 'נוקה' : cleared === 'fail' ? 'לא הצליח' : undefined} />
           <Row label="גרסה" value={Constants.expoConfig?.version ?? ''} />
@@ -53,5 +53,5 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   body: { flexGrow: 1 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, paddingHorizontal: 14, gap: 12 },
-  sep: { borderTopWidth: 1.5, borderColor: C.line },
+  sep: { borderTopWidth: 1, borderColor: C.line },
 });

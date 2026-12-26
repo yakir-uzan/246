@@ -10,12 +10,12 @@ export function UYCredit({ color = '#fff' }: { color?: string }) {
   return (
     <Press role="link" label="נבנה על ידי UY Studio" onPress={() => router.push({ pathname: '/web', params: { url: URL, label: 'UY. STUDIO' } })} style={s.row}>
       {/* one paragraph: the Hebrew words and the Latin logo keep their natural order */}
-      <T size={12} color={color} center style={s.line}>
+      <T size={10.5} color={color} center style={s.line}>
         נבנה ע״י{' '}
-        <T size={12} color={color} style={s.sep}>·</T>{' '}
-        <T size={14} w={700} color={color} style={s.uy}>UY</T>
-        <T size={16} w={700} color="#5B2BE0">.</T>
-        <T size={9} w={600} color={color} style={s.studio}> STUDIO</T>
+        <T size={10.5} color={color} style={s.sep}>·</T>{' '}
+        <T size={12} w={700} color={color} style={s.uy}>UY</T>
+        <T size={14} w={700} color="#5B2BE0">.</T>
+        <T size={8.5} w={600} color={color} style={s.studio}> STUDIO</T>
       </T>
     </Press>
   );

@@ -1,7 +1,7 @@
 /** The parts of the 365 answers this app reads. The service is unofficial, so almost everything is optional. */
 export type Named = { id: number; name: string };
 export type Competitor = Named & {
-  shortName?: string; countryId?: number; sportId?: number; score?: number; isWinner?: boolean; color?: string; awayColor?: string;
+  shortName?: string; countryId?: number; sportId?: number; score?: number; isWinner?: boolean; /** Went through to the next round. */ isQualified?: boolean; toQualify?: boolean; redCards?: number; color?: string; awayColor?: string;
   nameForURL?: string; type?: number; mainCompetitionId?: number; lineups?: Lineups; recentGames?: Game[];
 };
 export type Competition = Named & { countryId: number; sportId: number; hasStandings?: boolean; hasStats?: boolean; popularityRank?: number; color?: string };
@@ -29,7 +29,7 @@ export type Game = {
   venue?: { name?: string; attendance?: number; capacity?: number }; officials?: Named[];
   topPerformers?: { categories?: { name: string; homePlayer?: KeyPlayer; awayPlayer?: KeyPlayer }[] };
   chartEvents?: { events?: Shot[] }; actualPlayTime?: { actualTime?: { name: string; progress: number }; totalTime?: { name: string; progress: number } };
-  h2hGames?: Game[]; aggregateText?: string; winDescription?: string;
+  h2hGames?: Game[]; aggregateText?: string; shortAggregateText?: string; winDescription?: string;
 };
 export type GamesAnswer = { games?: Game[]; competitions?: Competition[]; countries?: Country[]; paging?: { previousPage?: string; nextPage?: string } };
 export type TeamStat = { id: number; name: string; categoryName?: string; categoryOrder?: number; order?: number; competitorId: number; value: string; markedTeam?: number };

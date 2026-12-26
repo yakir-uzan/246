@@ -26,29 +26,30 @@ export default function Channels() {
     const l = CHANNELS.filter((c) => !one || c.id === one).map((c) => ({ k: c.id, c, games: games.filter((g) => gameChannels(g).some((x) => x.id === c.id)).sort((x, y) => Number(isDone(x)) - Number(isDone(y)) || Number(isLive(y)) - Number(isLive(x)) || x.startTime.localeCompare(y.startTime)) }));
     return { items: l.filter((x) => x.games.length), total: games.length };
   }, [live, one]);
+  const open = (d: Date) => { setDay(d); setFrom((f) => ({ day: d, n: f.n + 1 })); };
   const none = live ? 'אין משחקים חיים עכשיו' : one ? 'אין משחקים בערוץ ביום הזה' : 'אין שידורים ביום הזה';
   return (
     <View style={{ flex: 1 }}>
       <TopBar actions={<><DayButton day={day} onPress={() => setCal(true)} /><LiveSwitch on={live} onChange={setLive} /></>} />
       <View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.row}>
-        <Press label="כל הערוצים" selected={!one} onPress={() => setOne('')} style={[s.ring, { borderColor: one ? 'transparent' : C.blue }]}><View style={[s.channel, { backgroundColor: C.card }]}><T size={17} w={600}>הכל</T></View></Press>
+        <Press label="כל הערוצים" selected={!one} onPress={() => setOne('')} style={[s.ring, { borderColor: one ? 'transparent' : C.blue }]}><View style={[s.channel, { backgroundColor: C.card }]}><T size={15} w={600}>הכל</T></View></Press>
         {CHANNELS.map((c) => (
         <Press key={c.id} label={c.name} selected={one === c.id} onPress={() => setOne(one === c.id ? '' : c.id)} style={[s.ring, { borderColor: one === c.id ? C.blue : 'transparent' }]}><View style={[s.channel, { backgroundColor: c.bg }]}><ChannelLogo c={c} w={72} /></View></Press>
       ))}</ScrollView></View>
-      <DayList
-        key={`${live}${one}${from.n}`} day={from.day} single={live} tv build={build} none={none} onDay={setDay}
+      <DayList pad={12}
+        key={`${live}${one}${from.n}`} day={from.day} single={live} tv build={build} none={none} onDay={setDay} onToday={() => open(new Date())}
         render={({ c, games }) => {
           const on = games.find(isLive);
           return (
             <Card style={s.card}>
               <Press label={on ? `${c.name}, למשחק שמשודר עכשיו` : `${c.name}, לוח השידורים`} onPress={() => (on ? openGame(on.id) : router.push({ pathname: '/web', params: { url: c.site, label: c.name } }))} style={[s.head, { backgroundColor: c.bg }]}>
-                <ChannelLogo c={c} w={86} />{on ? <View style={s.on}><T size={12} w={600} lh={20}>חי</T></View> : null}
+                <ChannelLogo c={c} w={86} />{on ? <View style={s.on}><T size={10.5} w={600} lh={17}>חי</T></View> : null}
               </Press>
               {games.map((g, n) => <GameRow key={g.id} g={g} first={!n} plain />)}
             </Card>
           );
         }} />
-      <Calendar open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { setDay(d); setFrom((f) => ({ day: d, n: f.n + 1 })); setCal(false); }} />
+      <Calendar open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { open(d); setCal(false); }} />
     </View>
   );
 }

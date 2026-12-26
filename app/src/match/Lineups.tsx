@@ -24,7 +24,7 @@ const Pitch = () => (
     <G fill="none" stroke="#ffffff70" strokeWidth={1.5}>{LINES.map((d) => <Path key={d} d={d} />)}<Ellipse cx={195} cy={TOP + 0.47 * (H - TOP)} rx={52} ry={38} /></G>
   </Svg>
 );
-export function Rating({ r }: { r?: number }) { return r && r > 0 ? <View style={[s.rate, { backgroundColor: rateColor(r) }]}><T size={11.5} w={700} color="#000" lh={13}>{r.toFixed(1)}</T></View> : null; }
+export function Rating({ r }: { r?: number }) { return r && r > 0 ? <View style={[s.rate, { backgroundColor: rateColor(r) }]}><T size={10} w={700} color="#000" lh={11}>{r.toFixed(1)}</T></View> : null; }
 
 /** A player's face with shirt number, rating, goals, cards and the change arrow. */
 function Bubble({ m, dir, size = 46 }: { m: LineupMember; dir?: 'in' | 'out'; size?: number }) {
@@ -33,7 +33,7 @@ function Bubble({ m, dir, size = 46 }: { m: LineupMember; dir?: 'in' | 'out'; si
   return (
     <View style={{ width: size, height: size }}>
       <Face id={p?.athleteId} size={size} rw={0} />
-      {n !== undefined && n >= 0 ? <View style={s.no}><T size={10.5} w={600} color="#000" lh={13}>{n}</T></View> : null}
+      {n !== undefined && n >= 0 ? <View style={s.no}><T size={9.5} w={600} color="#000" lh={11}>{n}</T></View> : null}
       <View style={s.rt}><Rating r={m.ranking} /></View>
       <View style={s.marks}>{notes(m.id).map((e, i) => <Mark key={i} e={e} ring />)}</View>
       {dir ? <View style={s.arrow}>{dir === 'in' ? <ArrowUp size={11} color="#3f9a2e" sw={4} /> : <ArrowDown size={11} color="#e0364a" sw={4} />}</View> : null}
@@ -54,19 +54,19 @@ function Team({ c }: { c: Competitor }) {
   if (!start.length && !bench.length && !out.length) return <State mood="squad" title="ההרכב עוד לא פורסם" />;
   return (
     <>
-      {c.lineups?.status === 'משוער' ? <T size={13} color={C.dim} center style={{ marginTop: 12 }}>הרכב משוער</T> : null}
+      {c.lineups?.status === 'משוער' ? <T size={11} color={C.dim} center style={{ marginTop: 12 }}>הרכב משוער</T> : null}
       {placed.length ? (
         <View style={[s.pitch, LTR]}><Pitch />
           {placed.map((m) => {
             const v = 0.88 - (m.yardFormation?.fieldLine ?? 0) * 0.0083, half = (halfAt(v) / W) * 100;
-            return <Press key={m.id} onPress={() => open(m.id)} label={short(member(m.id))} style={[s.p, { left: `${50 + (((m.yardFormation?.fieldSide ?? 50) - 50) / 50) * half * 0.76}%`, top: `${((TOP + v * (H - TOP)) / H) * 100}%` }]}><Bubble m={m} dir={swap.has(m.id) ? 'out' : undefined} /><T size={12} lh={14} center numberOfLines={2} style={s.name}>{short(member(m.id))}</T></Press>; // rtl-ok: positions on a physical pitch
+            return <Press key={m.id} onPress={() => open(m.id)} label={short(member(m.id))} style={[s.p, { left: `${50 + (((m.yardFormation?.fieldSide ?? 50) - 50) / 50) * half * 0.76}%`, top: `${((TOP + v * (H - TOP)) / H) * 100}%` }]}><Bubble m={m} dir={swap.has(m.id) ? 'out' : undefined} /><T size={10.5} lh={12} center numberOfLines={2} style={s.name}>{short(member(m.id))}</T></Press>; // rtl-ok: positions on a physical pitch
           })}
-          {c.lineups?.formation ? <View style={s.form}><T size={13}>{ltr(c.lineups.formation)}</T></View> : null}
+          {c.lineups?.formation ? <View style={s.form}><T size={11}>{ltr(c.lineups.formation)}</T></View> : null}
         </View>
       ) : start.length ? <Box title="הרכב"><Grid list={start} /></Box> : null}
       {came.length ? <Box title="חילופים"><View style={s.grid}>{came.map((m) => {
         const e = swap.get(m.id);
-        return <Press key={m.id} onPress={() => open(m.id)} style={s.cell}><View><Bubble m={m} dir="in" /><View style={s.min}><T size={12} lh={15}>{e ? minute(e) : ltr(`${m.substitution?.time}'`)}</T></View></View><T size={12.5} lh={16} color={C.in} center style={{ marginTop: 6 }}>{member(m.id)?.name}</T><T size={12} lh={15} color={C.out} center>{member(m.substitution?.playerId)?.name}</T></Press>;
+        return <Press key={m.id} onPress={() => open(m.id)} style={s.cell}><View><Bubble m={m} dir="in" /><View style={s.min}><T size={10.5} lh={13}>{e ? minute(e) : ltr(`${m.substitution?.time}'`)}</T></View></View><T size={11} lh={14} color={C.in} center style={{ marginTop: 6 }}>{member(m.id)?.name}</T><T size={10.5} lh={13} color={C.out} center>{member(m.substitution?.playerId)?.name}</T></Press>;
       })}</View></Box> : null}
       {coach ? <Box title="מאמן"><Row m={coach} /></Box> : null}
       {sat.length ? <Box title="ספסל"><Grid list={sat} /></Box> : null}
@@ -76,12 +76,12 @@ function Team({ c }: { c: Competitor }) {
 }
 function Grid({ list }: { list: LineupMember[] }) {
   const { member, open } = useMatch();
-  return <View style={s.grid}>{list.map((m) => <Press key={m.id} onPress={() => open(m.id)} style={s.cell}><Bubble m={m} /><T size={12.5} lh={16} center style={{ marginTop: 6 }}>{member(m.id)?.name}</T><T size={12} lh={15} color={C.dim} center>{m.formation?.name ?? m.position?.name}</T></Press>)}</View>;
+  return <View style={s.grid}>{list.map((m) => <Press key={m.id} onPress={() => open(m.id)} style={s.cell}><Bubble m={m} /><T size={11} lh={14} center style={{ marginTop: 6 }}>{member(m.id)?.name}</T><T size={10.5} lh={13} color={C.dim} center>{m.formation?.name ?? m.position?.name}</T></Press>)}</View>;
 }
 function Row({ m, sub }: { m: LineupMember; sub?: string }) {
   const { member, open } = useMatch();
   const p = member(m.id);
-  return <Press onPress={() => open(m.id)} style={s.row}><Face id={p?.athleteId} /><View><T>{p?.name}</T>{sub ? <T size={12.5} color={C.dim}>{sub}</T> : null}</View></Press>;
+  return <Press onPress={() => open(m.id)} style={s.row}><Face id={p?.athleteId} /><View><T>{p?.name}</T>{sub ? <T size={11} color={C.dim}>{sub}</T> : null}</View></Press>;
 }
 const s = StyleSheet.create({
   pitch: { height: H, marginTop: 14 }, p: { position: 'absolute', width: 76, marginLeft: -38, marginTop: -36, alignItems: 'center', gap: 5 }, name: { textShadowColor: '#000', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } }, // rtl-ok: positions on a physical pitch
@@ -89,5 +89,5 @@ const s = StyleSheet.create({
   rate: { borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }, marks: { position: 'absolute', left: -9, bottom: -4, flexDirection: 'row', gap: 1 }, arrow: { position: 'absolute', top: 16, right: -12, width: 16, height: 16, borderRadius: 8, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }, // rtl-ok: positions on a physical pitch
   form: { position: 'absolute', bottom: 10, right: 10, backgroundColor: '#00000066', borderRadius: 11, paddingHorizontal: 11, paddingVertical: 3 }, // rtl-ok: positions on a physical pitch
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 14, paddingHorizontal: 6, rowGap: 16 }, cell: { width: '33.33%', alignItems: 'center', paddingHorizontal: 3 }, min: { position: 'absolute', top: 0, left: -38, width: 36, alignItems: 'center' }, // rtl-ok: positions on a physical pitch
-  row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 12, minHeight: 54, borderTopWidth: 1.5, borderColor: C.line, marginTop: -1.5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 12, minHeight: 54, borderTopWidth: 1, borderColor: C.line, marginTop: -1.5 },
 });

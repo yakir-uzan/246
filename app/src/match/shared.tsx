@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { Competitor, Game, GameEvent, LineupMember, Member } from '../api/types';
 import { EV } from '../lib/game';
-import { CardMark, Goal } from '../ui/Icon';
+import { Ball, CardMark } from '../ui/Icon';
 import { C } from '../ui/theme';
 
 /** Everything the parts of the match screen read. */
@@ -23,4 +23,4 @@ export const isOwn = (e: GameEvent) => e.eventType.subTypeName === 'עצמי';
 export const short = (m?: Member) => m?.shortName ?? m?.name ?? '';
 export const squad = (c: Competitor, status: number): LineupMember[] => (c.lineups?.members ?? []).filter((m) => m.status === status);
 export const rateColor = (r: number) => (r >= 8 ? C.blue : r >= 7 ? C.green : r >= 6 ? C.yellow : C.orange);
-export const Mark = ({ e, size = 17, ring }: { e: GameEvent; size?: number; ring?: boolean }) => (e.eventType.id === EV.goal ? <Goal size={size} /> : <CardMark size={size - 2} ring={ring} color={e.eventType.id === EV.yellow ? C.yellow : C.red} />);
+export const Mark = ({ e, size = 17, ring }: { e: GameEvent; size?: number; ring?: boolean }) => (e.eventType.id === EV.goal ? <Ball size={size} /> : <CardMark size={size - 2} ring={ring} color={e.eventType.id === EV.yellow ? C.yellow : C.red} />);

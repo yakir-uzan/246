@@ -13,14 +13,14 @@ export function TopBar({ actions, children }: { actions?: ReactNode; children?: 
     <View style={{ backgroundColor: C.card, paddingTop: top }}>
       <View style={s.bar}>
         <View style={s.actions}>{actions}</View>
-        <Wordmark width={62} />
-        <IconButton label="הגדרות" onPress={() => router.push('/settings')}><User size={28} color={C.blue} sw={1.9} /></IconButton>
+        <Wordmark width={48} />
+        <IconButton label="הגדרות" onPress={() => router.push('/settings')}><User size={25} color={C.blue} sw={1.9} /></IconButton>
       </View>
       {children}
     </View>
   );
 }
 const s = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', height: 58, paddingHorizontal: 8, gap: 6 },
-  actions: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bar: { flexDirection: 'row', alignItems: 'center', height: 56, paddingEnd: 8, gap: 4 },
+  actions: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: -4 },
 });

@@ -9,7 +9,7 @@ import { picks, usePicks } from '../src/store/picks';
 import { goBack, Crest, Face, IconButton, LeagueMark, Press } from '../src/ui/kit';
 import { State } from '../src/ui/State';
 import { openLeague, openPlayer, openTeam } from '../src/ui/games';
-import { Back, Ball, Basket, Close, Search, Star } from '../src/ui/Icon';
+import { Right, Ball, Basket, Close, Search, Star } from '../src/ui/Icon';
 import { T } from '../src/ui/T';
 import { C, INPUT_START, R, START } from '../src/ui/theme';
 
@@ -60,23 +60,23 @@ export default function SearchScreen() {
     <IconButton label={on ? `הסרת ${name} מהבחירות שלי` : `הוספת ${name} לבחירות שלי`} selected={on} onPress={onPress}><Star on={on} size={24} /></IconButton>
   );
   const render = ({ item }: { item: Row }) => {
-    if ('head' in item) return <T size={13.5} color={C.dim} style={s.head}>{item.head}</T>;
+    if ('head' in item) return <T size={12} color={C.dim} style={s.head}>{item.head}</T>;
     if (item.kind === 'team') {
       const c = item.c;
-      return <Press onPress={() => openTeam(c.id)} label={c.name} style={s.row}><Crest id={c.id} size={34} /><T size={16} style={s.name} numberOfLines={1}>{c.name}</T><SportMark sport={c.sportId} />{star(teamOn(c.id), c.name, () => picks.team({ id: c.id, name: c.name, sport: c.sportId ?? 1, color: c.color }))}</Press>;
+      return <Press onPress={() => openTeam(c.id)} label={c.name} style={s.row}><Crest id={c.id} size={34} /><T size={14} style={s.name} numberOfLines={1}>{c.name}</T><SportMark sport={c.sportId} />{star(teamOn(c.id), c.name, () => picks.team({ id: c.id, name: c.name, sport: c.sportId ?? 1, color: c.color }))}</Press>;
     }
     if (item.kind === 'league') {
       const c = item.c;
-      return <Press onPress={() => openLeague(c.id)} label={c.name} style={s.row}><LeagueMark id={c.id} size={34} /><T size={16} style={s.name} numberOfLines={1}>{c.name}</T><SportMark sport={c.sportId} />{star(leagueOn(c.id), c.name, () => picks.league({ id: c.id, name: c.name, sport: c.sportId ?? 1 }))}</Press>;
+      return <Press onPress={() => openLeague(c.id)} label={c.name} style={s.row}><LeagueMark id={c.id} size={34} /><T size={14} style={s.name} numberOfLines={1}>{c.name}</T><SportMark sport={c.sportId} />{star(leagueOn(c.id), c.name, () => picks.league({ id: c.id, name: c.name, sport: c.sportId ?? 1 }))}</Press>;
     }
     const a = item.a;
-    return <Press onPress={() => openPlayer(a.id)} label={a.name} style={s.row}><Face id={a.id} size={34} /><View style={{ flex: 1 }}><T size={16} style={{ textAlign: START }} numberOfLines={1}>{a.name}</T>{a.clubName ? <T size={12.5} color={C.dim} style={{ textAlign: START }} numberOfLines={1}>{a.clubName}</T> : null}</View><SportMark sport={a.sportId} /></Press>;
+    return <Press onPress={() => openPlayer(a.id)} label={a.name} style={s.row}><Face id={a.id} size={34} /><View style={{ flex: 1 }}><T size={14} style={{ textAlign: START }} numberOfLines={1}>{a.name}</T>{a.clubName ? <T size={11} color={C.dim} style={{ textAlign: START }} numberOfLines={1}>{a.clubName}</T> : null}</View><SportMark sport={a.sportId} /></Press>;
   };
 
   return (
     <KeyboardAvoidingView behavior="padding" style={[s.screen, { paddingTop: top }]}>
       <View style={s.bar}>
-        <IconButton label="חזרה" onPress={goBack}><Back size={24} /></IconButton>
+        <IconButton label="חזרה" onPress={goBack}><Right size={24} /></IconButton>
         <View style={s.field}>
           <Search size={20} color={C.dim} sw={2.2} />
           <TextInput
@@ -100,7 +100,7 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   bar: { flexDirection: 'row', alignItems: 'center', height: 58, paddingHorizontal: 2, gap: 2, backgroundColor: C.card },
   field: { flex: 1, height: 44, borderRadius: 22, backgroundColor: C.inset, flexDirection: 'row', alignItems: 'center', paddingStart: 14, gap: 8, marginEnd: 8 },
-  input: { flex: 1, height: 44, color: C.text, fontFamily: 'GS-Regular', fontSize: 16, textAlign: INPUT_START, padding: 0 },
+  input: { flex: 1, height: 44, color: C.text, fontFamily: 'App-Regular', fontSize: 14, textAlign: INPUT_START, padding: 0 },
   head: { paddingHorizontal: 14, paddingTop: 16, paddingBottom: 6, textAlign: START },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingStart: 14, paddingEnd: 4, marginHorizontal: 8, borderRadius: R.card },
   name: { flex: 1, textAlign: START },

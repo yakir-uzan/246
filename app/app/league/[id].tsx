@@ -25,7 +25,7 @@ export default function LeagueScreen() {
   const on = mine.leagues.some((l) => l.id === id);
   const tabs: { k: Tab; t: string }[] = [{ k: 'games', t: 'משחקים' }, ...(c.hasStandings ? [{ k: 'table' as const, t: 'טבלה' }] : []), ...(c.hasStats ? [{ k: 'stats' as const, t: 'סטטיסטיקות' }] : [])];
   return (
-    <TabScroll tab={tab} roof={`${teamHex(c.color)}aa`} head={<Hero color={teamHex(c.color)} title="" right={<IconButton label={on ? 'הסרה מהתחרויות שלי' : 'הוספה לתחרויות שלי'} selected={on} onPress={() => picks.league({ id, name: c.name, sport: c.sportId, color: c.color })}><Star on={on} size={24} /></IconButton>}><LeagueMark id={id} size={76} /><T size={22} w={600} center>{c.name}</T></Hero>} bar={<Pills items={tabs} value={tab} onChange={setTab} />}>
+    <TabScroll tab={tab} roof={`${teamHex(c.color)}aa`} head={<Hero color={teamHex(c.color)} title="" right={<IconButton label={on ? 'הסרה מהתחרויות שלי' : 'הוספה לתחרויות שלי'} selected={on} onPress={() => picks.league({ id, name: c.name, sport: c.sportId, color: c.color })}><Star on={on} size={24} /></IconButton>}><LeagueMark id={id} size={76} /><T size={19} w={600} center>{c.name}</T></Hero>} bar={<Pills items={tabs} value={tab} onChange={setTab} />}>
       {tab === 'games' ? <Games id={id} /> : tab === 'table' ? <Box><LeagueTable id={id} sport={c.sportId} /></Box> : <Top id={id} />}
     </TabScroll>
   );

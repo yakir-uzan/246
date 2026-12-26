@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { api } from '../api/client';
+import type { Game } from '../api/types';
+import { useLive } from '../api/useLive';
 import { gameChannels } from '../data/channels';
-import { BASKETBALL, clock, FOOTBALL, isPre, points, shortDay } from '../lib/game';
+import { BASKETBALL, clock, FOOTBALL, isDone, isPre, points, shortDay } from '../lib/game';
 import { Box, Crest, Face, Line, Press, Tabs } from '../ui/kit';
 import { State } from '../ui/State';
-import { openPlayer, openTeam } from '../ui/games';
+import { GameRow, openPlayer, openTeam } from '../ui/games';
 import { T } from '../ui/T';
 import { C, ltr } from '../ui/theme';
 import { Events } from './Events';
@@ -15,7 +18,7 @@ export function Details() {
   const venue = g.venue, ref = g.officials?.[0], ch = gameChannels(g);
   return (
     <>
-      <Quarters /><Events /><KeyPlayers /><NetTime />
+      <Quarters /><Events /><KeyPlayers /><NextGames /><NetTime />
       <Box title="פרטי המשחק">
         <Line label="מועד" value={ltr(`${shortDay(g.startTime)}, ${clock(g.startTime)}`)} />
         {ch.length ? <Line label="ערוץ" value={ch.map((c) => c.name).join(', ')} /> : null}
@@ -33,13 +36,22 @@ function Quarters() {
   if (g.sportId !== BASKETBALL || !q.length) return null;
   return (
     <Box title="רבעים">
-      <View style={s.tr}><View style={{ flex: 1 }} />{q.map((x) => <T key={x.id} size={12.5} color={C.dim} center style={s.q}>{x.name.replace('רבע ', '')}</T>)}<T size={12.5} color={C.dim} center style={s.sum}>סה״כ</T></View>
+      <View style={s.tr}><View style={{ flex: 1 }} />{q.map((x) => <T key={x.id} size={11} color={C.dim} center style={s.q}>{x.name.replace('רבע ', '')}</T>)}<T size={11} color={C.dim} center style={s.sum}>סה״כ</T></View>
       {[g.homeCompetitor, g.awayCompetitor].map((c, i) => (
-        <Press key={c.id} onPress={() => openTeam(c.id)} style={[s.tr, s.sep]}><View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}><Crest id={c.id} size={22} /><T size={13.5} style={{ flex: 1 }}>{c.name}</T></View>
-          {q.map((x) => <T key={x.id} size={13.5} center style={s.q}>{points(i ? x.awayCompetitorScore : x.homeCompetitorScore)}</T>)}<T size={13.5} w={700} center style={s.sum}>{points(c.score)}</T></Press>
+        <Press key={c.id} onPress={() => openTeam(c.id)} style={[s.tr, s.sep]}><View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}><Crest id={c.id} size={22} /><T size={12} style={{ flex: 1 }}>{c.name}</T></View>
+          {q.map((x) => <T key={x.id} size={12} center style={s.q}>{points(i ? x.awayCompetitorScore : x.homeCompetitorScore)}</T>)}<T size={12} w={700} center style={s.sum}>{points(c.score)}</T></Press>
       ))}
     </Box>
   );
+}
+/** After the game: when each of the two plays again. */
+function NextGames() {
+  const { g } = useMatch(), done = isDone(g);
+  const next = useLive(done ? `next-${g.id}` : null, async () => {
+    const all = await Promise.all([g.homeCompetitor.id, g.awayCompetitor.id].map(async (id) => ((await api.fixtures(id)).games ?? []).filter((x) => isPre(x) && x.id !== g.id).sort((x, y) => x.startTime.localeCompare(y.startTime))[0]));
+    return all.filter((x, i) => x && all.findIndex((y) => y?.id === x.id) === i) as Game[];
+  }, { fresh: 1_800_000 });
+  return next.data?.length ? <Box title="המשחק הבא">{next.data.map((x, i) => <GameRow key={x.id} g={x} first={!i} dated />)}</Box> : null;
 }
 function KeyPlayers() {
   const { g } = useMatch();
@@ -49,24 +61,24 @@ function KeyPlayers() {
   if (!k || !h || !a) return null;
   return (
     <Box title="שחקני מפתח">
-      {cats.length > 1 ? <Tabs size={14.5} items={cats.map((c, i) => ({ k: String(i), t: c.name }))} value={String(cats.indexOf(k))} onChange={(v) => setAt(Number(v))} /> : null}
+      {cats.length > 1 ? <Tabs size={12.5} items={cats.map((c, i) => ({ k: String(i), t: c.name }))} value={String(cats.indexOf(k))} onChange={(v) => setAt(Number(v))} /> : null}
       <View style={s.kp}>
-        <Press onPress={() => openPlayer(h.athleteId)} style={s.kf}><Face id={h.athleteId} size={64} /><T size={13.5} center>{h.shortName ?? h.name}</T></Press>
-        <View style={{ gap: 8 }}>{(h.stats ?? []).map((x, i) => <View key={x.name} style={s.kr}><Chip v={x.value} /><T size={12.5} color={C.dim} center style={{ width: 74 }}>{x.name}</T><Chip v={a.stats?.[i]?.value ?? '-'} /></View>)}</View>
-        <Press onPress={() => openPlayer(a.athleteId)} style={s.kf}><Face id={a.athleteId} size={64} /><T size={13.5} center>{a.shortName ?? a.name}</T></Press>
+        <Press onPress={() => openPlayer(h.athleteId)} style={s.kf}><Face id={h.athleteId} size={64} /><T size={12} center>{h.shortName ?? h.name}</T></Press>
+        <View style={{ gap: 8 }}>{(h.stats ?? []).map((x, i) => <View key={x.name} style={s.kr}><Chip v={x.value} /><T size={11} color={C.dim} center style={{ width: 74 }}>{x.name}</T><Chip v={a.stats?.[i]?.value ?? '-'} /></View>)}</View>
+        <Press onPress={() => openPlayer(a.athleteId)} style={s.kf}><Face id={a.athleteId} size={64} /><T size={12} center>{a.shortName ?? a.name}</T></Press>
       </View>
     </Box>
   );
 }
-const Chip = ({ v }: { v: string }) => <View style={s.chip}><T size={13} w={500} center>{ltr(v)}</T></View>;
+const Chip = ({ v }: { v: string }) => <View style={s.chip}><T size={11} w={500} center>{ltr(v)}</T></View>;
 function NetTime() {
   const { g } = useMatch();
   const net = g.actualPlayTime?.actualTime, all = g.actualPlayTime?.totalTime;
   if (!net || !all?.progress) return null;
-  return <Box title="זמן משחק בפועל"><View style={{ padding: 14, gap: 7 }}>{([[net.name, net.progress / all.progress, C.blue], [all.name, 1, C.dim]] as const).map(([t, p, c]) => <View key={t} style={{ gap: 7 }}><T size={13}>{t}</T><View style={s.track}><View style={[s.fill, { width: `${Math.min(1, p) * 100}%`, backgroundColor: c }]} /></View></View>)}</View></Box>;
+  return <Box title="זמן משחק בפועל"><View style={{ padding: 14, gap: 7 }}>{([[net.name, net.progress / all.progress, C.blue], [all.name, 1, C.dim]] as const).map(([t, p, c]) => <View key={t} style={{ gap: 7 }}><T size={11}>{t}</T><View style={s.track}><View style={[s.fill, { width: `${Math.min(1, p) * 100}%`, backgroundColor: c }]} /></View></View>)}</View></Box>;
 }
 const s = StyleSheet.create({
-  tr: { flexDirection: 'row', alignItems: 'center', minHeight: 42, paddingHorizontal: 12 }, sep: { borderTopWidth: 1.5, borderColor: C.line }, q: { width: 34 }, sum: { width: 44 },
+  tr: { flexDirection: 'row', alignItems: 'center', minHeight: 42, paddingHorizontal: 12 }, sep: { borderTopWidth: 1, borderColor: C.line }, q: { width: 34 }, sum: { width: 44 },
   kp: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 6 }, kf: { flex: 1, alignItems: 'center', gap: 7 }, kr: { flexDirection: 'row', alignItems: 'center' },
   chip: { width: 44, backgroundColor: '#000', borderRadius: 6, paddingVertical: 5 }, track: { height: 8, borderRadius: 4, backgroundColor: '#33403f', overflow: 'hidden' }, fill: { height: 8, borderRadius: 4 },
 });

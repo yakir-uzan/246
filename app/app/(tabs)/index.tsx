@@ -1,24 +1,28 @@
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
+import { useDay } from '../../src/api/useDay';
 import type { GamesAnswer } from '../../src/api/types';
 import { groups, keep, mySections, type Group, type Section } from '../../src/data/home';
 import { hasLegion } from '../../src/data/legion';
+import { isLive } from '../../src/lib/game';
 import { usePicks } from '../../src/store/picks';
 import { BigGame, GameRow } from '../../src/ui/games';
-import { Card, IconButton, LeagueMark, Press, Tabs } from '../../src/ui/kit';
+import { Card, IconButton, Press, Tabs } from '../../src/ui/kit';
 import { Ball, Basket, FlagIL, Search } from '../../src/ui/Icon';
 import { Calendar } from '../../src/ui/Calendar';
 import { DayButton, LiveSwitch } from '../../src/ui/DayTools';
 import { DayList } from '../../src/ui/DayList';
-import { LeagueCard } from '../../src/ui/LeagueCard';
+import { LeagueCard, LeagueHead } from '../../src/ui/LeagueCard';
 import { LegionLines } from '../../src/ui/LegionLines';
 import { TopBar } from '../../src/ui/TopBar';
 import { T } from '../../src/ui/T';
 import { C, INPUT_START } from '../../src/ui/theme';
 
 type Sport = 'il' | '1' | '2';
-type Item = { k: string; el: 'title'; s: Section } | { k: string; el: 'mine'; g: Group; big?: boolean } | { k: string; el: 'league'; g: Group; il?: boolean };
+type Item = { k: string; el: 'title'; s: Section } | { k: string; el: 'mine'; g: Group; s: Section } | { k: string; el: 'league'; g: Group; il?: boolean };
+
+const SectionPill = ({ s: x }: { s: Section }) => <View style={s.pill}><T size={11} lh={15} w={500}>{x.title}{x.live ? <> - <T size={11} w={700} color="#ff1a1a">לייב</T></> : null}</T></View>;
 
 export default function Results() {
   const mine = usePicks();
@@ -36,42 +40,45 @@ export default function Results() {
   const build = useCallback((a: GamesAnswer): { items: Item[]; total: number } => {
     if (tab === 'my') {
       const list = mySections(a, mine, { live, text });
-      return { items: list.flatMap((s): Item[] => [{ k: s.title, el: 'title', s }, ...s.groups.map((g): Item => ({ k: `${s.title}${g.c.id}`, el: 'mine', g, big: s.big }))]), total: list.reduce((n, s) => n + s.groups.reduce((m, g) => m + g.games.length, 0), 0) };
+      return { items: list.flatMap((s): Item[] => [{ k: s.title, el: 'title', s }, ...s.groups.map((g): Item => ({ k: `${s.title}${g.k}`, el: 'mine', g, s }))]), total: list.reduce((n, s) => n + s.groups.reduce((m, g) => m + g.games.length, 0), 0) };
     }
     const games = (a.games ?? []).filter((g) => keep(g, { live, text }));
     const chosen = sport === 'il' ? games.filter(hasLegion) : games.filter((g) => String(g.sportId) === sport);
-    return { items: groups(a, chosen, order).map((g): Item => ({ k: `${sport}${g.c.id}`, el: 'league', g, il: sport === 'il' })), total: chosen.length };
+    return { items: groups(a, chosen, order).map((g): Item => ({ k: `${sport}${g.k}`, el: 'league', g, il: sport === 'il' })), total: chosen.length };
   }, [tab, sport, mine, live, text, order]);
 
+  const open = (d: Date) => { setDay(d); setFrom((f) => ({ day: d, n: f.n + 1 })); };
+  const today = useDay(new Date()).data;
+  const playing = useMemo(() => (today ? (tab === 'my' ? mySections(today, mine, { live: true, text: '' }).reduce((n, s) => n + s.groups.reduce((m, g) => m + g.games.length, 0), 0) : (today.games ?? []).filter(isLive).length) : 0), [today, tab, mine]);
   const closeFind = () => { setFind(false); setText(''); };
   const none = text ? 'לא נמצאו משחקים' : live ? 'אין משחקים חיים עכשיו' : tab === 'my' ? 'אין משחקים מהבחירות שלך' : 'אין משחקים ביום הזה';
   return (
     <View style={{ flex: 1 }}>
       <TopBar actions={<>
-        <IconButton label="חיפוש" selected={find} onPress={() => (find ? closeFind() : setFind(true))}><Search color={find ? C.blue : '#fff'} sw={2.2} /></IconButton>
+        <IconButton label="חיפוש" selected={find} onPress={() => (find ? closeFind() : setFind(true))}><Search size={22} color={find ? C.blue : '#fff'} sw={2.3} /></IconButton>
         <DayButton day={day} onPress={() => setCal(true)} />
-        <LiveSwitch on={live} onChange={setLive} />
+        <LiveSwitch count={playing} on={live} onChange={setLive} />
       </>}>
         {find ? <View style={s.find}><TextInput autoFocus value={text} onChangeText={setText} placeholder="קבוצה או ליגה" placeholderTextColor={C.dim} accessibilityLabel="חיפוש קבוצה או ליגה" returnKeyType="search" onSubmitEditing={() => { const q = text; closeFind(); router.push({ pathname: '/search', params: { q } }); }} style={s.input} /></View> : null}
         <Tabs items={[{ k: 'my', t: 'התוצאות שלי' }, { k: 'all', t: 'כל התוצאות' }]} value={tab} onChange={setTab} />
         {tab === 'all' ? <View style={s.sports}>{([['il', 'ליגיונרים', null], ['1', 'כדורגל', Ball], ['2', 'כדורסל', Basket]] as const).map(([k, t, I]) => (
-          <Press key={k} role="tab" selected={sport === k} onPress={() => setSport(k)} style={s.sport}>{I ? <I size={22} color={sport === k ? C.text : C.dim} sw={1.7} /> : <FlagIL dim={sport !== k} />}<T size={12} color={sport === k ? C.text : C.dim}>{t}</T></Press>
+          <Press key={k} role="tab" selected={sport === k} onPress={() => setSport(k)} style={s.sport}>{I ? <I size={17} color={sport === k ? C.text : C.dim} /> : <FlagIL size={19} dim={sport !== k} />}<T size={10} lh={13} color={sport === k ? C.text : C.dim}>{t}</T></Press>
         ))}</View> : null}
       </TopBar>
-      <DayList
-        key={`${tab}${sport}${live}${!!text}${from.n}`} day={from.day} single={live || !!text} build={build} none={none} search={!!text} onDay={setDay}
+      <DayList pad={tab === 'all' ? 17 : 0}
+        key={`${tab}${sport}${live}${!!text}${from.n}`} day={from.day} single={live || !!text} build={build} none={none} search={!!text} onDay={setDay} onToday={() => open(new Date())} label={(i) => (i.el === 'mine' ? <SectionPill s={i.s} /> : null)}
         render={(i) => {
-          if (i.el === 'title') return <View style={s.pill}><T size={13} w={500}>{i.s.title}{i.s.live ? <> - <T size={13} w={700} color="#ff3b3b">לייב</T></> : null}</T></View>;
-          if (i.el === 'mine') return <Card style={s.group}><View style={s.lg}><LeagueMark id={i.g.c.id} /><T size={15} style={{ flex: 1 }}>{i.g.c.name}</T></View>{i.g.games.map((g) => (i.big ? <BigGame key={g.id} g={g} /> : <GameRow key={g.id} g={g} />))}</Card>;
+          if (i.el === 'title') return <View style={s.title}><SectionPill s={i.s} /></View>;
+          if (i.el === 'mine') return <Card style={s.group}><View style={{ flexDirection: 'row' }}><LeagueHead g={i.g} /></View>{i.g.games.map((g) => (i.s.big ? <BigGame key={g.id} g={g} /> : <GameRow key={g.id} g={g} />))}</Card>;
           return <LeagueCard g={i.g} extra={i.il ? (g) => <LegionLines g={g} /> : undefined} />;
         }} />
-      <Calendar open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { setDay(d); setFrom((f) => ({ day: d, n: f.n + 1 })); setCal(false); }} />
+      <Calendar open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { open(d); setCal(false); }} />
     </View>
   );
 }
 const s = StyleSheet.create({
-  find: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 10 }, input: { height: 44, borderRadius: 22, backgroundColor: C.inset, color: C.text, fontFamily: 'GS-Regular', fontSize: 16, paddingHorizontal: 18, textAlign: INPUT_START },
-  sports: { flexDirection: 'row', paddingVertical: 4 }, sport: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  pill: { alignSelf: 'flex-start', backgroundColor: C.card, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, marginTop: 20, marginBottom: 12, marginHorizontal: 8 },
-  group: { marginTop: 0, marginBottom: 10 }, lg: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40, paddingHorizontal: 9, paddingVertical: 5 },
+  find: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 10 }, input: { height: 44, borderRadius: 22, backgroundColor: C.inset, color: C.text, fontFamily: 'App-Regular', fontSize: 14, paddingHorizontal: 18, textAlign: INPUT_START },
+  sports: { flexDirection: 'row' }, sport: { flex: 1, height: 48, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  pill: { alignSelf: 'flex-start', backgroundColor: C.card, borderRadius: 12, height: 24, justifyContent: 'center', paddingHorizontal: 8, marginHorizontal: 8 }, title: { paddingTop: 24, paddingBottom: 16 },
+  group: { marginTop: 0, marginBottom: 12 },
 });

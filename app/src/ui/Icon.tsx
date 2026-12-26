@@ -6,14 +6,17 @@ const line = (d: string, fill = false) => function Line({ size = 26, color = '#f
   return <Svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? color : 'none'} stroke={fill ? 'none' : color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><Path d={d} /></Svg>;
 };
 export const Search = line('M10 3.500a6.500 6.500 0 1 0 0 13a6.500 6.500 0 1 0 0-13M15 15l6 6');
-export const Back = line('m9 5 7 7-7 7');
+export const Back = line('M20 12H4M11 5l-7 7 7 7');
+export const Right = line('m9 5 7 7-7 7');
 export const Close = line('M5 5l14 14M19 5L5 19');
 export const Plus = line('M12 4v16M4 12h16');
 export const Down = line('m5 9 7 7 7-7');
+export const Up = line('m5 15 7-7 7 7');
 export const Full = line('M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4');
 export const Small = line('M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4');
 /* The phone lying down, with the arrow that turns it. */
 export const Rotate = line('M4 13.500h15A1.500 1.500 0 0 1 20.500 15v4a1.500 1.500 0 0 1-1.500 1.500H4A1.500 1.500 0 0 1 2.500 19v-4A1.500 1.500 0 0 1 4 13.500zM5 9.500a7 7 0 0 1 12.500-3.700M18 2.500v3.800h-3.800');
+export const Levels = line('M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M8 14.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5');
 export const Pause = line('M7 5h3.500v14H7zM13.500 5H17v14h-3.500z', true);
 export const Sound = line('M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11');
 export const SoundOff = line('M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5');
@@ -22,6 +25,7 @@ export const Back10 = ten('M4.200 9.500A8.500 8.500 0 1 1 3.500 13M4 4.800v4.900
 export const Next10 = ten('M19.800 9.500A8.500 8.500 0 1 0 20.500 13M20 4.800v4.900h-4.900');
 export const Share = line('M18 2.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M6 9.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M18 16.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M8.200 10.800l7.600-4.500M8.200 13.200l7.600 4.500');
 export const Bell = line('M12 3c-3.500 0-5.500 2.600-5.500 6v4.500L4.500 17h15l-2-3.500V9c0-3.400-2-6-5.500-6zM10 20h4');
+export const BellFull = line('M12 2a1.600 1.600 0 0 0-1.600 1.700C7.700 4.500 6 6.800 6 10v5l-2 2.500V19h16v-1.500L18 15v-5c0-3.200-1.700-5.500-4.400-6.300A1.600 1.600 0 0 0 12 2zM9.800 20a2.200 2.200 0 0 0 4.400 0z', true);
 export const Tv = line('M4.500 7h15A1.500 1.500 0 0 1 21 8.500v10a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18.500v-10A1.500 1.500 0 0 1 4.500 7M8 3l4 4 4-4');
 export const Play = line('M8 5.200v13.600c0 .9 1 1.400 1.700.9l10-6.800c.7-.4.7-1.400 0-1.800l-10-6.800C9 3.800 8 4.300 8 5.200z', true);
 export const ArrowDown = line('M12 4v15M5 12l7 7 7-7');
@@ -35,26 +39,24 @@ export const News = line('M5.500 4h13A2.500 2.500 0 0 1 21 6.500v11a2.500 2.500 
 export const Scores = ({ size = 26, color = '#fff' }: P) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.9}><Path d="M3 5h5v14H3M3 12h5M16 5h5v7h-5v7h5" /><Path d="M12 8.500v.01M12 15.500v.01" strokeWidth={2.8} strokeLinecap="round" /></Svg>
 );
-export const Ball = ({ size = 22, color = '#fff' }: P) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.7}><Circle cx="12" cy="12" r="9" /><Path d="m12 8.500 3.300 2.400-1.300 3.900h-4l-1.300-3.900z" fill={color} /><Path d="M12 3v3M20.500 9.500l-2.800.9M17.400 19l-1.800-2.400M6.600 19l1.800-2.400M3.500 9.500l2.800.9" /></Svg>
-);
-export const Basket = ({ size = 22, color = '#fff' }: P) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.7}><G transform="rotate(35 12 12)"><Circle cx="12" cy="12" r="9" /><Path d="M3 12h18M12 3v18M5.6 5.6c3.6 3.6 3.6 9.2 0 12.8M18.4 5.6c-3.6 3.6-3.6 9.2 0 12.8" /></G></Svg>
-);
+/* Google's Material Symbols (Apache 2.0). One football everywhere: the sport's mark and the goal. */
+const symbol = (d: string, turn = 0) => function Symbol({ size = 22, color = '#fff' }: P) { return <Svg width={size} height={size} viewBox="80 -880 800 800" fill={color}><Path d={d} transform={`rotate(${turn} 480 -480)`} /></Svg>; };
+export const Ball = symbol('M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm200-500 54-18 16-54q-32-48-77-82.5T574-786l-54 38v56l160 112Zm-400 0 160-112v-56l-54-38q-54 17-99 51.5T210-652l16 54 54 18Zm-42 308 46-4 30-54-58-174-56-20-40 30q0 65 18 118.5T238-272Zm242 112q26 0 51-4t49-12l28-60-26-44H378l-26 44 28 60q24 8 49 12t51 4Zm-90-200h180l56-160-146-102-144 102 54 160Zm332 88q42-50 60-103.5T800-494l-40-28-56 18-58 174 30 54 46 4Z');
+export const Basket = symbol('M162-520h114q-6-38-23-71t-43-59q-18 29-30.5 61.5T162-520Zm522 0h114q-5-36-17.5-68.5T750-650q-26 26-43 59t-23 71ZM210-310q26-26 43-59t23-71H162q5 36 17.5 68.5T210-310Zm540 0q18-29 30.5-61.5T798-440H684q6 38 23 71t43 59ZM358-520h82v-278q-53 8-98.500 29.500T260-712q39 38 64.500 86.500T358-520Zm162 0h82q8-57 33.500-105.500T700-712q-36-35-81.500-56.500T520-798v278Zm-80 358v-278h-82q-8 57-33.500 105.500T260-248q36 35 81.500 56.500T440-162Zm80 0q53-8 98.500-29.500T700-248q-39-38-64.500-86.500T602-440h-82v278Zm-40-318Zm0 400q-83 0-156-31.500T197-197q-54-54-85.500-127T80-480q0-83 31.500-156T197-763q54-54 127-85.500T480-880q83 0 156 31.500T763-763q54 54 85.500 127T880-480q0 83-31.500 156T763-197q-54 54-127 85.500T480-80Z', 45);
 export const FlagIL = ({ size = 22, dim }: { size?: number; dim?: boolean }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" opacity={dim ? 0.6 : 1}><Defs><ClipPath id="fl"><Circle cx="12" cy="12" r="10" /></ClipPath></Defs><G clipPath="url(#fl)"><Path fill="#fff" d="M0 0h24v24H0z" /><Path fill="#0038b8" d="M0 4.500h24v3H0zM0 16.500h24v3H0z" /><Path d="m12 8.800 2.800 4.800H9.200zM12 15.200l-2.800-4.800h5.600z" fill="none" stroke="#0038b8" strokeWidth={0.9} /></G></Svg>
 );
 /* Match events */
-export const Goal = ({ size = 17 }: P) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24"><Circle cx="12" cy="12" r="10" fill="#fff" /><Path d="m12 7.500 4.300 3.100-1.600 5H9.300l-1.600-5z" fill="#000" /><Path d="M12 2.500v5M21 9.500l-4.700 1.100M17.800 19.500l-3.100-3.900M6.200 19.500l3.100-3.900M3 9.500l4.700 1.100" stroke="#000" strokeWidth={1.7} /></Svg>
-);
 export const Woodwork = ({ size = 17 }: P) => (<Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M3 20V5h18v15" fill="none" stroke="#fff" strokeWidth={2} /><Circle cx="16" cy="10" r="3" fill={C.blue} /></Svg>);
+export const Watch = ({ size = 18 }: P) => (<Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#7b93a3" strokeWidth={1.900} strokeLinecap="round"><Circle cx="12" cy="14" r="8.500" /><Path d="M12 14.500V10M12 5.500V2.500M10 2h4M19.500 6l1.300 1.300M4.500 6 3.200 7.300" /></Svg>);
 export const Swap = ({ size = 17 }: P) => (
   <Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M4 11a8 8 0 0 1 13.500-4.500" fill="none" stroke={C.green} strokeWidth={2.6} /><Path d="m20 3-.4 6-5.600-2.300z" fill={C.green} /><Path d="M20 13a8 8 0 0 1-13.500 4.500" fill="none" stroke={C.red} strokeWidth={2.6} /><Path d="m4 21 .4-6 5.600 2.300z" fill={C.red} /></Svg>
 );
 export const CardMark = ({ color, size = 16, ring }: { color: string; size?: number; ring?: boolean }) => (
   <Svg width={size * 0.78} height={size} viewBox="0 0 12 16"><Rect x="0.500" y="0.500" width="11" height="15" rx="2.500" fill={color} stroke={ring ? '#fff' : 'none'} /></Svg>
 );
+/** Went through to the next round. */
+export const Through = ({ size = 8 }: P) => <Svg width={size} height={size} viewBox="0 0 16 16"><Circle cx="8" cy="8" r="8" fill={C.blue} /><Path d="m4.400 8.300 2.500 2.500 4.800-5.200" fill="none" stroke="#fff" strokeWidth={1.700} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
 /** The wordmark: our own 2, 4 and 6. */
 /* The logo, chosen on 26.12.2026: each digit in a 120x145 box, 132 apart, and the live ball resting in the 6. */
 const MARK = ['M.54 77.500A60 60 0 1 1 119.460 77.500H93.560A34.500 34.500 0 1 0 26.440 77.500ZM42 77.500H78L35.500 120H120V145H0V119.500Z', 'M60 0H96L18.500 77.500H72V56H97.500V77.500H120V103H97.500V145H72V103H0V60Z', 'M60 0H96L35.600 60.400A34.500 34.500 0 1 0 90 67.500H117.200A60 60 0 1 1 17.600 42.600Z'];

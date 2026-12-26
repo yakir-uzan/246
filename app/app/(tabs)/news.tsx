@@ -43,15 +43,15 @@ const Article = memo(function Article({ n, on, onLike, now }: { n: NewsItem; on:
           <Image source={{ uri: n.image }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: '50%', top: '25%' }} transition={150} recyclingKey={n.url} />
           <LinearGradient colors={[`${C.card}00`, C.card]} style={s.fade} pointerEvents="none" />
         </View>
-        <T size={18} w={500} lh={23} style={s.title}>{n.title}</T>
-        <T size={13} color={C.dim} style={s.meta}>{`${ago(n.at, now)} • ${n.source}`}</T>
+        <T size={15.5} w={500} lh={20} style={s.title}>{n.title}</T>
+        <T size={11} color={C.dim} style={s.meta}>{`${ago(n.at, now)} • ${n.source}`}</T>
       </Press>
       <View style={s.foot}>
-        <Press onPress={() => onLike(n.url)} label="אהבתי" selected={on} style={s.btn}>
-          <View style={[s.like, on && { backgroundColor: C.blue }]}><Thumb /></View>
+        <Press onPress={() => onLike(n.url)} label="אהבתי" selected={on} slop={6} style={s.btn}>
+          <View style={[s.like, on && { backgroundColor: C.blue }]}><Thumb size={16} /></View>
         </Press>
-        <Press onPress={() => share(n)} label="שיתוף" style={[s.btn, { gap: 9 }]}>
-          <ShareIcon size={18} sw={1.9} /><T size={14}>שתף</T>
+        <Press onPress={() => share(n)} label="שיתוף" slop={6} style={[s.btn, { gap: 9 }]}>
+          <ShareIcon size={18} sw={1.9} /><T size={12}>שתף</T>
         </Press>
       </View>
     </View>
@@ -71,7 +71,7 @@ export default function News() {
 
   return (
     <View style={s.screen}>
-      <TopBar actions={<IconButton label="חיפוש" onPress={() => router.push('/search')}><Search sw={2.2} /></IconButton>}>
+      <TopBar actions={<IconButton label="חיפוש" onPress={() => router.push('/search')}><Search size={22} sw={2.3} /></IconButton>}>
         <Tabs items={tabs} value={sources.includes(source) ? source : ''} onChange={setSource} scroll />
       </TopBar>
       <Gate live={live} empty={list.length === 0} mood="news" title="אין חדשות עכשיו">
@@ -95,6 +95,6 @@ const s = StyleSheet.create({
   title: { paddingHorizontal: 10, marginTop: -16, textAlign: START },
   meta: { paddingHorizontal: 10, paddingTop: 7, textAlign: START },
   foot: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10, paddingTop: 4, paddingBottom: 6 },
-  btn: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center' },
-  like: { width: 38, height: 27, borderRadius: 14, borderWidth: 1.5, borderColor: C.blue, alignItems: 'center', justifyContent: 'center' },
+  btn: { minHeight: 34, minWidth: 44, flexDirection: 'row', alignItems: 'center' },
+  like: { width: 34, height: 25, borderRadius: 13, borderWidth: 1.5, borderColor: C.blue, alignItems: 'center', justifyContent: 'center' },
 });

@@ -20,11 +20,11 @@ export function BoxScore() {
     <>
       <Segment items={[g.homeCompetitor.name, g.awayCompetitor.name]} value={side} onChange={setSide} />
       {list.length ? <Box><View style={{ flexDirection: 'row' }}>
-        <View style={{ width: 150 }}><View style={s.h}><T size={12.5} color={C.dim} style={{ paddingStart: 12 }}>שחקן</T></View>{list.map((m) => <Press key={m.id} onPress={() => open(m.id)} style={s.n}><Face id={member(m.id)?.athleteId} size={30} /><T size={13} lh={16} numberOfLines={2} style={{ flex: 1 }}>{short(member(m.id))}</T></Press>)}</View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}><View><View style={[s.h, { flexDirection: 'row' }]}>{COLS.map(([k, t]) => <T key={k} size={12.5} color={C.dim} center style={s.c}>{t}</T>)}</View>
-          {list.map((m) => <View key={m.id} style={s.r}>{COLS.map(([k], i) => <T key={k} size={13.5} w={i ? 400 : 700} center style={s.c}>{ltr(k === 'דקות' ? (val(m, k) ?? '0').split(':')[0] ?? '0' : val(m, k) ?? '0')}</T>)}</View>)}</View></ScrollView>
+        <View style={{ width: 150 }}><View style={s.h}><T size={11} color={C.dim} style={{ paddingStart: 12 }}>שחקן</T></View>{list.map((m) => <Press key={m.id} onPress={() => open(m.id)} style={s.n}><Face id={member(m.id)?.athleteId} size={30} /><T size={11} lh={14} numberOfLines={2} style={{ flex: 1 }}>{short(member(m.id))}</T></Press>)}</View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}><View><View style={[s.h, { flexDirection: 'row' }]}>{COLS.map(([k, t]) => <T key={k} size={11} color={C.dim} center style={s.c}>{t}</T>)}</View>
+          {list.map((m) => <View key={m.id} style={s.r}>{COLS.map(([k], i) => <T key={k} size={12} w={i ? 400 : 700} center style={s.c}>{ltr(k === 'דקות' ? (val(m, k) ?? '0').split(':')[0] ?? '0' : val(m, k) ?? '0')}</T>)}</View>)}</View></ScrollView>
       </View></Box> : <State mood="soon" title="נתוני השחקנים יופיעו כשהמשחק יתחיל" />}
     </>
   );
 }
-const s = StyleSheet.create({ h: { height: 34, alignItems: 'center', flexDirection: 'row' }, n: { height: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingStart: 10, borderTopWidth: 1.5, borderColor: C.line }, r: { height: 48, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1.5, borderColor: C.line }, c: { width: 48 } });
+const s = StyleSheet.create({ h: { height: 34, alignItems: 'center', flexDirection: 'row' }, n: { height: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingStart: 10, borderTopWidth: 1, borderColor: C.line }, r: { height: 48, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderColor: C.line }, c: { width: 48 } });

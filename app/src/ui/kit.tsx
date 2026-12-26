@@ -26,25 +26,25 @@ export const ChannelChip = ({ c, h = 22 }: { c: Channel; h?: number }) => (
 
 /* ---------- surfaces ---------- */
 export const Card = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.card, style]}>{children}</View>;
-export const CardHead = ({ children }: { children: string }) => <View style={s.head}><T size={14.5} w={500} accessibilityRole="header">{children}</T></View>;
+export const CardHead = ({ children }: { children: string }) => <View style={s.head}><T size={12.5} lh={17} accessibilityRole="header">{children}</T></View>;
 export function Box({ title, children, style }: { title?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <Card style={style}>{title ? <CardHead>{title}</CardHead> : null}{children}</Card>;
+  return <Card style={[s.box, style]}>{title ? <CardHead>{title}</CardHead> : null}{children}</Card>;
 }
 /** One label and one value. */
 export const Line = ({ label, value, onPress }: { label: string; value: ReactNode; onPress?: () => void }) => (
   <Press onPress={onPress} style={s.kv}><T color={C.dim}>{label}</T>{typeof value === 'string' ? <T style={{ flexShrink: 1 }}>{value}</T> : value}</Press>
 );
-export const Press = ({ onPress, children, style, label, selected, role = 'button' }: { onPress?: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; label?: string; selected?: boolean; role?: 'button' | 'tab' | 'link' }) => (
-  onPress ? <Pressable accessibilityRole={role} accessibilityLabel={label} accessibilityState={selected === undefined ? undefined : { selected }} onPress={onPress} style={({ pressed }) => [style, pressed && { opacity: 0.6 }]}>{children}</Pressable> : <View style={style}>{children}</View>
+export const Press = ({ onPress, children, style, label, selected, slop, role = 'button' }: { onPress?: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; label?: string; selected?: boolean; /** The touch area beyond the drawn one. */ slop?: number; role?: 'button' | 'tab' | 'link' }) => (
+  onPress ? <Pressable accessibilityRole={role} accessibilityLabel={label} accessibilityState={selected === undefined ? undefined : { selected }} onPress={onPress} hitSlop={slop} style={({ pressed }) => [style, pressed && { opacity: 0.6 }]}>{children}</Pressable> : <View style={style}>{children}</View>
 );
 export const IconButton = ({ label, onPress, children, selected }: { label: string; onPress: () => void; children: ReactNode; selected?: boolean }) => <Press label={label} selected={selected} onPress={onPress} style={s.icon}>{children}</Press>;
 
 /* ---------- choosing ---------- */
 /** The underlined tabs at the top of a screen or a card. */
-export function Tabs<K extends string>({ items, value, onChange, size = 17, scroll }: { items: { k: K; t: string }[]; value: K; onChange: (k: K) => void; size?: number; scroll?: boolean }) {
+export function Tabs<K extends string>({ items, value, onChange, size = 16, scroll }: { items: { k: K; t: string }[]; value: K; onChange: (k: K) => void; size?: number; scroll?: boolean }) {
   const inner = items.map((i) => (
-    <Press key={i.k} role="tab" selected={i.k === value} onPress={() => onChange(i.k)} style={[s.tab, scroll ? { paddingHorizontal: 13 } : { flex: 1 }, { borderColor: i.k === value ? C.blue : 'transparent' }]}>
-      <T size={size} color={i.k === value ? C.text : C.dim}>{i.t}</T>
+    <Press key={i.k} role="tab" selected={i.k === value} onPress={() => onChange(i.k)} style={[s.tab, size > 14 && s.tabTop, scroll ? { paddingHorizontal: 13 } : { flex: 1 }]}>
+      <T size={size} color={i.k === value ? C.text : C.dim}>{i.t}</T>{i.k === value ? <View style={[s.under, size <= 14 && { start: 16, end: 16 }]} /> : null}
     </Press>
   ));
   return scroll ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 6 }}>{inner}</ScrollView> : <View style={{ flexDirection: 'row' }}>{inner}</View>;
@@ -56,7 +56,7 @@ export function Pills<K extends string>({ items, value, onChange }: { items: { k
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 8, gap: 4 }}>
         {items.map((i) => (
           <Press key={i.k} role="tab" selected={i.k === value} onPress={() => onChange(i.k)} style={s.pillHit}>
-            <View style={[s.pill, { borderColor: i.k === value ? C.blue : 'transparent' }]}><T size={14.5} color={i.k === value ? C.text : C.dim}>{i.t}</T></View>
+            <View style={[s.pill, { borderColor: i.k === value ? C.blue : 'transparent' }]}><T size={13.5} lh={18} color={i.k === value ? C.text : C.dim}>{i.t}</T></View>
           </Press>
         ))}
       </ScrollView>
@@ -69,12 +69,12 @@ export const Segment = ({ items, value, onChange }: { items: string[]; value: nu
 );
 
 /* ---------- heads ---------- */
-export function PageHead({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
+export function PageHead({ title, sub, right, onTitle }: { title: string; sub?: string; right?: ReactNode; onTitle?: () => void }) {
   return (
     <View style={s.ph}>
-      <IconButton label="חזרה" onPress={goBack}><Back size={24} /></IconButton>
-      <View style={{ flex: 1, alignItems: 'center' }}><T size={sub ? 13.5 : 17} w={sub ? 400 : 500} center numberOfLines={1}>{title}</T>{sub ? <T size={12} color={C.dim} center numberOfLines={1}>{sub}</T> : null}</View>
       <View style={{ minWidth: 48, alignItems: 'center' }}>{right}</View>
+      <Press onPress={onTitle} role="link" label={onTitle ? title : undefined} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T size={sub ? 12.5 : 15} lh={sub ? 16 : 20} w={sub ? 400 : 500} center numberOfLines={1}>{title}</T>{sub ? <T size={11} lh={15} color={C.dim} center numberOfLines={1}>{sub}</T> : null}</Press>
+      <View style={{ minWidth: 48, alignItems: 'center' }}><IconButton label="חזרה" onPress={goBack}><Back size={24} sw={2.2} /></IconButton></View>
     </View>
   );
 }
@@ -90,14 +90,14 @@ export function Hero({ color, title, right, children }: { color: string; title: 
 }
 export const s = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: R.card, marginHorizontal: 8, marginTop: 10, overflow: 'hidden' },
-  head: { paddingHorizontal: 12, paddingVertical: 11, borderBottomWidth: 1.5, borderColor: C.line },
-  kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 11, borderTopWidth: 1.5, borderColor: C.line, marginTop: -1.5 },
+  box: { marginTop: 32 }, head: { height: 31, justifyContent: 'center', paddingHorizontal: 8, borderBottomWidth: 1, borderColor: C.line },
+  kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 11, borderTopWidth: 1, borderColor: C.line, marginTop: -1 },
   icon: { minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  tab: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2 },
-  pills: { backgroundColor: C.card, borderBottomWidth: 1, borderColor: C.line, paddingVertical: 4 },
+  tabTop: { minHeight: 43, paddingTop: 9 }, tab: { minHeight: 39, alignItems: 'center', justifyContent: 'center' }, under: { position: 'absolute', bottom: 0, start: 0, end: 0, height: 2, backgroundColor: C.blue },
+  pills: { backgroundColor: C.card, borderBottomWidth: 1, borderColor: C.line, paddingVertical: 2 },
   pillHit: { minHeight: 44, justifyContent: 'center' },
-  pill: { paddingHorizontal: 13, paddingVertical: 4, borderRadius: R.pill, borderWidth: 1.5 },
+  pill: { height: 24, justifyContent: 'center', paddingHorizontal: 15, borderRadius: 12, borderWidth: 1.5 },
   seg: { flexDirection: 'row', marginTop: 12, marginBottom: 4, marginHorizontal: 30, backgroundColor: C.inset, borderRadius: 22, padding: 2 },
   segB: { flex: 1, minHeight: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  ph: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 2 },
+  ph: { flexDirection: 'row', alignItems: 'center', height: 56, paddingHorizontal: 4 },
 });

@@ -32,7 +32,7 @@ export function State({ busy, down, mood, title, note, onRetry, action, compact 
   return (
     <Animated.View entering={FadeIn.delay(busy ? 150 : 0).duration(220)} accessible={!act} accessibilityRole={busy ? 'progressbar' : undefined} accessibilityLabel={act ? undefined : [head ?? 'טוען', sub].filter(Boolean).join(', ')} accessibilityLiveRegion="polite" style={compact ? s.compact : s.state}>
       <Morph mood={m} width={compact ? 118 : 138} front={useIsFocused()} />
-      {head ? <View style={s.words}><T size={compact ? 15 : 16.5} w={500} center>{head}</T>{sub ? <T size={13} color={C.dim} center>{sub}</T> : null}</View> : null}
+      {head ? <View style={s.words}><T size={compact ? 13 : 14.5} w={500} center>{head}</T>{sub ? <T size={11} color={C.dim} center>{sub}</T> : null}</View> : null}
       {act ? <Press onPress={act.onPress} style={s.act}><T w={500}>{act.label}</T></Press> : null}
     </Animated.View>
   );
@@ -57,7 +57,7 @@ export function SignalPill() {
   if (online ? !back : quiet) return null;
   return (
     <Animated.View key={online ? 'back' : 'off'} pointerEvents="none" entering={FadeInDown.duration(240)} exiting={FadeOutDown.duration(200)} accessibilityLiveRegion="polite" style={[s.pill, { bottom: bottom + 74 }]}>
-      <Morph mood={online ? undefined : 'offline'} width={46} /><T size={13.5} w={500}>{online ? 'הקליטה חזרה' : 'אין קליטה, מוצג המידע האחרון'}</T>
+      <Morph mood={online ? undefined : 'offline'} width={46} /><T size={12} w={500}>{online ? 'הקליטה חזרה' : 'אין קליטה, מוצג המידע האחרון'}</T>
     </Animated.View>
   );
 }

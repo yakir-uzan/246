@@ -4,30 +4,37 @@ import type { Game } from '../api/types';
 import type { Group } from '../data/home';
 import { isLive } from '../lib/game';
 import { GameRow, openLeague } from './games';
-import { Card, IconButton, LeagueMark, Press } from './kit';
+import { Card, LeagueMark, Press } from './kit';
 import { Down } from './Icon';
 import { LeagueTable } from './Standings';
 import { T } from './T';
 import { C, ltr } from './theme';
 
+/** The name of a competition above its games; it opens the competition's page. */
+export const LeagueHead = ({ g, country }: { g: Group; country?: boolean }) => (
+  <Press onPress={() => openLeague(g.c.id)} label={g.name} role="link" slop={5} style={country ? s.wide : s.name}>
+    <LeagueMark id={g.c.id} size={country ? 24 : 20} /><T size={12.5} lh={17} w={country ? 500 : 400} style={{ flex: 1 }} numberOfLines={1}>{g.name}{country && g.country ? <T size={12.5} color={C.dim}>{` (${g.country})`}</T> : null}</T>
+  </Press>
+);
 /** A competition and its games of the day: folds, counts live games, opens its table in place. */
 export function LeagueCard({ g, extra }: { g: Group; extra?: (g: Game) => ReactNode }) {
   const [open, setOpen] = useState(true);
   const [table, setTable] = useState(false);
   const live = g.games.filter(isLive).length;
   return (
-    <Card style={{ marginBottom: 0 }}>
+    <Card style={s.card}>
       <View style={s.head}>
-        <Press onPress={() => openLeague(g.c.id)} style={s.name}><LeagueMark id={g.c.id} /><T size={15} style={{ flex: 1 }} numberOfLines={1}>{g.c.name}{g.country ? <T size={15} color={C.dim}>{` (${g.country})`}</T> : null}</T></Press>
-        <T color={C.dim}>{live ? <T color={C.red}>{ltr(live)}</T> : null}{live ? ' / ' : ''}{ltr(g.games.length)}</T>
-        <IconButton label={open ? 'סגירה' : 'פתיחה'} onPress={() => setOpen(!open)}><View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><Down size={20} color={C.dim} /></View></IconButton>
+        <LeagueHead g={g} country />
+        <T size={12.5} color={C.dim}>{live ? <T color={C.red}>{ltr(live)}</T> : null}{live ? '/' : ''}{ltr(g.games.length)}</T>
+        <Press label={open ? 'סגירה' : 'פתיחה'} slop={6} onPress={() => setOpen(!open)} style={s.fold}><View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><Down size={16} color={C.dim} /></View></Press>
       </View>
       {open ? g.games.map((x) => <View key={x.id}><GameRow g={x} />{extra?.(x)}</View>) : null}
-      {open && g.c.hasStandings ? <><Press onPress={() => setTable(!table)} style={s.more}><T size={13.5} color={C.dim}>{table ? 'הסתר טבלה' : 'הצג טבלה'}</T></Press>{table ? <LeagueTable id={g.c.id} sport={g.c.sportId} mark={g.games.flatMap((x) => [x.homeCompetitor.id, x.awayCompetitor.id])} /> : null}</> : null}
+      {open && g.c.hasStandings ? <><Press onPress={() => setTable(!table)} slop={8} style={s.more}><T size={11} color={C.dim}>{table ? 'הסתר טבלה' : 'הצג טבלה'}</T></Press>{table ? <LeagueTable id={g.c.id} sport={g.c.sportId} mark={g.games.flatMap((x) => [x.homeCompetitor.id, x.awayCompetitor.id])} /> : null}</> : null}
     </Card>
   );
 }
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', paddingStart: 9 }, name: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-  more: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1.5, borderColor: C.line },
+  card: { marginTop: 0, marginBottom: 8 }, head: { flexDirection: 'row', alignItems: 'center' }, fold: { width: 34, height: 35, alignItems: 'center', justifyContent: 'center' },
+  name: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 35, paddingHorizontal: 6.5 }, wide: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, height: 35, paddingStart: 12 },
+  more: { height: 23, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderColor: C.line },
 });
