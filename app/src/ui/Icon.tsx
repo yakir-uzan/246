@@ -11,6 +11,15 @@ export const Close = line('M5 5l14 14M19 5L5 19');
 export const Plus = line('M12 4v16M4 12h16');
 export const Down = line('m5 9 7 7 7-7');
 export const Full = line('M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4');
+export const Small = line('M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4');
+/* The phone lying down, with the arrow that turns it. */
+export const Rotate = line('M4 13.500h15A1.500 1.500 0 0 1 20.500 15v4a1.500 1.500 0 0 1-1.500 1.500H4A1.500 1.500 0 0 1 2.500 19v-4A1.500 1.500 0 0 1 4 13.500zM5 9.500a7 7 0 0 1 12.500-3.700M18 2.500v3.800h-3.800');
+export const Pause = line('M7 5h3.500v14H7zM13.500 5H17v14h-3.500z', true);
+export const Sound = line('M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11');
+export const SoundOff = line('M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5');
+const ten = (d: string) => function Ten({ size = 30, color = '#fff' }: P) { return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><Path d={d} /><Path d="M9 10.500v5M8 11.200l1-.7M13.800 10.500a1.500 1.500 0 0 1 1.500 1.500v2a1.500 1.500 0 0 1-3 0v-2a1.500 1.500 0 0 1 1.500-1.500z" strokeWidth={1.500} /></Svg>; };
+export const Back10 = ten('M4.200 9.500A8.500 8.500 0 1 1 3.500 13M4 4.800v4.900h4.900');
+export const Next10 = ten('M19.800 9.500A8.500 8.500 0 1 0 20.500 13M20 4.800v4.900h-4.900');
 export const Share = line('M18 2.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M6 9.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M18 16.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M8.200 10.800l7.600-4.500M8.200 13.200l7.600 4.500');
 export const Bell = line('M12 3c-3.500 0-5.500 2.600-5.500 6v4.500L4.500 17h15l-2-3.500V9c0-3.400-2-6-5.500-6zM10 20h4');
 export const Tv = line('M4.500 7h15A1.500 1.500 0 0 1 21 8.500v10a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18.500v-10A1.500 1.500 0 0 1 4.500 7M8 3l4 4 4-4');

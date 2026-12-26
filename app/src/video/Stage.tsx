@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -13,8 +13,9 @@ import { State } from '../ui/State';
 import { Play } from '../ui/Icon';
 import { T } from '../ui/T';
 import { C } from '../ui/theme';
-import { Tube, watchPage } from './Tube';
-import { officialVideo } from './youtube';
+import { filmOf } from './film';
+import { Player } from './Player';
+import { useSize } from './size';
 
 /** The two team colours meeting on black. */
 export function Glow({ home, away, x = '78%' }: { home: string; away: string; x?: string }) {
@@ -28,15 +29,16 @@ export function Glow({ home, away, x = '78%' }: { home: string; away: string; x?
 /** One place for the picture: the broadcast while the game runs, the recap once it has ended. Official sources only. */
 export function Stage({ g }: { g: Game }) {
   const live = isLive(g), done = isDone(g), c = gameChannels(g)[0];
-  const video = useLive(isPre(g) ? null : `video-${g.id}-${done ? 'recap' : 'live'}`, () => officialVideo(g), { every: (v) => (v ? 0 : done ? 600_000 : 180_000), fresh: done ? 120_000 : 60_000 });
+  const video = useLive(isPre(g) ? null : `video-${g.id}-${done ? 'recap' : 'live'}`, () => filmOf(g), { every: (v) => (v ? 0 : done ? 600_000 : 180_000), fresh: done ? 120_000 : 60_000 });
   const v = video.data;
   const [play, setPlay] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const size = useSize(), win = useWindowDimensions();
   const [, tick] = useState(0), pre = isPre(g);
   useEffect(() => { if (!pre) return; const t = setInterval(() => tick((n) => n + 1), 20_000); return () => clearInterval(t); }, [pre]);
-  useEffect(() => { setPlay(false); setBlocked(false); }, [v?.id]);
+  useEffect(() => { setPlay(false); setBlocked(false); }, [v?.page]);
   const start = () => {
-    if (v) { if (blocked || Platform.OS === 'web') watchPage(v.id, v.owner); else setPlay(true); }
+    if (v) { if (blocked || Platform.OS === 'web') router.push({ pathname: '/web', params: { url: v.page, label: v.owner } }); else setPlay(true); }
     else if (live && c) router.push({ pathname: '/web', params: { url: c.site, label: c.name } });
   };
   const site = live && c ? { label: `לאתר של ${c.name}`, onPress: start } : undefined;
@@ -46,16 +48,16 @@ export function Stage({ g }: { g: Game }) {
     : done ? (old ? <State compact mood="empty" title="אין תקציר למשחק הזה" /> : <State compact mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
     : site ? <State compact mood="live" title="השידור באתר של הערוץ" action={site} /> : <State compact mood="link" title="מחכים לשידור" note="כשייפתח שידור רשמי הוא יעלה כאן" />;
   return (
-    <View style={s.box}>
+    <View style={[s.box, size === 'in' ? undefined : { aspectRatio: undefined, height: win.height }]}>
       {v ? (
         <>
-          <Image source={`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000059' }]} />
+          <Image source={v.image} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000059' }]} />
           <Press label={done ? 'תקציר המשחק' : 'שידור רשמי'} onPress={start} style={s.play}><Play size={30} color="#000" /></Press>
           <View style={s.low}><T size={13.5}>{blocked ? 'הווידאו נפתח בדף שלו' : done ? 'תקציר המשחק' : 'שידור רשמי'}</T><T size={12} color="#ffffffb0" numberOfLines={1} style={{ flexShrink: 1 }}>{v.owner}</T></View>
         </>
       ) : wait}
       <View pointerEvents="none" style={s.top}>{c ? <ChannelChip c={c} h={26} /> : <View />}{live ? <View style={s.live}><View style={s.dot} /><T size={12.5} w={700}>שידור חי</T></View> : null}</View>
-      {play && v ? <Tube id={v.id} onError={() => { setPlay(false); setBlocked(true); }} /> : null}
+      {play && v ? <Player src={v.play} onError={() => { setPlay(false); setBlocked(true); }} /> : null}
     </View>
   );
 }

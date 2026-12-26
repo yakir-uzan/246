@@ -1,6 +1,6 @@
-/** Choosing the right official video for a game. Pure, tested in test/pick.test.ts. */
-export type Video = { id: string; title: string; owner: string; ownerId: string; verified: boolean; live: boolean; ago?: string };
-export type Side = { name: string; short?: string; url?: string; score?: number };
+/** Choosing the right official live broadcast for a game. Pure, tested in test/pick.test.ts. Recaps are in recap.ts. */
+export type Video = { id: string; title: string; owner: string; ownerId: string; verified: boolean; live: boolean };
+export type Side = { name: string; short?: string; url?: string };
 export type Match = { home: Side; away: Side; start: number; basket: boolean };
 
 /** Official channels of leagues, associations and broadcasters (each one was checked by hand, 26.12.2026). */
@@ -36,15 +36,6 @@ export function names(s: Side, basket: boolean): string[] {
   return [...he, ...en];
 }
 const says = (title: string, s: Side, basket: boolean) => { const t = clean(title); return names(s, basket).some((n) => t.includes(` ${n} `) || (/[א-ת]/.test(n) && t.includes(`${n} `))); };
-const UNIT: Record<string, number> = { second: 1e3, minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6, year: 31536e6 };
-/** "2 weeks ago" → between 2 and 3 weeks, in milliseconds. */
-export function age(ago?: string): [number, number] | null {
-  const m = /(\d+)\s+(second|minute|hour|day|week|month|year)/.exec(ago ?? '');
-  if (!m) return null;
-  const u = UNIT[m[2] as string] as number, n = Number(m[1]);
-  return [n * u, (n + 1) * u];
-}
-const RECAP = /תקציר|highlight|summary|resumen|sintesi|recap/i;
 const NOT = /המשחק המלא|full (match|game)(?! highlights)|preview|press conference|מסיבת עיתונאים|reaction|watchalong|נשים|נוער|women|femen|\bu1[79]\b|\bu2[13]\b/i;
 
 /** Only an official channel, or a verified channel that carries the name of one of the two teams. */
@@ -54,16 +45,4 @@ export function trusted(v: Video, m: Match): boolean {
 const both = (v: Video, m: Match) => says(v.title, m.home, m.basket) && says(v.title, m.away, m.basket);
 const rank = (v: Video) => (v.ownerId in OFFICIAL ? 0 : 1);
 
-export function pickRecap(list: Video[], m: Match, now: number): Video | null {
-  const since = now - m.start;
-  const ok = list.filter((v) => {
-    if (v.live || !RECAP.test(v.title) || NOT.test(v.title) || !trusted(v, m) || !both(v, m)) return false;
-    const a = age(v.ago);
-    if (!a || a[0] > since || a[1] < since - 12 * 864e5) return false; // from another meeting of the same teams
-    const s = [...v.title.matchAll(/(?<![\d/.])(\d{1,3})\s*[-–:]\s*(\d{1,3})(?![\d/.])/g)].map((x) => [Number(x[1]), Number(x[2])] as const);
-    const h = m.home.score, w = m.away.score;
-    return !s.length || h === undefined || w === undefined || s.some(([x, y]) => (x === h && y === w) || (x === w && y === h));
-  });
-  return ok.sort((x, y) => rank(x) - rank(y))[0] ?? null;
-}
 export const pickLive = (list: Video[], m: Match): Video | null => list.filter((v) => v.live && trusted(v, m) && both(v, m) && !NOT.test(v.title)).sort((x, y) => rank(x) - rank(y))[0] ?? null;

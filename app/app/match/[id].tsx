@@ -23,13 +23,14 @@ import { LeagueTable } from '../../src/ui/Standings';
 import { TabScroll } from '../../src/ui/TabScroll';
 import { T } from '../../src/ui/T';
 import { C, ltr } from '../../src/ui/theme';
+import { useSize } from '../../src/video/size';
 import { Glow, Stage } from '../../src/video/Stage';
 
 type Tab = 'info' | 'line' | 'box' | 'stats' | 'table' | 'h2h';
 
 export default function MatchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const n = Number(id), { top } = useSafeAreaInsets(), mine = usePicks();
+  const n = Number(id), { top } = useSafeAreaInsets(), mine = usePicks(), big = useSize() !== 'in';
   const live = useLive(Number.isInteger(n) && n > 0 ? `game-${n}` : null, () => api.game(n), { every: (g) => (g && isLive(g) ? 15_000 : g && isPre(g) ? 60_000 : 0) });
   const [tab, setTab] = useState<Tab>('info'), [who, setWho] = useState<number | null>(null);
   const g = live.data;
@@ -40,11 +41,11 @@ export default function MatchScreen() {
   const now = tabs.some((t) => t.k === tab) ? tab : 'info';
   return (
     <MatchCtx.Provider value={ctx}>
-      <TabScroll tab={now} head={<View><Glow home={teamHex(g.homeCompetitor.color)} away={teamHex(g.awayCompetitor.color)} x="42%" />
+      <TabScroll full={big} tab={now} head={<View><Glow home={teamHex(g.homeCompetitor.color)} away={teamHex(g.awayCompetitor.color)} x="42%" />
             <PageHead title={g.competitionDisplayName ?? ''} sub={g.stageName ?? (g.roundNum ? `${g.roundName ?? 'מחזור'} ${g.roundNum}` : ' ')}
               right={<IconButton label={starred ? 'הסרה מהמשחקים שלי' : 'הוספה למשחקים שלי'} selected={starred} onPress={() => { picks.game(g.id); void remind(g, !starred); }}><Star on={starred} size={24} /></IconButton>} />
             <View style={s.head}><Side c={g.homeCompetitor} /><View style={s.mid}><T size={13} color={C.dim}>{ltr(shortDay(g.startTime))}</T><Score g={g} size={32} w={600} /><Status g={g} /></View><Side c={g.awayCompetitor} /></View>
-          </View>} bar={<><Stage g={g} /><Pills items={tabs} value={now} onChange={setTab} /></>}>
+          </View>} bar={<><Stage g={g} />{big ? null : <Pills items={tabs} value={now} onChange={setTab} />}</>}>
         {now === 'info' ? <Details /> : now === 'line' ? <Lineups /> : now === 'box' ? <BoxScore /> : now === 'stats' ? <Stats /> : now === 'h2h' ? <Meetings />
               : <Box><Press onPress={() => openLeague(g.competitionId)} style={s.toLeague}><T w={500}>{g.competitionDisplayName}</T><T size={13} color={C.blue}>לדף הליגה</T></Press><LeagueTable id={g.competitionId} sport={g.sportId} mark={[g.homeCompetitor.id, g.awayCompetitor.id]} /></Box>}
       </TabScroll>

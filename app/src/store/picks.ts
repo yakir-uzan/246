@@ -23,6 +23,8 @@ const ears = new Set<() => void>();
 const set = (p: Picks, keep = true) => { now = p; ears.forEach((f) => f()); if (keep) void AsyncStorage.setItem(KEY, JSON.stringify({ ...p, ready: undefined })).catch(() => {}); };
 void AsyncStorage.getItem(KEY).then((t) => set(t ? { ...first, ...(JSON.parse(t) as Partial<Picks>), ready: true } : { ...first, ready: true }, false)).catch(() => set({ ...first, ready: true }, false));
 
+/** The picks as kept on the phone, also when no screen is open. */
+export const picksReady = (): Promise<Picks> => new Promise((ok) => { if (now.ready) return ok(now); const f = () => { if (now.ready) { ears.delete(f); ok(now); } }; ears.add(f); });
 export const usePicks = () => useSyncExternalStore((f) => { ears.add(f); return () => ears.delete(f); }, () => now, () => now);
 const flip = (l: number[], id: number) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]);
 export const picks = {

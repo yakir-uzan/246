@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { enforceRtl } from '../src/lib/rtl';
+import { startAlerts } from '../src/lib/alerts';
 import { startAutoUpdate } from '../src/lib/autoUpdate';
 import { warm } from '../src/api/useLive';
 import { api } from '../src/api/client';
@@ -26,8 +27,9 @@ export default function RootLayout() {
     'GS-SemiBold': require('../assets/fonts/GS-SemiBold.ttf'), 'GS-Bold': require('../assets/fonts/GS-Bold.ttf'),
   });
   useEffect(() => startAutoUpdate(), []);
+  useEffect(() => startAlerts(), []);
   useEffect(() => {
-    // The phone stays upright; only a full-screen video turns it (src/video/orientation.ts).
+    // The phone stays upright; only a full-screen video turns it (src/video/size.ts).
     if (Platform.OS !== 'web') void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
     const today = new Date();
     warm(dayKey(today), () => api.day(today));
