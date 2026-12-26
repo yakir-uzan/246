@@ -18,7 +18,7 @@ export const MOODS = {
   soon: { to: ['d2', 'glass', 'd6'], tint: '#ffc21a', act: 'turn' },
   search: { to: ['search', 'd4', 'd6'], tint: C.blue, act: 'look' },
   broken: { to: ['d2', 'cross', 'd6'], tint: C.red, act: 'shake' },
-  empty: { to: ['d2', 'd4', 'ball'], tint: '#ffffff', act: 'bounce' },
+  empty: { to: ['d2', 'd4', 'd6'], tint: '#ffffff', act: 'bounce' },
   squad: { to: ['d2', 'shirt', 'd6'], tint: C.blue, act: 'sway' },
   stats: { to: ['d2', 'bars', 'd6'], tint: C.blue, act: 'pulse' },
   news: { to: ['page', 'd4', 'd6'], tint: C.blue, act: 'sway' },
@@ -53,7 +53,7 @@ const STEP = 0.72, MOVE = 0.44;
 const signAt = (t: number) => { 'worklet'; return t < BACK ? ease((t - OUT) / (IN - OUT)) : 1 - ease((t - BACK) / (HOME - BACK)); };
 
 const Line = Animated.createAnimatedComponent(Path);
-const AP = 4, W = 36, H = 44, GAP = 39.25, ALL = 114.5;
+const AP = 4, W = 36, H = 43.5, GAP = 39.6, ALL = 115.2;
 type SlotProps = { i: number; k: number; t: SharedValue<number>; script?: Script };
 
 function Slot({ i, k, t, script }: SlotProps) {
@@ -76,7 +76,6 @@ function Slot({ i, k, t, script }: SlotProps) {
     else if (act === 'blink') o = 1 - 0.7 * Math.abs(wave);
     else if (act === 'turn') r = 180 * ease((u - 0.3) / 0.4);
     else if (act === 'join') { x = (i === 0 ? -1 : i === 2 ? 1 : 0) * 7 * Math.abs(wave) * k; if (i === 1) o = 1 - 0.75 * Math.abs(wave); }
-    else if (act === 'bounce') y = -11 * Math.abs(wave) * k;
     else if (act === 'look') { x = 4 * wave * k; y = 3 * (1 - Math.cos(u * Math.PI * 4)) * -0.5 * k; }
     else if (act === 'shake') x = 4 * Math.sin(u * Math.PI * 10) * Math.max(0, 1 - u * 2) * k;
     else r = 8 * wave;
@@ -90,6 +89,22 @@ function Slot({ i, k, t, script }: SlotProps) {
     </Animated.View>
   );
 }
+/** The live ball. It rests in the 6, follows it while loading, and jumps out of it when there is nothing on. */
+const BX = 18, BY = 25.65, BR = 5.4;
+function Ball({ k, t, script }: { k: number; t: SharedValue<number>; script?: Script }) {
+  const act = script?.act, gone = !!script && script.to[2] !== 'd6';
+  const style = useAnimatedStyle(() => {
+    if (!act) {
+      const n = Math.min(2, Math.floor(t.value / STEP)), p = ease((t.value - n * STEP) / MOVE), from = 2 - n, to = (from + 2) % 3;
+      return { opacity: 1, transform: [{ translateX: (from + (to - from) * p) * GAP * k }, { translateY: -26 * Math.sin(p * Math.PI) * k }] };
+    }
+    const p = signAt(t.value), u = Math.min(1, Math.max(0, (t.value - IN) / (BACK - IN)));
+    const y = act === 'bounce' ? -34 * Math.abs(Math.sin(u * Math.PI * 3)) * (1 - 0.35 * u) * k : 0;
+    return { opacity: gone ? 1 - p : act === 'bounce' ? 1 : 1 - 0.72 * p, transform: [{ translateX: 2 * GAP * k }, { translateY: y }] };
+  });
+  // rtl-ok: the logo reads 2, 4, 6 from the left in every language
+  return <Animated.View style={[{ position: 'absolute', left: (BX - BR) * k, top: (BY - BR) * k, width: BR * 2 * k, height: BR * 2 * k, borderRadius: BR * k, backgroundColor: C.red }, style]} />;
+}
 /** width: of the whole logo. Without a mood it is the loading mark. */
 export function Morph({ mood, width = 128, front = true }: { mood?: Mood; width?: number; /** Rests while its screen is behind another one. */ front?: boolean }) {
   const k = width / ALL, still = useReducedMotion(), script: Script | undefined = mood ? MOODS[mood] : undefined, long = script ? TURN : STEP * 3;
@@ -101,5 +116,5 @@ export function Morph({ mood, width = 128, front = true }: { mood?: Mood; width?
     t.value = withRepeat(withTiming(long, { duration: long * 1000, easing: Easing.linear }), -1, false);
     return () => cancelAnimation(t);
   }, [front, long, script, still, t]);
-  return <View accessible={false} importantForAccessibility="no-hide-descendants" style={[LTR, { width, height: H * k }]}>{[0, 1, 2].map((i) => <Slot key={`${mood ?? 'busy'}${i}`} i={i} k={k} t={t} script={script} />)}</View>;
+  return <View accessible={false} importantForAccessibility="no-hide-descendants" style={[LTR, { width, height: H * k }]}>{[0, 1, 2].map((i) => <Slot key={`${mood ?? 'busy'}${i}`} i={i} k={k} t={t} script={script} />)}<Ball k={k} t={t} script={script} /></View>;
 }

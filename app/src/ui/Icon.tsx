@@ -47,7 +47,8 @@ export const CardMark = ({ color, size = 16, ring }: { color: string; size?: num
   <Svg width={size * 0.78} height={size} viewBox="0 0 12 16"><Rect x="0.500" y="0.500" width="11" height="15" rx="2.500" fill={color} stroke={ring ? '#fff' : 'none'} /></Svg>
 );
 /** The wordmark: our own 2, 4 and 6. */
-const MARK = ['M.86 23.5A18 18 0 1 1 30.73 30.73L25.16 36.3H36V44H6.42L25.21 25.21A10.2 10.2 0 1 0 9.41 23.5Z', 'M25 0H36L9 27H21V17H28.7V27H36V34.7H28.7V44H21V34.7H0V25Z', 'M18.54 0H29.58L10.79 18.79A10.2 10.2 0 1 0 26.59 20.5H35.14A18 18 0 1 1 5.27 13.27Z'];
+/* The logo, chosen on 26.12.2026: each digit in a 120x145 box, 132 apart, and the live ball resting in the 6. */
+const MARK = ['M.54 77.500A60 60 0 1 1 119.460 77.500H93.560A34.500 34.500 0 1 0 26.440 77.500ZM42 77.500H78L35.500 120H120V145H0V119.500Z', 'M60 0H96L18.500 77.500H72V56H97.500V77.500H120V103H97.500V145H72V103H0V60Z', 'M60 0H96L35.600 60.400A34.500 34.500 0 1 0 90 67.500H117.200A60 60 0 1 1 17.600 42.600Z'];
 export const Wordmark = ({ width = 60 }: { width?: number }) => (
-  <Svg width={width} height={(width * 44) / 114.5} viewBox="0 0 114.5 44" accessibilityLabel="246">{MARK.map((d, i) => <G key={i} transform={`translate(${i * 39.25} 0)`}><Path d={d} fill="#fff" /></G>)}</Svg>
+  <Svg width={width} height={(width * 145) / 384} viewBox="0 0 384 145" accessibilityLabel="246">{MARK.map((d, i) => <G key={i} transform={`translate(${i * 132} 0)`}><Path d={d} fill="#fff" /></G>)}<Circle cx={324} cy={85.5} r={18} fill={C.red} /></Svg>
 );

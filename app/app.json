@@ -33,7 +33,7 @@
         "android.permission.READ_CALENDAR",
         "android.permission.WRITE_CALENDAR"
       ],
-      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-fg.png", "backgroundColor": "#0b1114" }
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-fg.png", "backgroundColor": "#151e22" }
     },
     "ios": {
       "bundleIdentifier": "com.uystudio.app246",
