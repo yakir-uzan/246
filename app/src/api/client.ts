@@ -39,7 +39,7 @@ export const api = {
   team: async (id: number) => (await get<{ competitors?: Competitor[] }>('competitors', `competitors=${id}`)).competitors?.[0] ?? null,
   squad: (id: number) => get<SquadAnswer>('squads', `competitors=${id}`),
   results: (id: number) => get<GamesAnswer>('games/results', `competitors=${id}`),
-  fixtures: (id: number) => get<GamesAnswer>('games/fixtures', `competitors=${id}`),
+  fixtures: (ids: number | number[]) => get<GamesAnswer>('games/fixtures', `competitors=${ids}`),
   teamStats: (id: number) => get<StatsAnswer>('stats', `competitors=${id}`),
   transfers: (id: number) => get<TransferAnswer>('transfers', `competitors=${id}`),
   leagueGames: (id: number) => get<GamesAnswer>('games/current', `competitions=${id}`),

@@ -5,3 +5,10 @@ android/
 ios/
 *.log
 .env*
+dist-ota/
+*.apk
+*.aab
+*.keystore
+*.p12
+google-services.json
+credentials.json

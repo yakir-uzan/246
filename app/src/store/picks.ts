@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** What Yakir follows, kept on the phone only. The first list comes from his own 365 screenshot (26.12.2026). */
 export type Pick = { id: number; name: string; sport: number; color?: string; national?: boolean };
-export type Picks = { teams: Pick[]; favs: number[]; leagues: Pick[]; games: number[]; ready: boolean };
+export type Picks = { teams: Pick[]; favs: number[]; leagues: Pick[]; games: number[]; /** When a pick was last changed; 0 = never. */ at: number; ready: boolean };
 const KEY = 'picks-1';
 const first: Picks = {
   favs: [132, 562, 105],
@@ -16,12 +16,19 @@ const first: Picks = {
     { id: 42, name: 'ליגת העל', sport: 1 }, { id: 49, name: 'גביע המדינה', sport: 1 }, { id: 7, name: 'פרמייר ליג', sport: 1 }, { id: 11, name: 'ליגה ספרדית', sport: 1 },
     { id: 572, name: 'ליגת האלופות', sport: 1 }, { id: 103, name: 'NBA', sport: 2 }, { id: 47, name: 'ליגת ווינר סל', sport: 2 }, { id: 569, name: 'יורוליג', sport: 2 },
   ],
-  games: [], ready: false,
+  games: [], at: 0, ready: false,
 };
 let now = first;
 const ears = new Set<() => void>();
-const set = (p: Picks, keep = true) => { now = p; ears.forEach((f) => f()); if (keep) void AsyncStorage.setItem(KEY, JSON.stringify({ ...p, ready: undefined })).catch(() => {}); };
-void AsyncStorage.getItem(KEY).then((t) => set(t ? { ...first, ...(JSON.parse(t) as Partial<Picks>), ready: true } : { ...first, ready: true }, false)).catch(() => set({ ...first, ready: true }, false));
+const show = (p: Picks) => { now = p; ears.forEach((f) => f()); };
+const keep = (p: Picks) => { show(p); void AsyncStorage.setItem(KEY, JSON.stringify({ ...p, ready: undefined })).catch(() => {}); };
+const picked = new Set<() => void>();
+const set = (p: Picks) => { keep({ ...p, at: Date.now() }); picked.forEach((f) => f()); };
+/** Rings after Yakir changed a pick, not when a backup came in. */
+export const onPicked = (f: () => void) => { picked.add(f); return () => { picked.delete(f); }; };
+/** Puts in place a newer list from the backup. */
+export const takePicks = (p: Omit<Picks, 'ready'>) => keep({ ...p, ready: true });
+void AsyncStorage.getItem(KEY).then((t) => show(t ? { ...first, ...(JSON.parse(t) as Partial<Picks>), ready: true } : { ...first, ready: true })).catch(() => show({ ...first, ready: true }));
 
 /** The picks as kept on the phone, also when no screen is open. */
 export const picksReady = (): Promise<Picks> => new Promise((ok) => { if (now.ready) return ok(now); const f = () => { if (now.ready) { ears.delete(f); ok(now); } }; ears.add(f); });

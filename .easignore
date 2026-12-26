@@ -1,0 +1,16 @@
+# Sent to the build service: everything but these. google-services.json does go, the build needs it.
+node_modules/
+.git/
+.expo/
+dist/
+dist-ota/
+android/
+ios/
+docs/
+*.log
+.env*
+*.apk
+*.aab
+*.keystore
+*.p12
+credentials.json

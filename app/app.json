@@ -2,7 +2,8 @@
   "expo": {
     "name": "246",
     "slug": "app246",
-    "version": "0.1.0",
+    "owner": "yakiruzan",
+    "version": "1.0.0",
     "orientation": "default",
     "scheme": "app246",
     "userInterfaceStyle": "dark",
@@ -33,11 +34,12 @@
         "android.permission.READ_CALENDAR",
         "android.permission.WRITE_CALENDAR"
       ],
-      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-fg.png", "backgroundColor": "#151e22" }
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-fg.png", "monochromeImage": "./assets/adaptive-mono.png", "backgroundColor": "#151e22" }
     },
     "ios": {
       "bundleIdentifier": "com.uystudio.app246",
       "supportsTablet": false,
+      "usesAppleSignIn": true,
       "infoPlist": {
         "CFBundleDevelopmentRegion": "he",
         "CFBundleAllowMixedLocalizations": true,
@@ -65,16 +67,21 @@
       ["expo-camera", { "cameraPermission": "כדי לצלם תמונה מהמשחק.", "microphonePermission": "כדי להקליט סרטון עם קול.", "recordAudioAndroid": true }],
       ["expo-image-picker", { "photosPermission": "כדי לבחור תמונה מהגלריה.", "cameraPermission": "כדי לצלם תמונה מהמשחק.", "microphonePermission": "כדי להקליט סרטון עם קול." }],
       ["expo-media-library", { "photosPermission": "כדי לבחור תמונות מהגלריה.", "savePhotosPermission": "כדי לשמור תמונות בגלריה." }],
-      ["expo-notifications", { "color": "#2194ff" }],
+      ["expo-notifications", { "icon": "./assets/notification.png", "color": "#2194ff" }],
       ["expo-local-authentication", { "faceIDPermission": "כדי לפתוח את האפליקציה בזיהוי פנים." }],
       ["expo-contacts", { "contactsPermission": "כדי לשתף משחק עם אנשי הקשר שלך." }],
       ["expo-calendar", { "calendarPermission": "כדי להוסיף משחק ליומן.", "remindersPermission": "כדי להוסיף תזכורת למשחק." }],
       ["expo-sensors", { "motionPermission": "כדי לזהות את כיוון הטלפון בזמן צפייה." }],
       ["expo-speech-recognition", { "microphonePermission": "כדי לחפש קבוצה או שחקן בקול.", "speechRecognitionPermission": "כדי להבין מה אמרת בחיפוש הקולי." }],
       "expo-quick-actions",
-      "expo-share-intent"
+      "expo-share-intent",
+      "expo-apple-authentication",
+      "@react-native-google-signin/google-signin",
+      ["@react-native-community/datetimepicker", {}],
+      ["react-native-android-widget", { "widgets": [{ "name": "Games", "label": "המשחקים שלי", "description": "המשחקים הקרובים של הקבוצות שלך", "minWidth": "250dp", "minHeight": "110dp", "targetCellWidth": 4, "targetCellHeight": 2, "resizeMode": "horizontal|vertical", "previewImage": "./assets/widget.png", "updatePeriodMillis": 1800000 }] }],
+      "./plugins/withPictureInPicture"
     ],
-    "extra": { "supportsRTL": true, "forcesRTL": true },
+    "extra": { "supportsRTL": true, "forcesRTL": true, "googleWebClientId": "994480380586-2vaj2icg9hbqc2l5igfkcesrhjsquoiu.apps.googleusercontent.com", "eas": { "projectId": "2d9795c3-7556-49e1-beb9-88b107fe2bd1" } },
     "runtimeVersion": { "policy": "appVersion" },
     "updates": { "enabled": true, "checkAutomatically": "ON_LOAD", "fallbackToCacheTimeout": 0, "requestHeaders": { "expo-channel-name": "preview" } }
   }

@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { enforceRtl } from '../src/lib/rtl';
+import { startAccount } from '../src/account/google';
 import { startAlerts } from '../src/lib/alerts';
 import { startAutoUpdate } from '../src/lib/autoUpdate';
 import { warm } from '../src/api/useLive';
@@ -28,6 +29,7 @@ export default function RootLayout() {
   });
   useEffect(() => startAutoUpdate(), []);
   useEffect(() => startAlerts(), []);
+  useEffect(() => startAccount(), []);
   useEffect(() => {
     // The phone stays upright; only a full-screen video turns it (src/video/size.ts).
     if (Platform.OS !== 'web') void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
