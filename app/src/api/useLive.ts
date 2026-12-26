@@ -54,6 +54,7 @@ export function useLive<A>(key: string | null, fetcher: () => Promise<A>, { ever
     if (!key || !focused) return;
     let off = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const old = () => { const m = memory.get(key); return !m || Date.now() - m.at >= fresh; };
     const again = (d: A | undefined) => {
       const e = everyRef.current;
       const ms = typeof e === 'function' ? (d === undefined ? 20_000 : e(d)) : e;
@@ -72,8 +73,8 @@ export function useLive<A>(key: string | null, fetcher: () => Promise<A>, { ever
       const d = m && Date.now() - m.at < fresh ? (m.data as A) : await run();
       again(d);
     })();
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void run(); });
-    const net = onNet(() => { if (isOnline()) void run(); });
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active' && old()) void run(); });
+    const net = onNet(() => { if (isOnline() && old()) void run(); });
     return () => { off = true; clearTimeout(timer); sub.remove(); net(); };
   }, [key, focused, fresh, run]);
 

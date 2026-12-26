@@ -2,8 +2,8 @@ import type { Game, TvNetwork } from '../api/types';
 
 export type Channel = { id: string; name: string; bg: string; ratio: number; logo: number; light?: boolean; site: string };
 const FIVE = '#0d2f8f', ONE = '#1c1238', WHITE = '#ffffff';
-const S5 = 'https://www.sport5.co.il/', S1 = 'https://sport1.maariv.co.il/', ONECO = 'https://www.one.co.il/';
-/** All Israeli sports channels, in the order they are shown. site: the broadcaster's own official address. */
+const S5 = 'https://www.sport5.co.il/html/pages/broadcastsheet.html', S1 = 'https://sport1.maariv.co.il/broadcast-schedule/', ONECO = 'https://www.one.co.il/';
+/** All Israeli sports channels, in the order they are shown. site: the broadcaster's own page of what is on (its schedule, where it has one). */
 export const CHANNELS: Channel[] = [
   { id: 's5', name: 'ספורט 5', bg: FIVE, ratio: 3.9, logo: require('../../assets/ch/s5.png'), site: S5 },
   { id: 's1', name: 'ספורט 1', bg: ONE, ratio: 3.68, logo: require('../../assets/ch/s1.png'), site: S1 },

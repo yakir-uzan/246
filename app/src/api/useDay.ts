@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { dayEvery, dayKey } from '../lib/day';
+import { dayEvery, dayKey, isOld } from '../lib/day';
 import { api } from './client';
 import type { Game, GamesAnswer, TvNetwork } from './types';
 import { useLive, type Live } from './useLive';
@@ -22,7 +22,7 @@ export type Day = Live<GamesAnswer> & { /** The channels are known (or there are
 
 /** The games of a day, with their channels: one source for every screen that lists them. */
 export function useDay(day: Date): Day {
-  const data = useLive(dayKey(day), () => api.day(day), { every: dayEvery });
+  const data = useLive(dayKey(day), () => api.day(day), { every: dayEvery, fresh: isOld(day) ? 1_800_000 : undefined });
   const list = data.data?.games ?? NONE;
   const ids = useMemo(() => list.filter((g) => g.hasTVNetworks).map((g) => g.id).sort((a, b) => a - b), [list]);
   const tv = useLive(ids.length ? `tv-${dayKey(day)}-${ids.length}-${ids.reduce((n, x) => (n * 31 + x) % 1e9, 7)}` : null, () => networks(ids), { fresh: 3_600_000 });

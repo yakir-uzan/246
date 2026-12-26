@@ -1,16 +1,16 @@
-import { useMemo, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { useDay } from '../../src/api/useDay';
+import type { GamesAnswer } from '../../src/api/types';
 import { groups, keep, mySections, type Group, type Section } from '../../src/data/home';
 import { hasLegion } from '../../src/data/legion';
 import { usePicks } from '../../src/store/picks';
 import { BigGame, GameRow } from '../../src/ui/games';
 import { Card, IconButton, LeagueMark, Press, Tabs } from '../../src/ui/kit';
-import { State } from '../../src/ui/State';
 import { Ball, Basket, FlagIL, Search } from '../../src/ui/Icon';
 import { Calendar } from '../../src/ui/Calendar';
-import { DayButton, DayLine, LiveSwitch } from '../../src/ui/DayTools';
+import { DayButton, LiveSwitch } from '../../src/ui/DayTools';
+import { DayList } from '../../src/ui/DayList';
 import { LeagueCard } from '../../src/ui/LeagueCard';
 import { LegionLines } from '../../src/ui/LegionLines';
 import { TopBar } from '../../src/ui/TopBar';
@@ -24,18 +24,16 @@ export default function Results() {
   const mine = usePicks();
   const [tab, setTab] = useState<'my' | 'all'>('my');
   const [sport, setSport] = useState<Sport>('1');
-  const [day, setDay] = useState(() => new Date());
+  /** The day the list opens on, and the day now at the top. */
+  const [from, setFrom] = useState(() => ({ day: new Date(), n: 0 }));
+  const [day, setDay] = useState(from.day);
   const [cal, setCal] = useState(false);
   const [live, setLive] = useState(false);
   const [find, setFind] = useState(false);
   const [text, setText] = useState('');
-  const [pulling, setPulling] = useState(false);
-  const data = useDay(day);
   const order = useMemo(() => mine.leagues.map((l) => l.id), [mine.leagues]);
 
-  const { items, total } = useMemo((): { items: Item[]; total: number } => {
-    const a = data.data;
-    if (!a) return { items: [], total: 0 };
+  const build = useCallback((a: GamesAnswer): { items: Item[]; total: number } => {
     if (tab === 'my') {
       const list = mySections(a, mine, { live, text });
       return { items: list.flatMap((s): Item[] => [{ k: s.title, el: 'title', s }, ...s.groups.map((g): Item => ({ k: `${s.title}${g.c.id}`, el: 'mine', g, big: s.big }))]), total: list.reduce((n, s) => n + s.groups.reduce((m, g) => m + g.games.length, 0), 0) };
@@ -43,10 +41,10 @@ export default function Results() {
     const games = (a.games ?? []).filter((g) => keep(g, { live, text }));
     const chosen = sport === 'il' ? games.filter(hasLegion) : games.filter((g) => String(g.sportId) === sport);
     return { items: groups(a, chosen, order).map((g): Item => ({ k: `${sport}${g.c.id}`, el: 'league', g, il: sport === 'il' })), total: chosen.length };
-  }, [data.data, tab, sport, mine, live, text, order]);
+  }, [tab, sport, mine, live, text, order]);
 
   const closeFind = () => { setFind(false); setText(''); };
-  const none = text ? 'לא נמצאו משחקים' : live ? 'אין משחקים חיים עכשיו' : tab === 'my' ? 'אין היום משחקים מהבחירות שלך' : 'אין משחקים ביום הזה';
+  const none = text ? 'לא נמצאו משחקים' : live ? 'אין משחקים חיים עכשיו' : tab === 'my' ? 'אין משחקים מהבחירות שלך' : 'אין משחקים ביום הזה';
   return (
     <View style={{ flex: 1 }}>
       <TopBar actions={<>
@@ -60,17 +58,14 @@ export default function Results() {
           <Press key={k} role="tab" selected={sport === k} onPress={() => setSport(k)} style={s.sport}>{I ? <I size={22} color={sport === k ? C.text : C.dim} sw={1.7} /> : <FlagIL dim={sport !== k} />}<T size={12} color={sport === k ? C.text : C.dim}>{t}</T></Press>
         ))}</View> : null}
       </TopBar>
-      <FlatList
-        key={`${tab}${sport}`} data={items} keyExtractor={(i) => i.k} contentContainerStyle={{ paddingBottom: 20, flexGrow: 1 }} initialNumToRender={6} windowSize={7} keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={pulling} tintColor={C.blue} colors={[C.blue]} progressBackgroundColor={C.card} onRefresh={() => { setPulling(true); void data.refresh().finally(() => setPulling(false)); }} />}
-        ListHeaderComponent={<DayLine day={day} total={total} />}
-        ListEmptyComponent={data.data ? <State mood={text ? 'search' : 'empty'} title={none} /> : data.failed ? <State down onRetry={() => void data.refresh()} /> : <State busy />}
-        renderItem={({ item: i }) => {
+      <DayList
+        key={`${tab}${sport}${live}${!!text}${from.n}`} day={from.day} single={live || !!text} build={build} none={none} search={!!text} onDay={setDay}
+        render={(i) => {
           if (i.el === 'title') return <View style={s.pill}><T size={13} w={500}>{i.s.title}{i.s.live ? <> - <T size={13} w={700} color="#ff3b3b">לייב</T></> : null}</T></View>;
           if (i.el === 'mine') return <Card style={s.group}><View style={s.lg}><LeagueMark id={i.g.c.id} /><T size={15} style={{ flex: 1 }}>{i.g.c.name}</T></View>{i.g.games.map((g) => (i.big ? <BigGame key={g.id} g={g} /> : <GameRow key={g.id} g={g} />))}</Card>;
           return <LeagueCard g={i.g} extra={i.il ? (g) => <LegionLines g={g} /> : undefined} />;
         }} />
-      <Calendar open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { setDay(d); setCal(false); }} />
+      <Calendar open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { setDay(d); setFrom((f) => ({ day: d, n: f.n + 1 })); setCal(false); }} />
     </View>
   );
 }
