@@ -1,0 +1,53 @@
+import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+import { C } from './theme';
+
+type P = { size?: number; color?: string; sw?: number };
+const line = (d: string, fill = false) => function Line({ size = 26, color = '#fff', sw = 2 }: P) {
+  return <Svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? color : 'none'} stroke={fill ? 'none' : color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><Path d={d} /></Svg>;
+};
+export const Search = line('M10 3.500a6.500 6.500 0 1 0 0 13a6.500 6.500 0 1 0 0-13M15 15l6 6');
+export const Back = line('m9 5 7 7-7 7');
+export const Close = line('M5 5l14 14M19 5L5 19');
+export const Plus = line('M12 4v16M4 12h16');
+export const Down = line('m5 9 7 7 7-7');
+export const Full = line('M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4');
+export const Share = line('M18 2.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M6 9.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M18 16.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M8.200 10.800l7.600-4.500M8.200 13.200l7.600 4.500');
+export const Bell = line('M12 3c-3.500 0-5.500 2.600-5.500 6v4.500L4.500 17h15l-2-3.500V9c0-3.400-2-6-5.500-6zM10 20h4');
+export const Tv = line('M4.500 7h15A1.500 1.500 0 0 1 21 8.500v10a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18.500v-10A1.500 1.500 0 0 1 4.500 7M8 3l4 4 4-4');
+export const Play = line('M8 5.200v13.600c0 .9 1 1.400 1.700.9l10-6.800c.7-.4.7-1.400 0-1.800l-10-6.800C9 3.800 8 4.300 8 5.200z', true);
+export const ArrowDown = line('M12 4v15M5 12l7 7 7-7');
+export const ArrowUp = line('M12 20V5M5 12l7-7 7 7');
+const STAR = 'm12 3.200 2.700 5.500 6 .9-4.400 4.200 1.100 6-5.400-2.900-5.400 2.900 1.100-6L3.300 9.600l6-.9z';
+export const StarLine = line(STAR);
+export const StarFull = line(STAR, true);
+export const Star = ({ on, size, color = '#fff' }: P & { on: boolean }) => (on ? <StarFull size={size} color="#ffc917" /> : <StarLine size={size} color={color} />);
+export const User = line('M12 1.800a10.200 10.200 0 1 0 0 20.400a10.200 10.200 0 1 0 0-20.400M12 6.100a3.400 3.400 0 1 0 0 6.800a3.400 3.400 0 1 0 0-6.800M5.500 19.500c1-3.300 3.400-5 6.500-5s5.500 1.700 6.500 5');
+export const News = line('M5.500 4h13A2.500 2.500 0 0 1 21 6.500v11a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 17.500v-11A2.500 2.500 0 0 1 5.500 4M6.500 8h5v5h-5zM14.500 8.500h3M14.500 12.500h3M6.500 16.500h11');
+export const Scores = ({ size = 26, color = '#fff' }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.9}><Path d="M3 5h5v14H3M3 12h5M16 5h5v7h-5v7h5" /><Path d="M12 8.500v.01M12 15.500v.01" strokeWidth={2.8} strokeLinecap="round" /></Svg>
+);
+export const Ball = ({ size = 22, color = '#fff' }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.7}><Circle cx="12" cy="12" r="9" /><Path d="m12 8.500 3.300 2.400-1.300 3.900h-4l-1.300-3.900z" fill={color} /><Path d="M12 3v3M20.500 9.500l-2.800.9M17.400 19l-1.800-2.400M6.600 19l1.800-2.400M3.500 9.500l2.800.9" /></Svg>
+);
+export const Basket = ({ size = 22, color = '#fff' }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.7}><G transform="rotate(35 12 12)"><Circle cx="12" cy="12" r="9" /><Path d="M3 12h18M12 3v18M5.6 5.6c3.6 3.6 3.6 9.2 0 12.8M18.4 5.6c-3.6 3.6-3.6 9.2 0 12.8" /></G></Svg>
+);
+export const FlagIL = ({ size = 22, dim }: { size?: number; dim?: boolean }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" opacity={dim ? 0.6 : 1}><Defs><ClipPath id="fl"><Circle cx="12" cy="12" r="10" /></ClipPath></Defs><G clipPath="url(#fl)"><Path fill="#fff" d="M0 0h24v24H0z" /><Path fill="#0038b8" d="M0 4.500h24v3H0zM0 16.500h24v3H0z" /><Path d="m12 8.800 2.800 4.800H9.200zM12 15.200l-2.800-4.800h5.600z" fill="none" stroke="#0038b8" strokeWidth={0.9} /></G></Svg>
+);
+/* Match events */
+export const Goal = ({ size = 17 }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24"><Circle cx="12" cy="12" r="10" fill="#fff" /><Path d="m12 7.500 4.300 3.100-1.600 5H9.300l-1.600-5z" fill="#000" /><Path d="M12 2.500v5M21 9.500l-4.700 1.100M17.800 19.500l-3.100-3.900M6.200 19.500l3.100-3.900M3 9.500l4.700 1.100" stroke="#000" strokeWidth={1.7} /></Svg>
+);
+export const Woodwork = ({ size = 17 }: P) => (<Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M3 20V5h18v15" fill="none" stroke="#fff" strokeWidth={2} /><Circle cx="16" cy="10" r="3" fill={C.blue} /></Svg>);
+export const Swap = ({ size = 17 }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M4 11a8 8 0 0 1 13.500-4.500" fill="none" stroke={C.green} strokeWidth={2.6} /><Path d="m20 3-.4 6-5.600-2.300z" fill={C.green} /><Path d="M20 13a8 8 0 0 1-13.500 4.500" fill="none" stroke={C.red} strokeWidth={2.6} /><Path d="m4 21 .4-6 5.600 2.300z" fill={C.red} /></Svg>
+);
+export const CardMark = ({ color, size = 16, ring }: { color: string; size?: number; ring?: boolean }) => (
+  <Svg width={size * 0.78} height={size} viewBox="0 0 12 16"><Rect x="0.500" y="0.500" width="11" height="15" rx="2.500" fill={color} stroke={ring ? '#fff' : 'none'} /></Svg>
+);
+/** The wordmark: our own 2, 4 and 6. */
+const MARK = ['M.86 23.5A18 18 0 1 1 30.73 30.73L25.16 36.3H36V44H6.42L25.21 25.21A10.2 10.2 0 1 0 9.41 23.5Z', 'M25 0H36L9 27H21V17H28.7V27H36V34.7H28.7V44H21V34.7H0V25Z', 'M18.54 0H29.58L10.79 18.79A10.2 10.2 0 1 0 26.59 20.5H35.14A18 18 0 1 1 5.27 13.27Z'];
+export const Wordmark = ({ width = 60 }: { width?: number }) => (
+  <Svg width={width} height={(width * 44) / 114.5} viewBox="0 0 114.5 44" accessibilityLabel="246">{MARK.map((d, i) => <G key={i} transform={`translate(${i * 39.25} 0)`}><Path d={d} fill="#fff" /></G>)}</Svg>
+);
