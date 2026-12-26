@@ -70,7 +70,7 @@ export default function SearchScreen() {
       return <Press onPress={() => openLeague(c.id)} label={c.name} style={s.row}><LeagueMark id={c.id} size={34} /><T size={14} style={s.name} numberOfLines={1}>{c.name}</T><SportMark sport={c.sportId} />{star(leagueOn(c.id), c.name, () => picks.league({ id: c.id, name: c.name, sport: c.sportId ?? 1 }))}</Press>;
     }
     const a = item.a;
-    return <Press onPress={() => openPlayer(a.id)} label={a.name} style={s.row}><Face id={a.id} size={34} /><View style={{ flex: 1 }}><T size={14} style={{ textAlign: START }} numberOfLines={1}>{a.name}</T>{a.clubName ? <T size={11} color={C.dim} style={{ textAlign: START }} numberOfLines={1}>{a.clubName}</T> : null}</View><SportMark sport={a.sportId} /></Press>;
+    return <Press onPress={() => openPlayer(a.id)} label={a.name} style={s.row}><Face id={a.id} size={34} /><View style={{ flex: 1 }}><T size={14} style={{ textAlign: START }} numberOfLines={1}>{a.name}</T>{a.clubName ? <T size={11} color={C.dim} style={{ textAlign: START }} numberOfLines={1}>{a.clubName}</T> : null}</View><SportMark sport={a.sportId} />{star(mine.players.some((p) => p.id === a.id), a.name, () => picks.player({ id: a.id, name: a.name, sport: a.sportId ?? 1 }))}</Press>;
   };
 
   return (

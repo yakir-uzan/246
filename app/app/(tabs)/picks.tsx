@@ -5,14 +5,14 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useDay } from '../../src/api/useDay';
 import { isLive } from '../../src/lib/game';
 import { usePicks, picks, type Pick } from '../../src/store/picks';
-import { openLeague, openTeam } from '../../src/ui/games';
-import { Crest, IconButton, LeagueMark, Pills, Press } from '../../src/ui/kit';
+import { openLeague, openPlayer, openTeam } from '../../src/ui/games';
+import { Crest, Face, IconButton, LeagueMark, Pills, Press } from '../../src/ui/kit';
 import { Ball, Basket, BellFull, Close, Down, Plus, Search, Star } from '../../src/ui/Icon';
 import { TopBar } from '../../src/ui/TopBar';
 import { T } from '../../src/ui/T';
 import { C, R } from '../../src/ui/theme';
 
-type Filter = 'all' | 'favs' | 'teams' | 'leagues';
+type Filter = 'all' | 'favs' | 'teams' | 'leagues' | 'players';
 type Undo = { text: string; run: () => void };
 const GAP = 3, SIDE = 13;
 
@@ -91,6 +91,8 @@ export default function Picks() {
   const dropFav = (p: Pick) => { picks.fav(p); removed(`${p.name} הוסרה מהמועדפים`, () => picks.fav(p)); };
   const dropLeague = (p: Pick) => { picks.league(p); removed(`${p.name} הוסרה`, () => picks.league(p)); };
 
+  const dropPlayer = (p: Pick) => { picks.player(p); removed(`${p.name} הוסר`, () => picks.player(p)); };
+
   const team = (p: Pick, fromFavs?: boolean) => (
     <Tile key={`${fromFavs ? 'f' : 't'}${p.id}`} w={w} color={p.color ?? C.mark} name={p.name} sport={p.sport} fav={!fromFavs && mine.favs.includes(p.id)} live={!fromFavs && playing.has(p.id)} edit={edit}
       onPress={() => (edit ? (fromFavs ? dropFav(p) : dropTeam(p)) : openTeam(p.id))} onLong={() => picks.fav(p)}>
@@ -103,8 +105,14 @@ export default function Picks() {
     </Tile>
   );
 
+  const player = (p: Pick) => (
+    <Tile key={`p${p.id}`} w={w} color={p.color ?? C.mark} name={p.name} sport={p.sport} edit={edit} onPress={() => (edit ? dropPlayer(p) : openPlayer(p.id))}>
+      <Face id={p.id} size={56} rw={0} />
+    </Tile>
+  );
+
   const show = (f: Filter) => filter === 'all' || filter === f;
-  const items = [{ k: 'all' as const, t: 'הכל' }, { k: 'favs' as const, t: `מועדפים (${favs.length})` }, { k: 'teams' as const, t: `קבוצות (${teams.length})` }, { k: 'leagues' as const, t: `תחרויות (${leagues.length})` }];
+  const items = [{ k: 'all' as const, t: 'הכל' }, { k: 'favs' as const, t: `מועדפים (${favs.length})` }, { k: 'teams' as const, t: `קבוצות (${teams.length})` }, { k: 'leagues' as const, t: `תחרויות (${leagues.length})` }, { k: 'players' as const, t: `שחקנים (${mine.players.length})` }];
 
   return (
     <View style={s.screen}>
@@ -121,6 +129,7 @@ export default function Picks() {
         {show('favs') ? <><Head title="מועדפים" count={favs.length} star {...fold('favs')} />{shut.favs ? null : <View style={s.grid}><AddTile w={w} />{favs.map((p) => team(p, true))}</View>}</> : null}
         {show('teams') ? <><Head title="הקבוצות שלי" count={teams.length} live={teams.filter((p) => playing.has(p.id)).length} {...fold('teams')} />{shut.teams ? null : <View style={s.grid}><AddTile w={w} />{teams.map((p) => team(p))}</View>}</> : null}
         {show('leagues') ? <><Head title="התחרויות שלי" count={leagues.length} {...fold('leagues')} />{shut.leagues ? null : <View style={s.grid}><AddTile w={w} />{leagues.map(league)}</View>}</> : null}
+        {show('players') ? <><Head title="השחקנים שלי" count={mine.players.length} {...fold('players')} />{shut.players ? null : <View style={s.grid}><AddTile w={w} />{mine.players.map(player)}</View>}</> : null}
       </ScrollView>
       {undo ? (
         <View style={s.undo}>

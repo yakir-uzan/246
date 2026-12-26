@@ -4,51 +4,87 @@ import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../../src/api/client';
 import { useLive } from '../../src/api/useLive';
-import type { Athlete, AthleteAnswer, CareerTable } from '../../src/api/types';
-import { shortDay, teamHex } from '../../src/lib/game';
-import { openGame, openLeague, openTeam } from '../../src/ui/games';
-import { Box, Crest, Face, Hero, LeagueMark, Line, PageHead, Pills, Press } from '../../src/ui/kit';
+import type { Athlete, AthleteAnswer, CareerTable, Competitor } from '../../src/api/types';
+import { shortDay } from '../../src/lib/game';
+import { picks, usePicks } from '../../src/store/picks';
+import { GameRow, openGame, openLeague, openTeam } from '../../src/ui/games';
+import { Box, Crest, Cut, Face, Flag, IconButton, LeagueMark, Line, PageHead, Press, Trio } from '../../src/ui/kit';
+import { Cup, Star } from '../../src/ui/Icon';
+import { Page } from '../../src/ui/Page';
 import { State } from '../../src/ui/State';
-import { TabScroll } from '../../src/ui/TabScroll';
 import { T } from '../../src/ui/T';
 import { C, ltr } from '../../src/ui/theme';
 
-type Tab = 'info' | 'stats' | 'games' | 'career' | 'moves' | 'cups';
+type Tab = 'info' | 'stats';
+const TABS: { k: Tab; t: string }[] = [{ k: 'info', t: 'פרופיל' }, { k: 'stats', t: 'סטטיסטיקה' }];
 
 export default function PlayerScreen() {
-  const id = Number(useLocalSearchParams<{ id: string }>().id), { top } = useSafeAreaInsets();
+  const id = Number(useLocalSearchParams<{ id: string }>().id), { top } = useSafeAreaInsets(), mine = usePicks();
   const live = useLive(id > 0 ? `player-${id}` : null, () => api.athlete(id), { fresh: 600_000 });
   const [tab, setTab] = useState<Tab>('info');
   const a = live.data?.athletes?.[0];
   if (!live.data || !a) return <View style={{ flex: 1, paddingTop: top }}><PageHead title="שחקן" />{live.data ? <State mood="squad" title="אין פרטים על השחקן" /> : live.failed ? <State down onRetry={() => void live.refresh()} /> : <State busy />}</View>;
-  const club = live.data.competitors?.find((c) => c.id === a.clubId), trophies = (a.trophies?.categories ?? []).flatMap((c) => c.trophies);
-  const tabs: { k: Tab; t: string }[] = [{ k: 'info', t: 'פרטים' }, ...(a.highlightStats?.length ? [{ k: 'stats' as const, t: 'סטטיסטיקות' }] : []), ...(a.lastMatches?.games?.length ? [{ k: 'games' as const, t: 'משחקים' }] : []), ...(a.careerStats?.seasons?.length ? [{ k: 'career' as const, t: 'קריירה' }] : []), ...(a.transfers?.length ? [{ k: 'moves' as const, t: 'העברות' }] : []), ...(trophies.length ? [{ k: 'cups' as const, t: 'תארים' }] : [])];
+  const club = live.data.competitors?.find((c) => c.id === a.clubId), on = mine.players.some((p) => p.id === id);
   return (
-    <TabScroll tab={tab} roof={`${teamHex(club?.color)}aa`} head={<Hero color={teamHex(club?.color)} title="">
-        <Face id={a.id} size={96} rw={3} ring="#ffffff" />
-        <T size={19} w={600} center>{a.name}</T>
-        <T color="#ffffffcc" center>{[a.formationPosition?.name ?? a.position?.name, a.jerseyNum && a.jerseyNum > 0 ? `מספר ${a.jerseyNum}` : ''].filter(Boolean).join(' · ')}</T>
-        {club ? <Press onPress={() => openTeam(club.id)} style={s.club}><Crest id={club.id} size={24} /><T w={500}>{club.name}</T></Press> : null}
-      </Hero>} bar={<Pills items={tabs} value={tab} onChange={setTab} />}>
-      {tab === 'info' ? <Info a={a} /> : tab === 'stats' ? <Season a={a} /> : tab === 'games' ? <Last a={a} /> : tab === 'career' ? <Career a={a} /> : tab === 'moves' ? <Moves a={a} all={live.data} /> : <Cups a={a} />}
-    </TabScroll>
+    <Page color={club?.color} sport={a.sportId ?? club?.sportId} name={a.name} sub={a.formationPosition?.name ?? a.position?.name} tall={72} picture={(small) => <Face id={id} size={small ? 26 : 72} rw={0} />} tabs={TABS} tab={tab} onTab={setTab} view={tab}
+      actions={<IconButton label={on ? 'הסרה מהשחקנים שלי' : 'הוספה לשחקנים שלי'} selected={on} onPress={() => picks.player({ id, name: a.name, sport: a.sportId ?? club?.sportId ?? 1, color: club?.color })}><Star on={on} size={23} /></IconButton>}>
+      {tab === 'info' ? <><About a={a} club={club} /><LastGame a={a} /><Season a={a} onAll={() => setTab('stats')} /><Path a={a} all={live.data} /><Cups a={a} /><Bio text={a.shortBio} /></>
+        : <><Seasons a={a} /><Last a={a} /><Career a={a} />{a.highlightStats?.length || a.lastMatches?.games?.length || a.careerStats?.seasons?.length ? null : <State mood="stats" title="אין סטטיסטיקות" />}</>}
+    </Page>
   );
 }
-function Info({ a }: { a: Athlete }) {
+/** The country and the club, and under them the age, the height and the rest of the short facts. */
+function About({ a, club }: { a: Athlete; club?: Competitor }) {
+  const facts = (a.playerDetails ?? []).map((d) => (/\d+[/.]\d+/.test(d.title) ? { v: d.value, t: ltr(d.title) } : { v: ltr(d.value), t: d.title }));
+  if (a.jerseyNum && a.jerseyNum > 0) facts.push({ v: ltr(a.jerseyNum), t: 'מספר' });
+  if (a.contractUntil && !a.contractUntil.startsWith('0001')) facts.push({ v: ltr(monthOf(a.contractUntil)), t: 'חוזה עד' });
+  const rows = Array.from({ length: Math.ceil(facts.length / 3) }, (_, i) => facts.slice(i * 3, i * 3 + 3));
+  return (
+    <Box title="פרטי שחקן" style={{ marginTop: 16 }}>
+      <View style={s.two}>
+        {a.nationalityName ? <Press onPress={a.nationalTeamId ? () => openTeam(a.nationalTeamId as number) : undefined} style={s.half}>{a.nationalityId ? <Flag id={a.nationalityId} /> : null}<T size={14.5} lh={20} center style={{ marginTop: 5 }}>{a.nationalityName}</T><T size={11} color={C.dim}>לאום</T></Press> : null}
+        {club && a.nationalityName ? <Cut /> : null}
+        {club ? <Press onPress={() => openTeam(club.id)} style={s.half}><Crest id={club.id} size={40} /><T size={14.5} lh={20} center numberOfLines={1} style={{ marginTop: 1 }}>{club.shortName ?? club.name}</T><T size={11} color={C.dim}>מועדון נוכחי</T></Press> : null}
+      </View>
+      {rows.map((r, i) => <View key={i} style={s.facts}>{r.map((f) => <View key={f.t} style={s.fact}><T size={14.5} lh={19} center>{f.v}</T><T size={11} color={C.dim} center>{f.t}</T></View>)}</View>)}
+      {a.nationalTeamStatsText ? <Line label="נבחרת" value={a.nationalTeamStatsText} onPress={a.nationalTeamId ? () => openTeam(a.nationalTeamId as number) : undefined} /> : null}
+    </Box>
+  );
+}
+const monthOf = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getFullYear()}`; };
+function LastGame({ a }: { a: Athlete }) {
+  const g = a.lastMatches?.games?.[0]?.game;
+  return g ? <Box title={`משחק אחרון${g.competitionDisplayName ? ` - ${g.competitionDisplayName}` : ''}`} style={s.box}><GameRow g={g} first plain /></Box> : null;
+}
+function Season({ a, onAll }: { a: Athlete; onAll: () => void }) {
+  const h = a.highlightStats?.[0];
+  if (!h?.stats.length) return null;
+  return (
+    <Box title="סטטיסטיקות" style={s.box}>
+      <Press role="link" onPress={() => openLeague(h.competitionId)} style={s.comp}><T size={14}>{h.name}</T><LeagueMark id={h.competitionId} size={20} /></Press>
+      <Trio items={h.stats.slice(0, 3).map((x) => ({ v: ltr(x.value), t: x.name }))} />
+      <Press onPress={onAll} slop={8} style={s.more}><T size={11} color={C.dim}>כל הסטטיסטיקות</T></Press>
+    </Box>
+  );
+}
+/** From club to club, the current one on top. */
+function Path({ a, all }: { a: Athlete; all: AthleteAnswer }) {
+  const clubs = new Map((all.competitors ?? []).map((c) => [c.id, c])), l = a.transfers ?? [];
+  if (!l.length) return null;
+  return (
+    <Box title="קריירה" style={s.box}><View style={{ paddingVertical: 8 }}>{l.map((m, i) => { const d = new Date(m.date), c = clubs.get(m.competitorId); return (
+      <Press key={i} onPress={() => openTeam(m.competitorId)} style={s.step}>
+        <View style={{ flex: 1 }}>{m.transferTitle || m.price ? <T size={11.5}>{[m.transferTitle, m.price ? ltr(m.price) : ''].filter(Boolean).join(' · ')}</T> : null}<T size={11} color={C.dim}>{ltr(`${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`)}</T></View>
+        <View style={s.rail}>{i ? <View style={[s.wire, { top: 0, height: 20 }]} /> : null}{i < l.length - 1 ? <View style={[s.wire, { top: 28, bottom: 0 }]} /> : null}<View style={[s.dot, !i && { backgroundColor: C.blue }]} /></View>
+        <View style={s.club}><Crest id={m.competitorId} size={22} /><T size={13} numberOfLines={1} style={{ flex: 1 }}>{c?.shortName ?? c?.name ?? ''}</T></View>
+      </Press>); })}</View></Box>
+  );
+}
+function Bio({ text }: { text?: string }) {
   const [more, setMore] = useState(false);
-  return (
-    <>
-      <Box title="פרטים אישיים">
-        {a.nationalityName ? <Line label="לאום" value={a.nationalityName} /> : null}
-        {(a.playerDetails ?? []).map((d) => (/\d+[/.]\d+/.test(d.title) ? <Line key={d.title} label="תאריך לידה" value={`${ltr(d.title)} (${d.value})`} /> : <Line key={d.title} label={d.title} value={d.value} />))}
-        {a.contractUntil && !a.contractUntil.startsWith('0001') ? <Line label="חוזה עד" value={ltr(`${new Date(a.contractUntil).getMonth() + 1}/${new Date(a.contractUntil).getFullYear()}`)} /> : null}
-        {a.nationalTeamStatsText ? <Line label="נבחרת" value={a.nationalTeamStatsText} onPress={a.nationalTeamId ? () => openTeam(a.nationalTeamId as number) : undefined} /> : null}
-      </Box>
-      {a.shortBio ? <Box title="על השחקן"><Press onPress={() => setMore(!more)} style={{ padding: 12 }}><T lh={18} numberOfLines={more ? undefined : 6}>{a.shortBio}</T></Press></Box> : null}
-    </>
-  );
+  return text ? <Box title="על השחקן" style={s.box}><Press onPress={() => setMore(!more)} style={{ padding: 12 }}><T lh={18} numberOfLines={more ? undefined : 6}>{text}</T></Press></Box> : null;
 }
-function Season({ a }: { a: Athlete }) {
+function Seasons({ a }: { a: Athlete }) {
   return <>{(a.highlightStats ?? []).map((h) => (
     <Box key={`${h.competitionId}${h.name}`} title={h.name}><View style={s.grid}>{h.stats.map((x) => <View key={`${x.type}${x.name}`} style={s.cell}><T size={16.5} w={600}>{ltr(x.value)}</T><T size={10.5} lh={13} color={C.dim} center>{x.name}</T></View>)}</View></Box>
   ))}</>;
@@ -77,17 +113,21 @@ function CareerRows({ t, title, legend }: { t: CareerTable; title?: string; lege
     </View>
   );
 }
-function Moves({ a, all }: { a: Athlete; all: AthleteAnswer }) {
-  const names = new Map((all.competitors ?? []).map((c) => [c.id, c.name]));
-  return <Box title="העברות">{(a.transfers ?? []).map((m, i) => <Press key={i} onPress={() => openTeam(m.competitorId)} style={[s.move, !i && { borderTopWidth: 0 }]}><Crest id={m.competitorId} size={32} /><View style={{ flex: 1 }}><T>{names.get(m.competitorId) ?? ''}</T><T size={11} color={C.dim}>{[ltr(`${new Date(m.date).getMonth() + 1}/${new Date(m.date).getFullYear()}`), m.transferTitle].filter(Boolean).join(' · ')}</T></View>{m.price ? <T w={600}>{ltr(m.price)}</T> : null}</Press>)}</Box>;
-}
+const CUPS: Record<string, string> = { קבוצתי: 'תארים קבוצתיים', אישי: 'תארים אישיים' };
 function Cups({ a }: { a: Athlete }) {
-  return <>{(a.trophies?.categories ?? []).map((c) => <Box key={c.name} title={`תארים - ${c.name}`}>{c.trophies.map((t, i) => <Press key={`${t.competitionId}${t.name}`} role="link" onPress={() => openLeague(t.competitionId)} style={[s.move, !i && { borderTopWidth: 0 }]}><LeagueMark id={t.competitionId} size={32} /><View style={{ flex: 1 }}><T>{t.displayName ?? t.name}</T><T size={11} lh={14} color={C.dim}>{(t.stats?.rows ?? []).map((r) => [r.title, r.secondaryTitle ? ltr(r.secondaryTitle) : ''].filter(Boolean).join(' ')).join(', ')}</T></View><T size={15.5} w={600}>{t.count}</T></Press>)}</Box>)}</>;
+  return <>{(a.trophies?.categories ?? []).filter((c) => c.trophies.length).map((c) => (
+    <Box key={c.name} title={CUPS[c.name] ?? c.name} style={s.box}>
+      <View style={s.cups}>{c.trophies.map((t) => <Press key={`${t.competitionId}${t.name}`} role="link" onPress={() => openLeague(t.competitionId)} style={s.cup}><Cup size={42} color={C.yellow} sw={1.3} /><T size={11.5} lh={15} center>{t.displayName ?? t.name} ({t.count})</T><T size={11} lh={14} color={C.dim} center>{(t.stats?.rows ?? []).map((r) => r.secondaryTitle ?? '').filter(Boolean).slice(0, 4).map(ltr).join(', ')}</T></Press>)}</View>
+    </Box>
+  ))}</>;
 }
 const s = StyleSheet.create({
-  club: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: '#ffffff1f' },
+  box: { marginTop: 17 }, two: { flexDirection: 'row', paddingVertical: 14 }, half: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 8 },
+  facts: { flexDirection: 'row', marginHorizontal: 26, paddingTop: 8, paddingBottom: 10, borderTopWidth: 1, borderColor: '#2b383f' }, fact: { flex: 1, alignItems: 'center' },
+  comp: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 44, paddingTop: 6 }, more: { height: 26, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderColor: C.line },
+  step: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 14 }, rail: { width: 30, alignSelf: 'stretch', alignItems: 'center' }, dot: { marginTop: 20, width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: C.blue }, wire: { position: 'absolute', width: 1, backgroundColor: '#4a5a63' }, club: { flex: 1.3, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  cups: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 16, rowGap: 18 }, cup: { width: '50%', alignItems: 'center', gap: 5, paddingHorizontal: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 12, rowGap: 16 }, cell: { width: '33.33%', alignItems: 'center', gap: 3, paddingHorizontal: 6 },
   match: { paddingHorizontal: 12, paddingVertical: 11, gap: 9, borderTopWidth: 1, borderColor: C.line }, vs: { flexDirection: 'row', alignItems: 'center', gap: 8 }, res: { borderRadius: 7, minWidth: 48, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 3 }, stats: { flexDirection: 'row' },
   tr: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40, paddingHorizontal: 12 }, sep: { borderTopWidth: 1, borderColor: C.line }, num: { width: 46 },
-  move: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 58, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderColor: C.line },
 });

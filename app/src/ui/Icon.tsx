@@ -46,6 +46,7 @@ export const Basket = symbol('M162-520h114q-6-38-23-71t-43-59q-18 29-30.5 61.5T1
 export const FlagIL = ({ size = 22, dim }: { size?: number; dim?: boolean }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" opacity={dim ? 0.6 : 1}><Defs><ClipPath id="fl"><Circle cx="12" cy="12" r="10" /></ClipPath></Defs><G clipPath="url(#fl)"><Path fill="#fff" d="M0 0h24v24H0z" /><Path fill="#0038b8" d="M0 4.500h24v3H0zM0 16.500h24v3H0z" /><Path d="m12 8.800 2.800 4.800H9.200zM12 15.200l-2.800-4.800h5.600z" fill="none" stroke="#0038b8" strokeWidth={0.9} /></G></Svg>
 );
+export const Cup = line('M7 3.500h10v6a5 5 0 0 1-10 0zM7 5.500H3.500c0 3.200 1.300 5 3.800 5.300M17 5.500h3.500c0 3.200-1.300 5-3.800 5.300M12 14.500V18M8.500 20.500h7L14.500 18h-5z');
 /* Match events */
 export const Woodwork = ({ size = 17 }: P) => (<Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M3 20V5h18v15" fill="none" stroke="#fff" strokeWidth={2} /><Circle cx="16" cy="10" r="3" fill={C.blue} /></Svg>);
 export const Watch = ({ size = 18 }: P) => (<Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#7b93a3" strokeWidth={1.900} strokeLinecap="round"><Circle cx="12" cy="14" r="8.500" /><Path d="M12 14.500V10M12 5.500V2.500M10 2h4M19.500 6l1.300 1.300M4.500 6 3.200 7.300" /></Svg>);

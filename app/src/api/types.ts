@@ -57,9 +57,9 @@ export type CareerTable = {
 export type AthleteAnswer = { athletes?: Athlete[]; competitors?: Competitor[]; competitions?: Competition[] };
 export type SquadAnswer = { squads?: { competitorId: number; athletes?: Athlete[]; positions?: { id: number; name: string; title?: string; isStaff?: boolean }[] }[] };
 export type LeadTable = {
-  id: number; name: string; rows: { position?: number; secondaryStatName?: string; entity: Named & { competitorId?: number; shortName?: string }; stats: { typeId: number; value: string }[] }[];
+  id: number; name: string; competitionId?: number; rows: { position?: number; secondaryStatName?: string; entity: Named & { competitorId?: number; shortName?: string; countryId?: number; positionName?: string }; stats: { typeId: number; value: string }[] }[];
 };
-export type StatsAnswer = { stats?: { athletesStats?: { tables?: LeadTable[] }; competitorsStats?: { tables?: LeadTable[] } }; competitors?: Competitor[] };
+export type StatsAnswer = { stats?: { athletesStats?: { tables?: LeadTable[] }; competitorsStats?: { tables?: LeadTable[] } }; competitors?: Competitor[]; competitions?: Competition[]; countries?: Country[] };
 export type TransferAnswer = {
   transfers?: { id: number; origin: number; target: number; time: string; price?: string; athleteId: number; statusName?: string; isArrival?: boolean }[];
   athletes?: Athlete[]; competitors?: Competitor[];

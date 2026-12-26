@@ -38,11 +38,10 @@ export const api = {
   athlete: (id: number) => get<AthleteAnswer>('athletes', `athletes=${id}&fullDetails=true`),
   team: async (id: number) => (await get<{ competitors?: Competitor[] }>('competitors', `competitors=${id}`)).competitors?.[0] ?? null,
   squad: (id: number) => get<SquadAnswer>('squads', `competitors=${id}`),
-  results: (id: number) => get<GamesAnswer>('games/results', `competitors=${id}`),
-  fixtures: (ids: number | number[]) => get<GamesAnswer>('games/fixtures', `competitors=${ids}`),
+  results: (id: number, by: 'competitors' | 'competitions' = 'competitors') => get<GamesAnswer>('games/results', `${by}=${id}`),
+  fixtures: (ids: number | number[], by: 'competitors' | 'competitions' = 'competitors') => get<GamesAnswer>('games/fixtures', `${by}=${ids}`),
   teamStats: (id: number) => get<StatsAnswer>('stats', `competitors=${id}`),
   transfers: (id: number) => get<TransferAnswer>('transfers', `competitors=${id}`),
-  leagueGames: (id: number) => get<GamesAnswer>('games/current', `competitions=${id}`),
   league: async (id: number) => (await get<{ competitions?: Competition[] }>('competitions', `competitions=${id}`)).competitions?.[0] ?? null,
   leagueStats: (id: number) => get<StatsAnswer>('stats', `competitions=${id}`),
   search: (q: string) => get<SearchAnswer>('search', `query=${encodeURIComponent(q)}&filter=all`),
@@ -54,4 +53,6 @@ const IMG = 'https://imagecache.365scores.com/image/upload';
 const pic = (kind: string, id: number, px: number) => `${IMG}/f_webp,w_${px},h_${px},c_limit,q_auto:eco,dpr_1,d_${kind}:default.png/v5/${kind}/${id}`;
 export const teamPic = (id: number, px = 120) => pic('Competitors', id, px);
 export const leaguePic = (id: number, px = 120) => pic('Competitions', id, px);
+/** A country's round flag. */
+export const flagPic = (id: number, px = 120) => `${IMG}/f_webp,w_${px},h_${px},c_limit,q_auto:eco,dpr_1/v5/Countries/round/${id}`;
 export const facePic = (id: number, px = 140) => `${IMG}/f_webp,w_${px},h_${px},c_thumb,g_face,q_auto:eco,d_Athletes:default.png/v5/Athletes/${id}`;

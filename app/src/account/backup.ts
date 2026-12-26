@@ -16,7 +16,7 @@ export function readBackup(text: string): Saved | null {
     const o = JSON.parse(text) as Record<string, unknown> | null;
     const teams = list(o?.teams), leagues = list(o?.leagues), favs = list(o?.favs), games = list(o?.games);
     if (!teams || !leagues || !favs || !games) return null;
-    return { teams: teams.flatMap(pick), leagues: leagues.flatMap(pick), favs: favs.filter(isId), games: games.filter(isId), at: Number.isFinite(o?.at) ? Number(o?.at) : 0 };
+    return { teams: teams.flatMap(pick), leagues: leagues.flatMap(pick), players: (list(o?.players) ?? []).flatMap(pick), favs: favs.filter(isId), games: games.filter(isId), at: Number.isFinite(o?.at) ? Number(o?.at) : 0 };
   } catch { return null; }
 }
 /** The side that was changed last wins. A phone where nothing was picked yet (at 0) never covers a backup. */

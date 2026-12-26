@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readBackup, side } from '../src/account/backup.ts';
 
-const good = { teams: [{ id: 132, name: 'ברצלונה', sport: 1, color: '#282e60' }], favs: [132], leagues: [{ id: 42, name: 'ליגת העל', sport: 1 }], games: [5], at: 9 };
+const good = { teams: [{ id: 132, name: 'ברצלונה', sport: 1, color: '#282e60' }], favs: [132], leagues: [{ id: 42, name: 'ליגת העל', sport: 1 }], players: [{ id: 64366, name: 'דני אבדיה', sport: 2 }], games: [5], at: 9 };
 test('a whole backup comes back as it was', () => assert.deepEqual(readBackup(JSON.stringify(good)), good));
 test('broken or partial backups are refused', () => { for (const t of ['', 'null', '[]', '{}', '{"teams":[]}']) assert.equal(readBackup(t), null); });
 test('bad rows, colours and ids are dropped', () => {

@@ -5,7 +5,7 @@ import type { Game } from '../api/types';
 import { useLive } from '../api/useLive';
 import { gameChannels } from '../data/channels';
 import { BASKETBALL, clock, FOOTBALL, isDone, isPre, points, shortDay } from '../lib/game';
-import { Box, Crest, Face, Line, Press, Tabs } from '../ui/kit';
+import { Box, Face, Line, Press, Tabs } from '../ui/kit';
 import { State } from '../ui/State';
 import { GameRow, openPlayer, openTeam } from '../ui/games';
 import { T } from '../ui/T';
@@ -35,11 +35,11 @@ function Quarters() {
   const q = (g.stages ?? []).filter((s) => /רבע|הארכה/.test(s.name) && s.homeCompetitorScore >= 0);
   if (g.sportId !== BASKETBALL || !q.length) return null;
   return (
-    <Box title="רבעים">
-      <View style={s.tr}><View style={{ flex: 1 }} />{q.map((x) => <T key={x.id} size={11} color={C.dim} center style={s.q}>{x.name.replace('רבע ', '')}</T>)}<T size={11} color={C.dim} center style={s.sum}>סה״כ</T></View>
+    <Box title="סיכום תוצאות">
+      <View style={s.tr}><View style={{ flex: 1 }} />{q.map((x) => <T key={x.id} size={11} color={C.dim} center style={s.q}>{x.name.replace('רבע ', "ר'")}</T>)}<T size={11} center style={s.sum}>תוצאה</T></View>
       {[g.homeCompetitor, g.awayCompetitor].map((c, i) => (
-        <Press key={c.id} onPress={() => openTeam(c.id)} style={[s.tr, s.sep]}><View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}><Crest id={c.id} size={22} /><T size={12} style={{ flex: 1 }}>{c.name}</T></View>
-          {q.map((x) => <T key={x.id} size={12} center style={s.q}>{points(i ? x.awayCompetitorScore : x.homeCompetitorScore)}</T>)}<T size={12} w={700} center style={s.sum}>{points(c.score)}</T></Press>
+        <Press key={c.id} onPress={() => openTeam(c.id)} style={[s.tr, c.isWinner && { backgroundColor: C.mark }]}><T size={13} w={c.isWinner ? 700 : 400} style={{ flex: 1, paddingHorizontal: 12 }} numberOfLines={1}>{c.shortName ?? c.name}</T>
+          {q.map((x) => { const us = i ? x.awayCompetitorScore : x.homeCompetitorScore, them = i ? x.homeCompetitorScore : x.awayCompetitorScore; return <T key={x.id} size={12.5} color={us > them ? C.blue : C.dim} center style={s.q}>{points(us)}</T>; })}<View style={[s.sum, s.total, { backgroundColor: c.isWinner ? C.blue : '#46555e' }]}><T size={13} center>{points(c.score)}</T></View></Press>
       ))}
     </Box>
   );
@@ -60,7 +60,7 @@ function KeyPlayers() {
   const k = cats[at] ?? cats[0], h = k?.homePlayer, a = k?.awayPlayer;
   if (!k || !h || !a) return null;
   return (
-    <Box title="שחקני מפתח">
+    <Box title="שחקנים מובילים">
       {cats.length > 1 ? <Tabs size={12.5} items={cats.map((c, i) => ({ k: String(i), t: c.name }))} value={String(cats.indexOf(k))} onChange={(v) => setAt(Number(v))} /> : null}
       <View style={s.kp}>
         <Press onPress={() => openPlayer(h.athleteId)} style={s.kf}><Face id={h.athleteId} size={64} /><T size={12} center>{h.shortName ?? h.name}</T></Press>
@@ -78,7 +78,7 @@ function NetTime() {
   return <Box title="זמן משחק בפועל"><View style={{ padding: 14, gap: 7 }}>{([[net.name, net.progress / all.progress, C.blue], [all.name, 1, C.dim]] as const).map(([t, p, c]) => <View key={t} style={{ gap: 7 }}><T size={11}>{t}</T><View style={s.track}><View style={[s.fill, { width: `${Math.min(1, p) * 100}%`, backgroundColor: c }]} /></View></View>)}</View></Box>;
 }
 const s = StyleSheet.create({
-  tr: { flexDirection: 'row', alignItems: 'center', minHeight: 42, paddingHorizontal: 12 }, sep: { borderTopWidth: 1, borderColor: C.line }, q: { width: 34 }, sum: { width: 44 },
+  tr: { flexDirection: 'row', alignItems: 'center', minHeight: 34 }, q: { width: 34 }, sum: { width: 44 }, total: { alignSelf: 'stretch', justifyContent: 'center' },
   kp: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 6 }, kf: { flex: 1, alignItems: 'center', gap: 7 }, kr: { flexDirection: 'row', alignItems: 'center' },
   chip: { width: 44, backgroundColor: '#000', borderRadius: 6, paddingVertical: 5 }, track: { height: 8, borderRadius: 4, backgroundColor: '#33403f', overflow: 'hidden' }, fill: { height: 8, borderRadius: 4 },
 });

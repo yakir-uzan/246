@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** What Yakir follows, kept on the phone only. The first list comes from his own 365 screenshot (26.12.2026). */
 export type Pick = { id: number; name: string; sport: number; color?: string; national?: boolean };
-export type Picks = { teams: Pick[]; favs: number[]; leagues: Pick[]; games: number[]; /** When a pick was last changed; 0 = never. */ at: number; ready: boolean };
+export type Picks = { teams: Pick[]; favs: number[]; leagues: Pick[]; players: Pick[]; games: number[]; /** When a pick was last changed; 0 = never. */ at: number; ready: boolean };
 const KEY = 'picks-1';
 const first: Picks = {
   favs: [132, 562, 105],
@@ -16,7 +16,7 @@ const first: Picks = {
     { id: 42, name: 'ליגת העל', sport: 1 }, { id: 49, name: 'גביע המדינה', sport: 1 }, { id: 7, name: 'פרמייר ליג', sport: 1 }, { id: 11, name: 'ליגה ספרדית', sport: 1 },
     { id: 572, name: 'ליגת האלופות', sport: 1 }, { id: 103, name: 'NBA', sport: 2 }, { id: 47, name: 'ליגת ווינר סל', sport: 2 }, { id: 569, name: 'יורוליג', sport: 2 },
   ],
-  games: [], at: 0, ready: false,
+  players: [], games: [], at: 0, ready: false,
 };
 let now = first;
 const ears = new Set<() => void>();
@@ -37,6 +37,7 @@ const flip = (l: number[], id: number) => (l.includes(id) ? l.filter((x) => x !=
 export const picks = {
   team: (p: Pick) => { const on = now.teams.some((t) => t.id === p.id); set({ ...now, teams: on ? now.teams.filter((t) => t.id !== p.id) : [p, ...now.teams], favs: on ? now.favs.filter((f) => f !== p.id) : now.favs }); },
   league: (p: Pick) => set({ ...now, leagues: now.leagues.some((t) => t.id === p.id) ? now.leagues.filter((t) => t.id !== p.id) : [p, ...now.leagues] }),
+  player: (p: Pick) => set({ ...now, players: now.players.some((t) => t.id === p.id) ? now.players.filter((t) => t.id !== p.id) : [p, ...now.players] }),
   fav: (p: Pick) => set({ ...now, favs: flip(now.favs, p.id), teams: now.teams.some((t) => t.id === p.id) ? now.teams : [p, ...now.teams] }),
   game: (id: number) => set({ ...now, games: flip(now.games, id).slice(-60) }),
 };

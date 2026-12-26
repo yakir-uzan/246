@@ -42,4 +42,10 @@ export function pairColors(home?: string, away?: string): [string, string] {
   if (gap(x, y) < 170) y = lum(x) > 0.7 ? '#2194ff' : '#ffffff';
   return [x, y];
 }
+/** The two colours of a page head: the team's own, dark enough for white letters, and a deeper one below it. */
+export function heroColors(h?: string): [string, string] {
+  const x = h && HEX.test(h) ? h : '#26343c', k = Math.min(1, 0.42 / Math.max(lum(x), 0.01));
+  const at = (m: number) => `#${rgb(x).map((v) => Math.round(Math.max(v * m, 14)).toString(16).padStart(2, '0')).join('')}`;
+  return [at(k), at(k * 0.55)];
+}
 export const inkOn = (h: string) => (lum(h) > 0.58 ? '#000000' : '#ffffff');

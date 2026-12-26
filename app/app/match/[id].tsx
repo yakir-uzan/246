@@ -37,7 +37,7 @@ export default function MatchScreen() {
   const ctx = useMemo(() => (g ? makeCtx(g, pairColors(g.homeCompetitor.color, g.awayCompetitor.color), (p) => setWho(p ?? null)) : null), [g]);
   if (!g || !ctx) return <View style={{ flex: 1, paddingTop: top }}><PageHead title="משחק" />{live.failed || g === null ? <State down onRetry={() => void live.refresh()} /> : <State busy />}</View>;
   const ft = g.sportId === FOOTBALL, has = (g.homeCompetitor.lineups?.members?.length ?? 0) > 0, starred = mine.games.includes(g.id);
-  const tabs: { k: Tab; t: string }[] = [{ k: 'info', t: 'פרטים' }, ...(has ? [ft ? { k: 'line' as const, t: 'הרכבים' } : { k: 'box' as const, t: 'שחקנים' }] : []), ...(isPre(g) ? [] : [{ k: 'stats' as const, t: 'סטטיסטיקות' }]), ...(g.hasStandings ? [{ k: 'table' as const, t: 'טבלה' }] : []), { k: 'h2h', t: 'מפגשים' }];
+  const tabs: { k: Tab; t: string }[] = [{ k: 'info', t: 'פרטים' }, ...(has ? [ft ? { k: 'line' as const, t: 'הרכבים' } : { k: 'box' as const, t: 'בוקס סקור' }] : []), ...(isPre(g) ? [] : [{ k: 'stats' as const, t: 'סטטיסטיקות' }]), ...(g.hasStandings ? [{ k: 'table' as const, t: 'טבלה' }] : []), { k: 'h2h', t: 'מפגשים' }];
   const now = tabs.some((t) => t.k === tab) ? tab : 'info';
   return (
     <MatchCtx.Provider value={ctx}>
