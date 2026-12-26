@@ -50,7 +50,8 @@ function Shots() {
         <Svg width="100%" height="100%" viewBox="0 0 310 200"><Path fill="#328a41" d="M0 0h310v200H0z" />{[1, 3, 5, 7, 9].map((i) => <Rect key={i} fill="#2b7a37" x={i * 31} width={31} height={200} />)}<G fill="none" stroke="#ffffffb0" strokeWidth={1.3}><Path d="M9 8h292v184H9zM155 8v184M9 48h47v104H9M301 48h-47v104h47M9 76h16v48H9M301 76h-16v48h16" /><Circle cx={155} cy={100} r={26} /></G></Svg>
         {shots.map((e, i) => {
           const home = e.competitorNum === 1, line = e.line ?? 0, sd = e.side ?? 0, c = home ? colors[0] : colors[1];
-          return <Press key={i} label={`${member(e.playerId)?.name ?? ''}, ${e.outcome?.name ?? ''}`} selected={on === i} onPress={() => setOn(i)} style={[s.hit, { left: `${3 + 0.94 * (home ? sd : 100 - sd)}%`, top: `${4 + 0.92 * (home ? 100 - line : line)}%`, zIndex: on === i ? 3 : e.outcome?.id === 0 ? 2 : 1, transform: [{ scale: on === i ? 1.45 : 1 }] }]}> // rtl-ok: positions on a physical shot map
+          // rtl-ok: positions on a physical shot map
+          return <Press key={i} label={`${member(e.playerId)?.name ?? ''}, ${e.outcome?.name ?? ''}`} selected={on === i} onPress={() => setOn(i)} style={[s.hit, { left: `${3 + 0.94 * (home ? sd : 100 - sd)}%`, top: `${4 + 0.92 * (home ? 100 - line : line)}%`, zIndex: on === i ? 3 : e.outcome?.id === 0 ? 2 : 1, transform: [{ scale: on === i ? 1.45 : 1 }] }]}>
             {e.outcome?.id === 0 ? <View style={[s.goal, { borderColor: c }]}><Goal size={16} /></View> : <View style={[s.dot, { borderColor: c }]} />}</Press>;
         })}
       </View>
