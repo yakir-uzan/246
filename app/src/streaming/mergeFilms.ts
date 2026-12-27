@@ -1,6 +1,6 @@
 import type { Film } from '../video/film';
 
-// Keep the current player's source order. Only matched YouTube films may be added.
+// Preserve order within each priority. Only matched YouTube films may be added.
 export function mergeFilms(primary?: Film | null, extra?: Film | null): Film[] {
   const films = primary ? [primary, ...(primary.more ?? [])] : [];
   if (!extra) return films;
@@ -11,5 +11,5 @@ export function mergeFilms(primary?: Film | null, extra?: Film | null): Film[] {
     films.push(f);
     seen.add(f.page);
   }
-  return films;
+  return films.sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2));
 }
