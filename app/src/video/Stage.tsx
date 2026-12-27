@@ -104,7 +104,7 @@ function LiveStage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => voi
       </View>
       {session && (live.waiting || live.retrying ?
         <View style={[StyleSheet.absoluteFill, {backgroundColor:'#000',justifyContent:'center'}]}>
-          <State compact mood="search" title={live.waiting ? 'מחפשים מקור חלופי' : 'מתחברים מחדש'} />
+          <State compact mood="search" title={live.waiting ? 'מחפשים מקור חלופי' : 'מתחברים מחדש'} action={{ label: 'עצירה', onPress: live.stop }} />
         </View> :
         <Player key={session.source.url} src={{live:session.source, close:live.stop}} onError={live.fail} />)}
     </View>

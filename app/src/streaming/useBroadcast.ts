@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsFocused } from 'expo-router';
 import { setSize } from '../video/size';
 import { advance, watch, type Viewing } from './session';
@@ -7,7 +7,9 @@ import { ask } from '../api/asks';
 import { ageOf } from '../api/store';
 import type { Game } from '../api/types';
 import { useLive } from '../api/useLive';
-import { eventLinks } from './events';
+import { gameChannels } from '../data/channels';
+import { channelSources } from './channels';
+import { eventLinks, type EventLink } from './events';
 
 export function useBroadcast(game: Game) {
   // Resolve the preferred feed independently of slow or unavailable directory sites.
@@ -27,6 +29,17 @@ export function useBroadcast(game: Game) {
     ? links.filter(link => checked.data?.some(item => item.url === link.url)) : [];
   if (direct && probe && ageOf(probe.key) < 2 * probe.every && verified.data?.some(item => item.url === direct.url))
     choices.unshift(direct);
+  // Keep verified feeds first. A matching page title alone does not guarantee video.
+  const stations: EventLink[] = gameChannels(game).flatMap(c =>
+    channelSources(c.id).map(source => ({ ...source, name: c.name })));
+  for (const station of stations.reverse()) {
+    if (!choices.some(item => item.url === station.url)) {
+      const page = choices.findIndex(item => !item.hls);
+      choices.splice(page < 0 ? choices.length : page, 0, station);
+    }
+  }
+  const available = useRef(choices);
+  available.current = choices;
   const [selected, select] = useState(''), [error, setError] = useState(false);
   const [session, setSession] = useState<Viewing | null>(null);
   const [waiting, setWaiting] = useState(false);
@@ -45,12 +58,15 @@ export function useBroadcast(game: Game) {
   const stop = () => { setSession(null); setWaiting(false); setRetrying(false); setSize('in'); };
   // A fast feed can fail before the directory finishes. Keep the original play intent.
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || !focused) return;
     const timer = setTimeout(() => {
-      setWaiting(false); setSession(null); setSize('in'); setError(true);
-    }, 20000);
+      const first = available.current[0];
+      setWaiting(false);
+      if (first) setSession(watch(first));
+      else { setSession(null); setSize('in'); setError(true); }
+    }, 10000);
     return () => clearTimeout(timer);
-  }, [waiting]);
+  }, [waiting, focused]);
   useEffect(() => {
     if (!waiting || !focused || !session) return;
     const next = advance(session, choices, true);
@@ -64,8 +80,9 @@ export function useBroadcast(game: Game) {
   };
   const fail = (permanent: boolean) => {
     if (!session) return;
-    const next = advance(session, choices, permanent);
-    if (!next && busy && Platform.OS !== 'web') { setWaiting(true); return; }
+    const alternate = choices.some(item => item.url !== session.source.url && !session.tried.includes(item.url));
+    const next = advance(session, choices, permanent || alternate);
+    if (!next && Platform.OS !== 'web') { setWaiting(true); refresh(); return; }
     if (!next) { stop(); setError(true); return; }
     setSession(next);
     setRetrying(next.attempt > 0);
