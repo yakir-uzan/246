@@ -21,7 +21,7 @@ export const clock = (s: number) => { const n = Math.max(0, Math.floor(s)); retu
 const host = (u: string) => /^https:\/\/([^/?#]+)/.exec(u)?.[1];
 const FIRST: Tick = { k: 'tick', t: 0, d: 0, on: false, ad: false, wait: true, pic: false };
 
-export function Player({ src, image, onError }: { src: Source; image?: string; onError: () => void }) {
+export function Player({ src, image, onError }: { src: Source; image?: string; /** gone: no use in trying the same film again. */ onError: (gone: boolean) => void }) {
   const web = useRef<ComponentRef<typeof WebView>>(null), size = useSize(), pad = useSafeAreaInsets();
   const [now, setNow] = useState<Tick>(FIRST), [shown, setShown] = useState(false), [rate, setRate] = useState(1), [mute, setMute] = useState(false), [drag, setDrag] = useState<number | null>(null);
   const [touch, setTouch] = useState(0), own = 'site' in src;
@@ -59,10 +59,10 @@ export function Player({ src, image, onError }: { src: Source; image?: string; o
       <StatusBar style="light" hidden={size !== 'in'} />
       <WebView ref={web} source={own ? { uri: src.site } : { html: youtubePage(src.youtube), baseUrl: ME }} originWhitelist={['https://*', 'about:*']} style={{ flex: 1, backgroundColor: '#000' }}
         allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} javaScriptEnabled domStorageEnabled setSupportMultipleWindows={false} scrollEnabled={false}
-        injectedJavaScript={own ? SITE_JS : undefined} onError={onError}
+        injectedJavaScript={own ? SITE_JS : undefined} onError={() => onError(own)}
         // The page may not take the picture's place to another address; frames inside it are the player's own.
         onShouldStartLoadWithRequest={(r) => r.isTopFrame === false || r.url.startsWith('about:') || (own ? host(r.url) === site : r.url.startsWith(ME))}
-        onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); if (m.pic) setSeen(true); } }} />
+        onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(own || !!m.gone); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); if (m.pic) setSeen(true); } }} />
       {covered ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} /><Morph width={92} /></Animated.View> : null}
       {covered || now.ad || !own ? (
         // YouTube brings its own buttons, without these two. An advertisement gets only the way out of the full screen.

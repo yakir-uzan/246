@@ -1,7 +1,7 @@
 import { load } from '../api/client';
 import type { Game } from '../api/types';
 import { BASKETBALL, ISRAEL } from '../lib/game';
-import { pickLive, type Match, type Side, type Video } from './pick';
+import { pickLives, type Match, type Side, type Video } from './pick';
 
 type Raw = { videoId?: string; title?: { runs?: { text: string }[] }; ownerText?: { runs?: { text: string; navigationEndpoint?: { browseEndpoint?: { browseId?: string } } }[] };
   ownerBadges?: { metadataBadgeRenderer?: { style?: string } }[]; badges?: { metadataBadgeRenderer?: { style?: string } }[] };
@@ -27,8 +27,8 @@ const side = (c: Game['homeCompetitor']): Side => ({ name: c.name, short: c.shor
 const toMatch = (g: Game): Match => ({ home: side(g.homeCompetitor), away: side(g.awayCompetitor), start: Date.parse(g.startTime), basket: g.sportId === BASKETBALL });
 const en = (c: Game['homeCompetitor']) => c.nameForURL?.replace(/-/g, ' ') ?? c.name;
 
-/** The official live broadcast of a running game; null when there is none. */
-export async function officialLive(g: Game): Promise<Video | null> {
+/** The official live broadcasts of a running game. */
+export async function officialLives(g: Game): Promise<Video[]> {
   const home = g.homeCompetitor, away = g.awayCompetitor, il = home.countryId === ISRAEL && away.countryId === ISRAEL;
-  return pickLive(await search(il ? `${home.name} ${away.name}` : `${en(home)} ${en(away)}`, LIVE_ONLY), toMatch(g));
+  return pickLives(await search(il ? `${home.name} ${away.name}` : `${en(home)} ${en(away)}`, LIVE_ONLY), toMatch(g));
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ask } from '../api/asks';
 import { Pic } from '../ui/Pic';
@@ -9,14 +9,15 @@ import { useLive } from '../api/useLive';
 import { gameChannels } from '../data/channels';
 import { until } from '../lib/day';
 import { isDone, isLive, isPre } from '../lib/game';
-import { ChannelChip, Press } from '../ui/kit';
+import { ChannelChip, Pills, Press } from '../ui/kit';
 import { State } from '../ui/State';
 import { Play } from '../ui/Icon';
 import { T } from '../ui/T';
 import { C } from '../ui/theme';
-import { filmOf } from './film';
+import type { Film } from './film';
 import { Player } from './Player';
 import { useSize } from './size';
+import { after, begin, type Turn } from './turns';
 
 /** The two team colours meeting on black. */
 export function Glow({ home, away, x = '78%' }: { home: string; away: string; x?: string }) {
@@ -30,25 +31,34 @@ export function Glow({ home, away, x = '78%' }: { home: string; away: string; x?
 /** One place for the picture: the broadcast while the game runs, the recap once it has ended. Official sources only. */
 export function Stage({ g }: { g: Game }) {
   const live = isLive(g), done = isDone(g), c = gameChannels(g)[0];
-  const video = useLive(isPre(g) ? null : ask.film(g));
-  const v = video.data;
-  const [play, setPlay] = useState(false);
-  const [blocked, setBlocked] = useState(false);
+  const off = /נדחה|בוטל|הופסק/.test(g.statusText ?? '');
+  const video = useLive(isPre(g) || off ? null : ask.film(g));
+  // The film that plays stays, also when a newer answer no longer has it.
+  const [turn, setTurn] = useState<Turn<Film> | null>(null), [pause, setPause] = useState(false), [blocked, setBlocked] = useState(false), later = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const films = video.data ? [video.data, ...(video.data.more ?? [])] : [], v = turn?.film ?? films[0];
   const size = useSize(), win = useWindowDimensions();
   const [, tick] = useState(0), pre = isPre(g);
   useEffect(() => { if (!pre) return; const t = setInterval(() => tick((n) => n + 1), 20_000); return () => clearInterval(t); }, [pre]);
-  useEffect(() => { setPlay(false); setBlocked(false); }, [v?.page]);
+  useEffect(() => { setTurn(null); setPause(false); setBlocked(false); return () => clearTimeout(later.current); }, [g.id, done]);
+  const play = (f: Film) => { clearTimeout(later.current); setPause(false); setBlocked(false); setTurn(begin(f)); };
+  const stopped = (gone: boolean) => {
+    const next = turn && after(turn, films, gone);
+    if (!next) { setTurn(null); setBlocked(true); return; }
+    setTurn(next.turn); setPause(next.wait > 0);
+    if (next.wait) later.current = setTimeout(() => setPause(false), next.wait);
+  };
   const start = () => {
-    if (v) { if (blocked || Platform.OS === 'web') router.push({ pathname: '/web', params: { url: v.page, label: v.owner } }); else setPlay(true); }
+    if (v) { if (blocked || Platform.OS === 'web') router.push({ pathname: '/web', params: { url: v.page, label: v.owner } }); else play(v); }
     else if (live && c) router.push({ pathname: '/web', params: { url: c.site, label: c.name } });
   };
   const site = live && c ? { label: `לאתר של ${c.name}`, onPress: start } : undefined;
   const old = Date.now() - new Date(g.startTime).getTime() > 2 * 864e5;
-  const wait = isPre(g) ? <State compact mood="soon" title={until(g.startTime)} note={c ? `ב${c.name}` : undefined} />
+  const wait = off ? <State compact mood="empty" title={g.statusText} />
+    : isPre(g) ? <State compact mood="soon" title={until(g.startTime)} note={c ? `ב${c.name}` : undefined} />
     : video.data === undefined ? (video.failed ? <State compact down onRetry={() => void video.refresh()} /> : <State compact mood="search" title={done ? 'מחפשים את התקציר' : 'מחפשים את השידור'} />)
     : done ? (old ? <State compact mood="empty" title="אין תקציר למשחק הזה" /> : <State compact mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
     : site ? <State compact mood="live" title="השידור באתר של הערוץ" action={site} /> : <State compact mood="link" title="מחכים לשידור" note="כשייפתח שידור רשמי הוא יעלה כאן" />;
-  return (
+  return (<>
     <View style={[s.box, { height: size === 'in' ? (win.width * 9) / 16 : win.height }]}>
       {v ? (
         <>
@@ -58,9 +68,11 @@ export function Stage({ g }: { g: Game }) {
         </>
       ) : wait}
       <View pointerEvents="none" style={s.top}>{c ? <ChannelChip c={c} h={26} /> : <View />}{live ? <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View> : null}</View>
-      {play && v ? <Player src={v.play} image={v.image} onError={() => { setPlay(false); setBlocked(true); }} /> : null}
+      {!turn ? null : pause ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', justifyContent: 'center' }]}><State compact mood="search" title="מתחברים מחדש" /></View>
+        : <Player key={`${turn.film.page} ${turn.tries}`} src={turn.film.play} image={turn.film.image} onError={stopped} />}
     </View>
-  );
+    {live && v && films.length > 1 && size === 'in' ? <Pills items={films.map((f) => ({ k: f.page, t: f.owner }))} value={v.page} onChange={(k) => { const f = films.find((x) => x.page === k); if (f) play(f); }} /> : null}
+  </>);
 }
 const s = StyleSheet.create({
   box: { width: '100%', backgroundColor: '#05080a', overflow: 'hidden' },

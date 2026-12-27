@@ -2,7 +2,9 @@
 export type Tick = { k: 'tick'; t: number; d: number; on: boolean; ad: boolean; wait: boolean; /** A picture is really moving, the film's or the advertisement's. */ pic: boolean };
 /** The qualities the site has for this film, and the one that plays. */
 export type Quality = { k: 'quality'; list: string[]; at: number };
-export type Said = Tick | Quality | { k: 'error' };
+/** gone: this film will not play here at all, so there is no use in trying it again. */
+export type Fault = { k: 'error'; gone?: boolean };
+export type Said = Tick | Quality | Fault;
 export function heard(data: string): Said | null {
   try { const m = JSON.parse(data) as Said; return m.k === 'tick' || m.k === 'error' || (m.k === 'quality' && Array.isArray(m.list)) ? m : null; } catch { return null; }
 }
@@ -48,4 +50,5 @@ var soon=setInterval(function(){if(!hid)clearInterval(soon);else if(moving(ad())
 /** YouTube asks an app to introduce itself with its own id as the page address. Used for official live broadcasts only. */
 export const ME = 'https://com.uystudio.app246';
 export const youtubePage = (id: string) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden;border:0}</style><div id="p"></div>
-<script>${SAY}function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'${id}',width:'100%',height:'100%',playerVars:{playsinline:1,autoplay:1,rel:0,fs:0,hl:'he',origin:'${ME}'},events:{onReady:function(e){e.target.playVideo()},onError:function(){say({k:'error'})}}})}</script><script src="https://www.youtube.com/iframe_api"></script>`;
+<script>${SAY}var timer,bad=function(gone){clearTimeout(timer);say({k:'error',gone:!!gone})},arm=function(){clearTimeout(timer);timer=setTimeout(bad,20000)};arm();
+function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'${id}',width:'100%',height:'100%',playerVars:{playsinline:1,autoplay:1,rel:0,fs:0,hl:'he',origin:'${ME}'},events:{onReady:function(e){clearTimeout(timer);e.target.playVideo()},onStateChange:function(e){clearTimeout(timer);if(e.data===0)bad(true);else if(e.data===3)arm()},onError:function(e){bad(e.data!==5)}}})}</script><script src="https://www.youtube.com/iframe_api"></script>`;
