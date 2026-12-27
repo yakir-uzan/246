@@ -10,7 +10,7 @@ import { have, peek, savedAt, type Ask } from './store';
 
 export type By = 'competitors' | 'competitions';
 const MIN = 60_000, HOUR = 60 * MIN;
-const scheduleKey = 'public-schedules-v5';
+const scheduleKey = 'public-schedules-v6';
 const nextbet = { key: 'nextbet-v1', get: readNextbet, every: MIN, fresh: MIN, honest: true };
 
 /** Every question the app asks. The screens and the loading ahead use the same ones, so what was loaded ahead is what a screen finds. */

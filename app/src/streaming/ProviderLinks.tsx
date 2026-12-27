@@ -39,11 +39,12 @@ export function ProviderLinks({ game }: { game: Game }) {
     choices.unshift(direct);
   const [selected, select] = useState(''), [error, setError] = useState(false);
   const [session, setSession] = useState<Viewing | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const focused = useIsFocused(), pad = useSafeAreaInsets(), big = useSize() !== 'in';
   useSizeGuard();
   useEffect(() => {
-    if (!focused) { setSession(null); setRetrying(false); setSize('in'); }
+    if (!focused) { setSession(null); setWaiting(false); setRetrying(false); setSize('in'); }
   }, [focused]);
   useEffect(() => {
     if (!retrying) return;
@@ -52,7 +53,20 @@ export function ProviderLinks({ game }: { game: Game }) {
   }, [retrying]);
   const current = session?.source ?? choices.find(link => link.url === selected) ?? choices[0];
   const busy = fast.busy || verified.busy || schedules.busy || checked.busy;
-  const stop = () => { setSession(null); setRetrying(false); setSize('in'); };
+  const stop = () => { setSession(null); setWaiting(false); setRetrying(false); setSize('in'); };
+  // A fast feed can fail before the directory finishes. Keep the original play intent.
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => {
+      setWaiting(false); setSession(null); setSize('in'); setError(true);
+    }, 20000);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+  useEffect(() => {
+    if (!waiting || !focused || !session) return;
+    const next = advance(session, choices, true);
+    if (next) { setWaiting(false); setSession(next); }
+  }, [waiting, focused, session, choices]);
   const open = () => {
     if (!current) return;
     setError(false);
@@ -62,6 +76,7 @@ export function ProviderLinks({ game }: { game: Game }) {
   const fail = (permanent: boolean) => {
     if (!session) return;
     const next = advance(session, choices, permanent);
+    if (!next && busy && Platform.OS !== 'web') { setWaiting(true); return; }
     if (!next) { stop(); setError(true); return; }
     setSession(next);
     setRetrying(next.attempt > 0);
@@ -69,12 +84,13 @@ export function ProviderLinks({ game }: { game: Game }) {
   const switchTo = (url: string) => {
     const next = choices.find(link => link.url === url);
     if (!next) return;
-    select(url); setError(false); setRetrying(false);
+    setWaiting(false); select(url); setError(false); setRetrying(false);
     if (session) setSession(watch(next));
   };
   return <>
     <View style={[s.box, {height: big ? height - 48 - pad.bottom : Math.min(width * 9 / 16, height * 0.55)}]}>
-      {session && focused ? retrying ? <State compact mood="search" title="מתחברים מחדש" />
+      {session && focused ? waiting ? <State compact mood="search" title="מחפשים מקור חלופי" />
+        : retrying ? <State compact mood="search" title="מתחברים מחדש" />
         : session.source.hls ? <FeedView key={session.source.url} url={session.source.url} onFailure={fail} />
         : <ProviderView key={session.source.url} url={session.source.url} onFailure={fail} />
       : current ? <>

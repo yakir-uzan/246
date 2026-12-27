@@ -1,3 +1,4 @@
+import { liveballSport } from './liveball.ts';
 import { allowedFeed, livePlaylist } from './hls.ts';
 import type { Game } from '../api/types';
 import { clean } from '../video/pick.ts';
@@ -14,17 +15,23 @@ const names: Record<string,string> = {
 export function eventLinks(game: Game, data: Schedule[]): EventLink[] {
   const found = new Map<string, EventLink>();
   for (const schedule of data) {
-    const feed = schedule.entries.some(e => e.feed) && matched(game, schedule)?.feed;
+    const match = matched(game, schedule);
+    if (match?.liveball && liveballSport(match.liveball) === game.sportId) {
+      found.set(match.liveball, {url:match.liveball, name:new URL(match.liveball).hostname});
+      continue;
+    }
+    const feed = match?.feed;
     if (feed && allowedFeed(schedule.page, feed)) {
       if (!found.has(feed)) found.set(feed, { url: feed, name: schedule.page, hls: true });
       continue;
     }
+    if (!match?.path) continue;
     const url = listing(game, schedule);
     if (!url || !events.test(url)) continue;
     const host = new URL(url).hostname;
     found.set(url, { name: names[host]!, url });
   }
-  return [...found.values()].sort((a,b) => Number(!!b.hls) - Number(!!a.hls));
+  return [...found.values()].sort((a,b) => Number(!!b.hls) - Number(!!a.hls) || Number(!!liveballSport(b.url)) - Number(!!liveballSport(a.url)));
 }
 
 // A successful response confirms a matching page, not that playback is available.
@@ -34,6 +41,11 @@ export async function checkEvents(game: Game, data: Schedule[], read: (url: stri
     const html = await read(link.url);
     if (link.hls) return livePlaylist(html);
     const title = clean(html.match(/<title[^>]*>([^<]{1,500})<\/title>/i)?.[1] ?? '');
+    if (liveballSport(link.url)) {
+      const date = html.match(/"startDate"\s*:\s*"([^"]{10,40})"/)?.[1];
+      if (date && !(Math.abs(Date.parse(date) - Date.parse(game.startTime)) <= 90 * 60000)) return false;
+      if (/finished|full time|סיום|הסתיים|שידור חוזר|נערים|נשים|נוער|\bu ?\d{2}\b/i.test(title)) return false;
+    }
     const team = (c: Game['homeCompetitor']) => [c.name, c.nameForURL?.replace(/-/g, ' ')]
       .some(n => n && title.includes(clean(n)));
     return team(game.homeCompetitor) && team(game.awayCompetitor) && !/highlights|replay|תקציר|women|youth/i.test(title);
