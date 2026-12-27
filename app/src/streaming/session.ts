@@ -16,6 +16,18 @@ export function navigation(event: string, url: string, top = true) {
   return url === event || url.startsWith(event + '#');
 }
 
+// Opaque embedded pages can play in a native fullscreen surface without
+// reporting frames. Never advance from such a surface on a missing signal.
+export function providerSignal(message: string, visible: boolean, confirmed: boolean) {
+  switch (message) {
+    case 'selected': case 'surface': case 'tap': return 'surface';
+    case 'playing': case 'playing-muted': return 'picture';
+    case 'media-error': return 'failure';
+    case 'stalled': return !visible || confirmed ? 'failure' : 'ignore';
+    default: return 'ignore';
+  }
+}
+
 // The provider owns the page and the media. Only request play on a visible video,
 // never extract a stream, click links, dismiss overlays or inspect other frames.
 export const observePlayer = `(function(){
@@ -65,7 +77,9 @@ export const observePlayer = `(function(){
           }
         }
       }
-      if(started&&!document.hidden&&++stall>=12){clearInterval(timer);send('stalled')}
+      // Native fullscreen can detach the inline video; lack of a DOM node
+      // does not prove that playback stopped. Resume polling on return.
+      stall=0;
       return
     }
     if(target!==v){
@@ -79,7 +93,7 @@ export const observePlayer = `(function(){
       v.playsInline=true;
       play(v);
     }
-    if(v.paused||document.hidden||v.seeking){stall=0;return}
+    if(v.paused||document.hidden||document.fullscreenElement||document.webkitFullscreenElement||v.seeking){stall=0;return}
     if(v.readyState>=2&&v.videoWidth>0&&v.videoHeight>0&&previous>=0&&v.currentTime>previous){
       if(!started)send(v.muted?'playing-muted':'playing');
       started=true;stall=0;

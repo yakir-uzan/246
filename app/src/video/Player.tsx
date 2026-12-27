@@ -86,9 +86,9 @@ export function Player({ src, image, onError }: { src: Source | { live: EventLin
         // The page may not take the picture's place to another address; frames inside it are the player's own.
         onShouldStartLoadWithRequest={(r) => r.isTopFrame === false || r.url.startsWith('about:') || (own ? host(r.url) === site : r.url.startsWith(ME))}
         onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(own || !!m.gone); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); if (m.pic) setSeen(true); } }} />}
-      {covered ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} /><Morph width={92} /></Animated.View> : null}
-      {covered && 'live' in src ? <View style={s.loadingControls}>
-        <T center size={12} color="#fff">ממתינים לתמונה מהמקור</T>
+      {covered && !live ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} /><Morph width={92} /></Animated.View> : null}
+      {covered && 'live' in src ? <View pointerEvents="box-none" style={s.loadingControls}>
+        <T center size={12} color="#fff">מתחברים לשידור</T>
         <Press label="עצירת החיבור" onPress={src.close} style={s.tool}><T size={12} color={C.blue} w={700}>עצירה</T></Press>
       </View> : null}
       {surfaceOnly && !covered && live ? <View pointerEvents="box-none" style={[s.corner, { bottom: edge.bottom, end: edge.side, flexDirection: 'row', backgroundColor: '#0008' }]}>{grow}<IconButton label="סגירת השידור" onPress={src.close}><Close size={22} /></IconButton></View> : null}
