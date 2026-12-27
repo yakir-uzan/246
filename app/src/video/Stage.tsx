@@ -2,7 +2,7 @@ import { PlaybackView } from '../playback/engine/PlaybackView';
 import { useSources } from '../playback/useSources';
 import { matchPlan } from '../playback/matchPlan';
 import type { Plan } from '../playback/select';
-import { ageOf } from '../api/store';
+import { useBroadcastCandidates } from '../streaming/useBroadcast';
 import { ScheduleButton } from '../streaming/ScheduleButton';
 import { officialSource } from '../streaming/official';
 import { useEffect, useRef, useState } from 'react';
@@ -102,20 +102,20 @@ function LiveStage({ g, film, onPlaying, officialBusy, officialFailed, onRetryOf
   const content = {kind: 'game' as const, id: String(g.id)};
   const [attempt, setAttempt] = useState(0);
   const registered = useSources(content, undefined, undefined, attempt);
-  const plan = matchPlan(content, film, registered);
+  const existing = useBroadcastCandidates(g);
+  const plan = matchPlan(content, film, registered, existing.choices);
   const [active, setActive] = useState<Plan | null>(null);
   const [ended, setEnded] = useState(false);
   const focused = useIsFocused();
-  const scheduleQuery = ask.schedules(), schedules = useLive(scheduleQuery);
-  const data = ageOf(scheduleQuery.key) < scheduleQuery.fresh * 2 ? schedules.data : undefined;
+  const {data} = existing;
   const size = useSize(), win = useWindowDimensions(), c = gameChannels(g)[0];
   const official = officialSource(g);
-  const busy = officialBusy || registered === undefined || film === undefined && !officialFailed;
+  const busy = existing.busy || officialBusy || registered === undefined || film === undefined && !officialFailed;
   const stop = () => { setActive(null); setSize('in'); };
   useEffect(() => { onPlaying?.(!!active && focused); }, [active, focused, onPlaying]);
   useEffect(() => { if (!focused) { setActive(null); setSize('in'); } }, [focused]);
   useEffect(() => () => onPlaying?.(false), [onPlaying]);
-  const retry = () => { setEnded(false); setAttempt(n => n + 1); onRetryOfficial(); void schedules.refresh(); };
+  const retry = () => { setEnded(false); setAttempt(n => n + 1); onRetryOfficial(); existing.refresh(); };
   // Snapshot the selected plan for this play attempt; refreshes and score updates cannot replace it.
   const open = () => { setEnded(false); setActive(plan); };
   return <>
@@ -137,7 +137,7 @@ function LiveStage({ g, film, onPlaying, officialBusy, officialFailed, onRetryOf
     {size === 'in' && official ? <Press label={official.label} role="link" onPress={() => router.push({ pathname: '/web', params: { url: official.url, label: official.name } })} style={s.official}>
       <T size={14} color={C.blue} w={600}>{official.label}</T><T size={11} color={C.dim}>{official.note}</T>
     </Press> : null}
-    {size === 'in' ? <ScheduleButton game={g} data={data} failed={schedules.failed} busy={schedules.busy} onRetry={retry} /> : null}
+    {size === 'in' ? <ScheduleButton game={g} data={data} failed={existing.failed} busy={existing.busy} onRetry={retry} /> : null}
   </>;
 }
 const s = StyleSheet.create({

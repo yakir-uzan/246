@@ -9,7 +9,8 @@ import type { Game } from '../api/types';
 import { useLive } from '../api/useLive';
 import { eventLinks, inlineMatchLinks } from './events';
 
-export function useBroadcast(game: Game) {
+/** The same discovery and exact-match checks used by the old player. */
+export function useBroadcastCandidates(game: Game) {
   // Resolve the preferred feed independently of slow or unavailable directory sites.
   const fast = useLive(ask.nextbet);
   const primary = ageOf(ask.nextbet.key) < 2 * ask.nextbet.fresh ? fast.data : undefined;
@@ -30,6 +31,18 @@ export function useBroadcast(game: Game) {
       if (!choices.some(item => item.url === candidate.url)) choices.unshift(candidate);
     }
   }
+  const busy = fast.busy || verified.busy || schedules.busy || checked.busy;
+  const refresh = () => {
+    void fast.refresh();
+    if (probe) void verified.refresh();
+    void schedules.refresh();
+    if (check) void checked.refresh();
+  };
+  return { choices, busy, data, failed: schedules.failed, refresh };
+}
+
+export function useBroadcast(game: Game) {
+  const { choices, busy, data, failed, refresh } = useBroadcastCandidates(game);
   // Channel badges describe the schedule, not the programme currently on air.
   // Full provider pages remain in the schedule information, never the player.
   const available = useRef(choices);
@@ -48,7 +61,6 @@ export function useBroadcast(game: Game) {
     return () => clearTimeout(timer);
   }, [retrying]);
   const current = session?.source ?? choices.find(link => link.url === selected) ?? choices[0];
-  const busy = fast.busy || verified.busy || schedules.busy || checked.busy;
   const stop = () => { setSession(null); setWaiting(false); setRetrying(false); setSize('in'); };
   // A fast feed can fail before the directory finishes. Keep the original play intent.
   useEffect(() => {
@@ -87,12 +99,6 @@ export function useBroadcast(game: Game) {
     setWaiting(false); select(url); setError(false); setRetrying(false);
     if (session) setSession(watch(next));
   };
-  const refresh = () => {
-    void fast.refresh();
-    if (probe) void verified.refresh();
-    void schedules.refresh();
-    if (check) void checked.refresh();
-  };
-  return { current, choices, error, busy, data, failed: schedules.failed, refresh,
+  return { current, choices, error, busy, data, failed, refresh,
     session: focused ? session : null, waiting, retrying, open, stop, fail, switchTo };
 }
