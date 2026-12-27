@@ -23,6 +23,7 @@ function One({ url, style, fit = 'contain', tint, focus, label, fade = 0, instea
   }, [bad, tries, url]);
   const image = url ? <Image key={tries} source={url} style={bad ? StyleSheet.absoluteFill : style} contentFit={fit} contentPosition={focus} tintColor={tint} cachePolicy="memory-disk" transition={fade} accessibilityLabel={label} onLoad={() => setBad(false)} onError={() => setBad(true)} /> : null;
   if (!bad) return image;
-  return <View style={[style, s.box]}>{instead ?? <View style={s.blank} />}{image}</View>;
+  // A mark that is missing keeps its round place; a photo that is missing leaves the dark behind it.
+  return <View style={[style, s.box]}>{instead ?? (fit === 'contain' ? <View style={s.blank} /> : null)}{image}</View>;
 }
 const s = StyleSheet.create({ box: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, blank: { width: '72%', height: '72%', borderRadius: 999, backgroundColor: C.inset } });

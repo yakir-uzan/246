@@ -24,7 +24,7 @@ for (const paused of [true, false]) test('require progress and respect pause, in
   let tick = () => {}, calls = 0;
   const messages: string[] = [];
   const video = {
-    paused, src: 'test', currentTime: 0, readyState: 3,
+    paused, src: 'test', currentTime: 0, readyState: 3, videoWidth:640, videoHeight:360,
     getBoundingClientRect: () => ({width:480,height:270}),
     scrollIntoView() {}, play() { calls++; this.paused = false; },
   };
@@ -49,7 +49,7 @@ test('one play request retries muted only when autoplay is denied', async () => 
     const messages: string[] = [], attempts: boolean[] = [];
     let tick = () => {};
     const video = {
-      paused:true, muted:false, controls:false, src:'test', readyState:3, currentTime:0,
+      paused:true, muted:false, controls:false, src:'test', readyState:3, currentTime:0, videoWidth:640, videoHeight:360,
       getBoundingClientRect:()=>({width:480,height:270}), scrollIntoView(){},
       async play(){
         attempts.push(this.muted);
@@ -91,4 +91,25 @@ test('a refresh after all sources failed never resets the same failed source', (
   failed = advance(failed,[a],false)!;
   assert.equal(advance(failed,[a],true),null);
   assert.equal(advance(failed,[a,b],true)?.source,b);
+});
+
+test('audio clock without video dimensions never confirms picture', () => {
+  let tick=()=>{};
+  const messages:string[]=[];
+  const video={paused:false,currentTime:1,readyState:4,videoWidth:0,videoHeight:0,
+    getBoundingClientRect:()=>({width:400,height:240}),scrollIntoView(){}};
+  new Function('window','document','setInterval','clearInterval',observePlayer)(
+    {ReactNativeWebView:{postMessage:(m:string)=>messages.push(m)}},
+    {hidden:false,querySelectorAll:()=>[video]},(fn:()=>void)=>{tick=fn;return 1},()=>{});
+  for(let i=0;i<45;i++){video.currentTime++;tick();}
+  assert.ok(!messages.includes('playing'));
+  assert.ok(messages.includes('stalled'));
+});
+test('a visible embedded player is shown without claiming playback',()=>{
+  const messages:string[]=[];
+  const frame={hidden:false,getBoundingClientRect:()=>({width:400,height:240})};
+  new Function('window','document','setInterval','clearInterval',observePlayer)(
+    {ReactNativeWebView:{postMessage:(m:string)=>messages.push(m)}},
+    {hidden:false,querySelectorAll:(q:string)=>q==='iframe'?[frame]:[]},()=>1,()=>{});
+  assert.deepEqual(messages,['surface']);
 });

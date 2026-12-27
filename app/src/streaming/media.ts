@@ -4,6 +4,8 @@ export type LiveMediaProps = {
   fill: boolean;
   paused: boolean;
   muted: boolean;
+  /** An embedded provider player is visible but its video cannot be verified. */
+  onSurface?: () => void;
   onPicture: (muted: boolean) => void;
   onFailure: (permanent: boolean) => void;
 };

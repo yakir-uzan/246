@@ -21,7 +21,7 @@ export function navigation(event: string, url: string, top = true) {
 export const observePlayer = `(function(){
   if(window.__matchView)return;
   window.__matchView=true;
-  var target=null,started=false,requested=false,previous=-1,stall=0;
+  var target=null,started=false,requested=false,previous=-1,stall=0,surface=false;
   function send(status){window.ReactNativeWebView.postMessage(status)}
   function find(){
     var best=null,area=0,items=document.querySelectorAll('video');
@@ -54,6 +54,17 @@ export const observePlayer = `(function(){
   function poll(){
     var v=find();
     if(!v){
+      // A cross-origin embedded player is opaque to the parent document. Show
+      // its own surface without claiming that a video frame has rendered.
+      if(!surface){
+        var frames=document.querySelectorAll('iframe');
+        for(var i=0;i<frames.length;i++){
+          var f=frames[i],r=f.getBoundingClientRect();
+          if(!f.hidden&&r.width>=150&&r.height>=80){
+            surface=true;send('surface');break;
+          }
+        }
+      }
       if(started&&!document.hidden&&++stall>=12){clearInterval(timer);send('stalled')}
       return
     }
@@ -69,7 +80,7 @@ export const observePlayer = `(function(){
       play(v);
     }
     if(v.paused||document.hidden||v.seeking){stall=0;return}
-    if(v.readyState>=2&&previous>=0&&v.currentTime>previous){
+    if(v.readyState>=2&&v.videoWidth>0&&v.videoHeight>0&&previous>=0&&v.currentTime>previous){
       if(!started)send(v.muted?'playing-muted':'playing');
       started=true;stall=0;
     }else if(++stall>=40){clearInterval(timer);send('stalled')}

@@ -10,6 +10,7 @@ export function FeedView({ url, fill, paused, muted, onPicture, onFailure }: Liv
   held.current = paused;
   const failure = useRef(onFailure);
   failure.current = onFailure;
+  const rendered = useRef(false);
   const player = useVideoPlayer({ uri: url, contentType: 'hls' });
   useEffect(() => { player.muted = muted; }, [player, muted]);
   useEffect(() => {
@@ -17,7 +18,7 @@ export function FeedView({ url, fill, paused, muted, onPicture, onFailure }: Liv
     else player.play();
   }, [player, paused]);
   useEffect(() => {
-    let done = false, started = false, last = player.currentTime, changed = Date.now();
+    let done = false, last = player.currentTime, changed = Date.now(), began = changed;
     function fail() {
       if (done) return;
       done = true;
@@ -27,15 +28,12 @@ export function FeedView({ url, fill, paused, muted, onPicture, onFailure }: Liv
     const timer = setInterval(() => {
       if (player.status === 'error') return fail();
       const now = Date.now(), time = player.currentTime;
-      if (!started && player.playing && time > last) {
-        started = true;
-        picture.current(player.muted);
-      }
+      if (!rendered.current && now - began >= 15000) return fail();
       if (time !== last || held.current) changed = now;
       last = time;
-      if (now - changed >= (started ? 20000 : 12000)) fail();
+      if (now - changed >= (rendered.current ? 20000 : 15000)) fail();
     }, 500);
     return () => { done = true; clearInterval(timer); ended.remove(); };
   }, [player]);
-  return <VideoView style={StyleSheet.absoluteFill} player={player} nativeControls={false} contentFit={fill ? 'cover' : 'contain'} />;
+  return <VideoView style={StyleSheet.absoluteFill} player={player} nativeControls={false} onFirstFrameRender={() => { if (!rendered.current) { rendered.current = true; picture.current(player.muted); } }} contentFit={fill ? 'cover' : 'contain'} />;
 }
