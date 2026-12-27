@@ -2,7 +2,7 @@ import { fetch } from 'expo/fetch';
 import type { Game } from '../api/types';
 import { checkEvents } from './events';
 import type { Schedule } from './schedules';
-import { scan } from './schedules';
+import { pages, parseSchedule, scan } from './schedules';
 
 // Public schedules and live manifests only. Do not send game ids, app cookies or account information.
 async function read(url: string) {
@@ -31,5 +31,6 @@ async function read(url: string) {
   }
 }
 
-export const readSchedules = () => scan(page => read('https://' + page));
+export const readNextbet = async () => parseSchedule(pages[0], await read('https://' + pages[0]));
+export const readSchedules = (primary: () => Promise<Schedule>) => scan(page => read('https://' + page), primary);
 export const readEvents = (game: Game, data: Schedule[]) => checkEvents(game, data, read);

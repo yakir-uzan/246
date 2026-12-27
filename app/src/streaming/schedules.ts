@@ -30,7 +30,7 @@ export function parseSchedule(page: Page, html: string): Schedule {
       const home = plain(row.match(/class="home">([^<]+)/)?.[1]);
       const away = plain(row.match(/class="away">([^<]+)/)?.[1]);
       const event = row.match(/class="event">([^<]+)/)?.[1] ?? '';
-      if (kind && day && home && away && !wrong.test([home, away, event].join(' ')))
+      if (kind && day && home && away && !/cyber|short football|table basketball|amatör|\bNBA 2K|\. W\b|\+/i.test([event,home,away].join(' ')) && !wrong.test([home, away, event].join(' ')))
         entries.push({ sport: kind === 'Futbol' ? 1 : 2, home, away, day, feed: feed && allowedFeed(page,feed) ? feed : undefined });
     }
   } else if (page === 'livetv.sx/enx/') {
@@ -78,6 +78,23 @@ export function parseSchedule(page: Page, html: string): Schedule {
   return { page, entries, state: recognized ? 'list' : 'unknown' };
 }
 
+// Alternate names used by Nextbet for Japanese B.League teams (365 competition 8361).
+const bLeague: Record<string, string> = {
+  'akita-happinets': 'Akita Northern Happinets',
+  'toyota-alvark': 'Toyota Alvark Tokyo',
+  'shibuya-sun-rockers': 'Tokyo Sunrockers',
+  'shinshu-brave-warriors': 'Shinshu Brave Warriors Nagano',
+  nagasaki: 'Nagasaki Velca',
+  'shiga-lake-stars': 'Shiga Lakes',
+  'diamond-dolphins': 'Nagoya Diamond Dolphins',
+  'brave-thunders': 'Toshiba Brave Thunders Kanagawa',
+  'tochigi-brex': 'Utsunomiya Brex',
+  nishinomiya: 'Kobe Storks',
+  'seahorses-mikawa': 'Aisin Seahorses',
+  phoenix: 'SAN-EN NeoPhoenix',
+  'ryukyu-golden-kings': 'Ryukyu Golden Kings Okinawa',
+};
+
 const aliases = (c: Game['homeCompetitor']) =>
   [...names({ name: c.name, short: c.shortName, url: c.nameForURL }, false), c.nameForURL ?? ''].map(clean)
     .filter(n => n.trim().length >= 3 && (!c.nameForURL || !c.nameForURL.startsWith(n.trim() + '-')));
@@ -93,10 +110,20 @@ export function matched(game: Game, schedule: Schedule): Listing | undefined {
     if (game.homeCompetitor.nameForURL === 'new-orleans-pelicans') home.push(clean('New Orleans'));
     if (game.awayCompetitor.nameForURL === 'new-orleans-pelicans') away.push(clean('New Orleans'));
   }
+  if (game.sportId === 2 && game.competitionId === 8361 &&
+      ['1nextbet7.tv','nextbet7.tv','hamalsport.tv'].includes(schedule.page)) {
+    const add = (team: Game['homeCompetitor'], options: string[]) => {
+      const key = team.nameForURL ?? '';
+      if (Object.hasOwn(bLeague, key)) options.push(clean(bLeague[key]!));
+    };
+    add(game.homeCompetitor, home);
+    add(game.awayCompetitor, away);
+  }
   const days = [-3, 0, 3].map(h => new Date(start + h * 3600000).toISOString().slice(0, 10));
   const matches = schedule.entries.filter(e => {
     if ((e.sport !== game.sportId && !(e.post && e.sport === 0)) || (e.day && !days.includes(e.day))) return false;
-    const h = clean(e.home), a = clean(e.away);
+    const normalize = (team: string) => clean(e.sport === 1 ? team.replace(/\bF\.\s*C\.(?=\s|$)/gi, 'FC') : team);
+    const h = normalize(e.home), a = normalize(e.away);
     if (e.post) return e.at !== undefined && Math.abs(e.at - start) <= 3 * 3600000 &&
       home.some(n => h.includes(n) && away.some(m => m !== n && h.replace(n, ' ').includes(m)));
     return h !== a && home.includes(h) && away.includes(a);
@@ -124,7 +151,7 @@ export function listing(game: Game, schedule: Schedule): string | undefined {
   if (!page.startsWith('t.me/')) return 'https://' + page;
 }
 
-export async function scan(read: (page: Page) => Promise<string>): Promise<Schedule[]> {
+export async function scan(read: (page: Page) => Promise<string>, primary?: () => Promise<Schedule>): Promise<Schedule[]> {
   const pending = [...pages];
   const results: Schedule[] = [];
   async function worker() {
@@ -133,7 +160,9 @@ export async function scan(read: (page: Page) => Promise<string>): Promise<Sched
         results.push({ page, entries: [], state: 'mirror' });
         continue;
       }
-      try { results.push(parseSchedule(page, await read(page))); }
+      try {
+        results.push(primary && page === pages[0] ? await primary() : parseSchedule(page, await read(page)));
+      }
       catch { results.push({ page, entries: [], state: 'offline' }); }
     }
   }
