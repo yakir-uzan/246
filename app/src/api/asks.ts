@@ -1,8 +1,8 @@
-import { readSchedules } from '../streaming/read';
+import { readEmbeds, readSchedules } from '../streaming/read';
 import { dayEvery, dayKey, isOld } from '../lib/day';
 import { isDone, isLive, isPre } from '../lib/game';
 import { loadNews, type NewsItem } from '../news/news';
-import { filmOf, liveFilm, type Film } from '../video/film';
+import { asFilms, filmOf, liveFilm, type Film } from '../video/film';
 import { api } from './client';
 import type { AthleteAnswer, Competition, Competitor, Game, GamesAnswer, SquadAnswer, Standing, StatsAnswer, TeamStat, TransferAnswer, TvNetwork } from './types';
 import { have, peek, type Ask } from './store';
@@ -13,6 +13,10 @@ const MIN = 60_000, HOUR = 60 * MIN;
 /** Every question the app asks. The screens and the loading ahead use the same ones, so what was loaded ahead is what a screen finds. */
 export const ask = {
   schedules: () => ({ key: 'public-schedules-v2', get: readSchedules, every: 10 * MIN, fresh: 10 * MIN }),
+  embeds: (g: Game, urls: string[]): Ask<Film | null> => ({
+    key: `embeds-${g.id}-${Date.parse(g.startTime)}-${g.homeCompetitor.id}-${g.awayCompetitor.id}-${urls.join('|')}`,
+    get: async () => asFilms(await readEmbeds(g, urls)), fresh: 2 * MIN, every: 3 * MIN, honest: true,
+  }),
   scheduledFilm: (g: Game, query: string): Ask<Film | null> => ({
     key: `schedule-film-${g.id}-${Date.parse(g.startTime)}-${g.homeCompetitor.id}-${g.awayCompetitor.id}-${query}`,
     get: () => liveFilm(g, query), fresh: MIN, every: 3 * MIN, honest: true,

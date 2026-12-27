@@ -1,11 +1,11 @@
 import type { Film } from '../video/film';
 
 // Preserve order within each priority. Only matched YouTube films may be added.
-export function mergeFilms(primary?: Film | null, extra?: Film | null): Film[] {
+export function mergeFilms(primary?: Film | null, ...extras: (Film | null | undefined)[]): Film[] {
   const films = primary ? [primary, ...(primary.more ?? [])] : [];
-  if (!extra) return films;
+
   const seen = new Set(films.map(f => f.page));
-  for (const f of [extra, ...(extra.more ?? [])]) {
+  for (const f of extras.flatMap(extra => extra ? [extra, ...(extra.more ?? [])] : [])) {
     if (!('youtube' in f.play) || !/^[\w-]{11}$/.test(f.play.youtube)) continue;
     if (f.page !== 'https://m.youtube.com/watch?v=' + f.play.youtube || seen.has(f.page)) continue;
     films.push(f);

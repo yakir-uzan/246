@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ScheduleButton, openSchedule } from '../streaming/ScheduleButton';
-import { broadcastQuery, listing } from '../streaming/schedules';
+import { eventPages } from '../streaming/embeds';
+import { broadcastQuery } from '../streaming/schedules';
 import { mergeFilms } from '../streaming/mergeFilms';
 import { ageOf } from '../api/store';
 import { ask } from '../api/asks';
@@ -42,16 +43,18 @@ export function Stage({ g }: { g: Game }) {
   const q = ask.schedules();
   const schedules = useLive(check ? q : null);
   const data = check && ageOf(q.key) < q.fresh ? schedules.data : undefined;
-  const event = data?.map(s => listing(g, s)).find(url => url && /^https:\/\/(?:en\.sportplus\.watch|in\.sportplus\.tv|vipleague\.li|livetv\.sx)\//.test(url));
+  const urls = data ? eventPages(g, data) : [];
+  const event = urls.find(url => !url.startsWith('https://t.me/'));
+  const linked = useLive(urls.length ? ask.embeds(g, urls) : null);
   const query = data && broadcastQuery(g, data);
   const extra = useLive(query ? ask.scheduledFilm(g, query) : null);
   // The film that plays stays, also when a newer answer no longer has it.
   const [turn, setTurn] = useState<Turn<Film> | null>(null), [pause, setPause] = useState(false), [blocked, setBlocked] = useState(false), later = useRef<ReturnType<typeof setTimeout>>(undefined);
   const focused = useIsFocused();
   const [request, setRequest] = useState<{ game: number; skip: string[] } | null>(null);
-  const films = mergeFilms(video.data, query ? extra.data : null);
+  const films = mergeFilms(video.data, query ? extra.data : null, urls.length ? linked.data : null);
   const v = turn?.film ?? films[0];
-  const searching = check && (video.busy || schedules.busy || extra.busy || (!!query && extra.data === undefined && !extra.failed));
+  const searching = check && (video.busy || linked.busy || schedules.busy || extra.busy || (!!query && extra.data === undefined && !extra.failed));
   const pending = request?.game === g.id && check && focused;
   const candidate = pending && films.find(f => !request.skip.includes(f.page));
   useEffect(() => {
@@ -92,6 +95,7 @@ export function Stage({ g }: { g: Game }) {
       else {
         setRequest({ game: g.id, skip: [] });
         if (!video.busy) void video.refresh();
+        if (urls.length && !linked.busy) void linked.refresh();
         if (query && !extra.busy) void extra.refresh();
       }
       return;
@@ -111,7 +115,7 @@ export function Stage({ g }: { g: Game }) {
     : site ? <State compact mood="live" title="השידור באתר של הערוץ" action={site} /> : <State compact mood="link" title="מחכים לשידור" note="נמשיך לחפש בזמן המשחק" />;
   return (<>
     <View style={[s.box, { height: size === 'in' ? (win.width * 9) / 16 : win.height }]}>
-      {check && !turn && (pending || blocked) ? wait : v || (searching && !event) ? (
+      {check && !turn && (pending || blocked) ? wait : v || (searching && (!event || linked.busy)) ? (
         <>
           {v ? <Pic url={v.image} style={StyleSheet.absoluteFill} fit="cover" fade={200} /> : null}<View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000059' }]} />
           <Press label={done ? 'תקציר המשחק' : 'שידור חי'} onPress={start} style={s.play}><Play size={30} color="#000" /></Press>

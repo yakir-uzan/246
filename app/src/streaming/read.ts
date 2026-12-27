@@ -1,12 +1,14 @@
 import { fetch } from 'expo/fetch';
+import type { Game } from '../api/types';
+import { embeddedVideos } from './embeds';
 import { scan } from './schedules';
 
 // Public metadata only. Do not send game ids, app cookies or account information.
-export const readSchedules = () => scan(async page => {
+async function read(url: string) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch('https://' + page, {
+    const response = await fetch(url, {
       signal: controller.signal, redirect: 'error', credentials: 'omit',
     });
     if (!response.ok || !response.headers.get('content-type')?.includes('text/html') || !response.body)
@@ -25,4 +27,7 @@ export const readSchedules = () => scan(async page => {
     clearTimeout(timer);
     controller.abort();
   }
-});
+}
+
+export const readSchedules = () => scan(page => read('https://' + page));
+export const readEmbeds = (g: Game, urls: string[]) => embeddedVideos(g, urls, read);

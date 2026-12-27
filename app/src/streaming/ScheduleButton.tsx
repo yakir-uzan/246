@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Alert, Linking, Platform, Modal, ScrollView, View } from 'react-native';
+import { openBrowserAsync } from 'expo-web-browser';
+import { Alert, Platform, Modal, ScrollView, View } from 'react-native';
 import type { Game } from '../api/types';
 import { Press } from '../ui/kit';
 import { T } from '../ui/T';
@@ -14,7 +15,7 @@ export function openSchedule(page: string, url: string) {
   }
   Alert.alert('פתיחת אתר חיצוני', page + '\nייתכנו פרסומות, הימורים והפניות. זמינות השידור לא אומתה.', [
     { text: 'ביטול', style: 'cancel' },
-    { text: 'פתיחה', onPress: () => { void Linking.openURL(url).catch(() => Alert.alert('לא ניתן לפתוח את הקישור')); } },
+    { text: 'פתיחה', onPress: () => { void openBrowserAsync(url, { dismissButtonStyle: 'close', showTitle: true, toolbarColor: '#151e22' }).catch(() => Alert.alert('לא ניתן לפתוח את הקישור')); } },
   ]);
 }
 

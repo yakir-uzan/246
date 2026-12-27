@@ -4,7 +4,7 @@ import type { Game } from '../api/types';
 import { BASKETBALL, isDone } from '../lib/game';
 import type { Source } from './Player';
 import { findRecap, type Clip, type Team } from './recap';
-import { OFFICIAL } from './pick';
+import { OFFICIAL, type Video } from './pick';
 import { officialLives } from './youtube';
 
 /** What the picture's place shows. */
@@ -37,6 +37,10 @@ export async function filmOf(g: Game): Promise<Film | null> {
 }
 
 export async function liveFilm(g: Game, query?: string): Promise<Film | null> {
-  const [first, ...more] = (await officialLives(g, query)).map((v): Film => ({ priority: Object.hasOwn(OFFICIAL, v.ownerId) ? 0 : v.verified ? 1 : 2, owner: v.owner, image: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, play: { youtube: v.id }, page: `https://m.youtube.com/watch?v=${v.id}` }));
+  return asFilms(await officialLives(g, query));
+}
+
+export function asFilms(videos: Video[]): Film | null {
+  const [first, ...more] = videos.map((v): Film => ({ priority: Object.hasOwn(OFFICIAL, v.ownerId) ? 0 : v.verified ? 1 : 2, owner: v.owner, image: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, play: { youtube: v.id }, page: `https://m.youtube.com/watch?v=${v.id}` }));
   return first ? { ...first, more } : null;
 }
