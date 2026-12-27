@@ -18,10 +18,11 @@ const tell = (n: number) => { told += n; watchers.forEach((f) => f()); };
 
 type Props = {
   /** Still loading. */ busy?: boolean; /** The data did not arrive; tries again by itself when the connection returns. */ down?: boolean;
-  mood?: Mood; title?: string; note?: string; onRetry?: () => void; /** Another way out of this state. */ action?: { label: string; onPress: () => void }; /** Inside the picture's place. */ compact?: boolean;
+  mood?: Mood; title?: string; note?: string; onRetry?: () => void; /** Another way out of this state. */ action?: { label: string; onPress: () => void }; /** Inside the picture's place. */ compact?: boolean; /** Keep text/action visible without the animated logo. */ showLogo?: boolean;
 };
 /** Everything that is not content - loading, waiting, empty, no connection - speaks in the digits of the logo. */
-export function State({ busy, down, mood, title, note, onRetry, action, compact }: Props) {
+export function State({ busy, down, mood, title, note, onRetry, action, compact, showLogo = true }: Props) {
+  const focused = useIsFocused();
   const online = useOnline(), [slow, setSlow] = useState(false), retry = useRef(onRetry);
   retry.current = onRetry;
   useEffect(() => { if (!busy) return; const t = setTimeout(() => setSlow(true), 5000); return () => { clearTimeout(t); setSlow(false); }; }, [busy]);
@@ -33,7 +34,7 @@ export function State({ busy, down, mood, title, note, onRetry, action, compact 
   const act = action ?? (onRetry && !busy ? { label: 'לנסות שוב', onPress: onRetry } : undefined);
   return (
     <Animated.View entering={FadeIn.delay(busy ? 150 : 0).duration(MS.swap).easing(SOFT)} accessible={!act} accessibilityRole={busy ? 'progressbar' : undefined} accessibilityLabel={act ? undefined : [head ?? 'טוען', sub].filter(Boolean).join(', ')} accessibilityLiveRegion="polite" style={compact ? s.compact : s.state}>
-      <Morph mood={m} width={compact ? 118 : 138} front={useIsFocused()} />
+      {showLogo ? <Morph mood={m} width={compact ? 118 : 138} front={focused} /> : null}
       {head ? <View style={s.words}><T size={compact ? 13 : 14.5} w={500} center>{head}</T>{sub ? <T size={11} color={C.dim} center>{sub}</T> : null}</View> : null}
       {act ? <Press onPress={act.onPress} style={s.act}><T w={500}>{act.label}</T></Press> : null}
     </Animated.View>

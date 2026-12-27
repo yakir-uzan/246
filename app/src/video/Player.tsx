@@ -16,6 +16,7 @@ import { T } from '../ui/T';
 import { C, ltr, LTR } from '../ui/theme';
 import { heard, ME, SITE_JS, youtubePage, type Quality, type Tick } from './bridge';
 import { setSize, useSize, useSizeGuard } from './size';
+import { showVideoLogo } from './liveLogo';
 
 /** site: the player of an Israeli site, driven by our buttons. youtube: an official live broadcast, with YouTube's own buttons as its rules ask. */
 export type Source = { site: string } | { youtube: string };
@@ -24,7 +25,7 @@ export const clock = (s: number) => { const n = Math.max(0, Math.floor(s)); retu
 const host = (u: string) => /^https:\/\/([^/?#]+)/.exec(u)?.[1];
 const FIRST: Tick = { k: 'tick', t: 0, d: 0, on: false, ad: false, wait: true, pic: false };
 
-export function Player({ src, image, onError }: { src: Source | { live: EventLink; close: () => void }; image?: string; /** gone: no use in trying the same film again. */ onError: (gone: boolean) => void }) {
+export function Player({ src, image, onError, liveMatch = false }: { liveMatch?: boolean; src: Source | { live: EventLink; close: () => void }; image?: string; /** gone: no use in trying the same film again. */ onError: (gone: boolean) => void }) {
   const web = useRef<ComponentRef<typeof WebView>>(null), size = useSize(), pad = useSafeAreaInsets(), win = useWindowDimensions();
   const [now, setNow] = useState<Tick>(FIRST), [shown, setShown] = useState(false), [rate, setRate] = useState(1), [mute, setMute] = useState(false), [drag, setDrag] = useState<number | null>(null);
   const live = 'live' in src;
@@ -87,7 +88,7 @@ export function Player({ src, image, onError }: { src: Source | { live: EventLin
         // The page may not take the picture's place to another address; frames inside it are the player's own.
         onShouldStartLoadWithRequest={(r) => r.isTopFrame === false || r.url.startsWith('about:') || (own ? host(r.url) === site : r.url.startsWith(ME))}
         onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(own || !!m.gone); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); if (m.pic) setSeen(true); } }} />}
-      {covered && !live ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} /><Morph width={92} /></Animated.View> : null}
+      {covered && !live ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} />{showVideoLogo(liveMatch) ? <Morph width={92} /> : <T center size={13}>מתחברים לשידור</T>}</Animated.View> : null}
       {covered && 'live' in src ? <View pointerEvents="box-none" style={s.loadingControls}>
         <T center size={12} color="#fff">מתחברים לשידור</T>
         <Press label="עצירת החיבור" onPress={src.close} style={s.tool}><T size={12} color={C.blue} w={700}>עצירה</T></Press>
@@ -107,7 +108,7 @@ export function Player({ src, image, onError }: { src: Source | { live: EventLin
             </View>
             <View style={[s.mid, LTR]}>
               {live ? null : <IconButton label="עשר שניות אחורה" onPress={() => tell('seek', now.t - 10)}><Back10 size={32} /></IconButton>}
-              {now.wait ? <View style={s.big}><Morph width={56} /></View> : <Press label={now.on ? 'השהיה' : 'ניגון'} onPress={() => tell(now.on ? 'pause' : 'play')} style={[s.big, s.white]}><Animated.View key={now.on ? 'on' : 'off'} entering={COME}>{now.on ? <Pause size={28} color="#000" /> : <Play size={28} color="#000" />}</Animated.View></Press>}
+              {now.wait ? <View style={s.big}>{showVideoLogo(liveMatch) ? <Morph width={56} /> : <T center size={12}>מתחברים לשידור</T>}</View> : <Press label={now.on ? 'השהיה' : 'ניגון'} onPress={() => tell(now.on ? 'pause' : 'play')} style={[s.big, s.white]}><Animated.View key={now.on ? 'on' : 'off'} entering={COME}>{now.on ? <Pause size={28} color="#000" /> : <Play size={28} color="#000" />}</Animated.View></Press>}
               {live ? null : <IconButton label="עשר שניות קדימה" onPress={() => tell('seek', now.t + 10)}><Next10 size={32} /></IconButton>}
             </View>
             <View>
