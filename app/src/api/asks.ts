@@ -1,16 +1,30 @@
+import { readNextbet, readSchedules, readEvents } from '../streaming/read';
+import type { Schedule } from '../streaming/schedules';
 import { dayEvery, dayKey, isOld } from '../lib/day';
 import { isDone, isLive, isPre } from '../lib/game';
 import { loadNews, type NewsItem } from '../news/news';
 import { filmOf, type Film } from '../video/film';
 import { api } from './client';
 import type { AthleteAnswer, Competition, Competitor, Game, GamesAnswer, SquadAnswer, Standing, StatsAnswer, TeamStat, TransferAnswer, TvNetwork } from './types';
-import { have, peek, type Ask } from './store';
+import { have, peek, savedAt, type Ask } from './store';
 
 export type By = 'competitors' | 'competitions';
 const MIN = 60_000, HOUR = 60 * MIN;
+const scheduleKey = 'public-schedules-v6';
+const nextbet = { key: 'nextbet-v1', get: readNextbet, every: MIN, fresh: MIN, honest: true };
 
 /** Every question the app asks. The screens and the loading ahead use the same ones, so what was loaded ahead is what a screen finds. */
 export const ask = {
+  nextbet,
+  nextbetEvents: (g: Game, schedule: Schedule, url: string) => ({
+    key: `nextbet-events-${g.id}-${Date.parse(g.startTime)}-${url.split('/').pop()}`,
+    get: () => readEvents(g, [schedule]), every: MIN, fresh: MIN, honest: true,
+  }),
+  schedules: () => ({ key: scheduleKey, get: () => readSchedules(() => have(nextbet)), every: 5 * MIN, fresh: 5 * MIN }),
+  events: (g: Game, data: Schedule[]) => ({
+    key: `event-pages-v4-${g.id}-${Date.parse(g.startTime)}-${g.homeCompetitor.id}-${g.awayCompetitor.id}-${savedAt(scheduleKey)}`,
+    get: () => readEvents(g, data), every: 2 * MIN, fresh: MIN, honest: true,
+  }),
   day: (d: Date): Ask<GamesAnswer> => ({ key: dayKey(d), get: () => api.day(d), every: dayEvery, fresh: isOld(d) ? HOUR / 2 : 15_000 }),
   game: (id: number): Ask<Game | null> => ({ key: `game-${id}`, get: () => api.game(id), fresh: 15_000, every: (g) => (g && isLive(g) ? 15_000 : g && isPre(g) ? MIN : 0) }),
   gameStats: (g: Game): Ask<TeamStat[]> => ({ key: `stats-${g.id}`, get: () => api.gameStats(g.id), fresh: 15_000, every: isLive(g) ? 30_000 : undefined }),

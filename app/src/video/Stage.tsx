@@ -1,3 +1,4 @@
+import { ProviderLinks } from '../streaming/ProviderLinks';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ask } from '../api/asks';
@@ -32,7 +33,7 @@ export function Glow({ home, away, x = '78%' }: { home: string; away: string; x?
 export function Stage({ g }: { g: Game }) {
   const live = isLive(g), done = isDone(g), c = gameChannels(g)[0];
   const off = /נדחה|בוטל|הופסק/.test(g.statusText ?? '');
-  const video = useLive(isPre(g) || off ? null : ask.film(g));
+  const video = useLive(done && !off ? ask.film(g) : null);
   // The film that plays stays, also when a newer answer no longer has it.
   const [turn, setTurn] = useState<Turn<Film> | null>(null), [pause, setPause] = useState(false), [blocked, setBlocked] = useState(false), later = useRef<ReturnType<typeof setTimeout>>(undefined);
   const films = video.data ? [video.data, ...(video.data.more ?? [])] : [], v = turn?.film ?? films[0];
@@ -58,6 +59,7 @@ export function Stage({ g }: { g: Game }) {
     : video.data === undefined ? (video.failed ? <State compact down onRetry={() => void video.refresh()} /> : <State compact mood="search" title={done ? 'מחפשים את התקציר' : 'מחפשים את השידור'} />)
     : done ? (old ? <State compact mood="empty" title="אין תקציר למשחק הזה" /> : <State compact mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
     : site ? <State compact mood="live" title="השידור באתר של הערוץ" action={site} /> : <State compact mood="link" title="מחכים לשידור" note="כשייפתח שידור רשמי הוא יעלה כאן" />;
+  if (live && !off) return <ProviderLinks key={g.id} game={g} />;
   return (<>
     <View style={[s.box, { height: size === 'in' ? (win.width * 9) / 16 : win.height }]}>
       {v ? (
