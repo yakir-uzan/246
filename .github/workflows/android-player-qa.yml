@@ -15,17 +15,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: qa-gradle-${{ runner.os }}-${{ hashFiles('app/package-lock.json', 'app/app.json') }}
+          restore-keys: qa-gradle-${{ runner.os }}-
       - name: Build QA APK with test-only route, without EAS
         working-directory: app
         run: |
           set -euxo pipefail
           cp ../qa/qa-player.tsx app/qa-player.tsx
-          # Runner-only: prevent normal background discovery from contacting third-party sources.
-          sed -i '/useEffect(() => startAlerts(), \[\]);/d; /useEffect(() => startAccount(), \[\]);/d; /useEffect(() => startFill(), \[\]);/d' app/_layout.tsx
+          # Runner-only root: no deep-link routing, splash overlay or external discovery.
+          cp ../qa/qa-layout.tsx app/_layout.tsx
           # QA never reads private Firebase config or contacts Expo's production update service.
           mv app.config.js app.config.js.qa-disabled
           node -e "const fs=require('fs');const p='app.json';const j=JSON.parse(fs.readFileSync(p));j.expo.updates.enabled=false;j.expo.plugins=j.expo.plugins.filter(p=>p!=='@react-native-google-signin/google-signin');fs.writeFileSync(p,JSON.stringify(j,null,2))"
@@ -33,7 +42,13 @@ jobs:
           npx expo prebuild --platform android --clean --no-install
           python3 -c 'import pathlib,re;p=pathlib.Path("android/app/src/main/AndroidManifest.xml");s=p.read_text();s=re.sub(r" android:usesCleartextTraffic=\"[^\"]*\"", "",s);p.write_text(s.replace("<application ", "<application android:usesCleartextTraffic=\"true\" ",1))'
           cd android
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --build-cache --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qa-player-apk
+          path: app/android/app/build/outputs/apk/release/*.apk
+          retention-days: 3
+          if-no-files-found: error
       - name: Install emulator and test dependencies
         run: |
           set -euxo pipefail
@@ -59,7 +74,7 @@ jobs:
           pactl load-module module-null-sink sink_name=qasink
           pactl set-default-sink qasink
           PULSE_SINK=qasink emulator -avd playerqa -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect >qa-results/emulator.log 2>&1 &
-          trap 'adb logcat -d >qa-results/logcat.txt || true; adb emu kill || true' EXIT
+          trap 'adb logcat -d >qa-results/logcat.txt || true; adb exec-out screencap -p >qa-results/final-screen.png || true; adb shell uiautomator dump /sdcard/qa-failure.xml || true; adb pull /sdcard/qa-failure.xml qa-results/final-ui.xml || true; adb shell dumpsys activity activities >qa-results/activities.txt || true; adb emu kill || true' EXIT
           timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell input keyevent 82
           adb install -r -g "$(find app/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
@@ -67,10 +82,11 @@ jobs:
           ffmpeg -hide_banner -loglevel warning -re -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=1000:sample_rate=48000 -t 240 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 128k -hls_time 2 -hls_list_size 8 -hls_flags delete_segments+omit_endlist fixture/live.m3u8 >qa-results/fixture.log 2>&1 &
           python3 -m http.server 8765 --directory fixture >qa-results/http.log 2>&1 &
           sleep 10
-          ffmpeg -hide_banner -loglevel warning -f pulse -i qasink.monitor -t 95 qa-results/audio.wav >qa-results/audio.log 2>&1 &
+          ffmpeg -hide_banner -loglevel warning -f pulse -i qasink.monitor -t 180 qa-results/audio.wav >qa-results/audio.log 2>&1 &
           CAPTURE=$!
           /usr/bin/python3 qa/player-check.py
-          wait "$CAPTURE"
+          kill -INT "$CAPTURE" 2>/dev/null || true
+          wait "$CAPTURE" || test -s qa-results/audio.wav
           # Verify known tone really reached host audio sink, not just a selected track.
           /usr/bin/python3 -c "import wave,numpy as np;f=wave.open('qa-results/audio.wav');r=f.getframerate();x=np.frombuffer(f.readframes(f.getnframes()),dtype=np.int16).reshape(-1,f.getnchannels())[:,0].astype(float); chunks=[x[i:i+r] for i in range(0,len(x)-r,r)];good=sum(np.sqrt(np.mean(z*z))>100 and abs(np.argmax(abs(np.fft.rfft(z)))-1000)<5 for z in chunks); print('one-second blocks with actual 1kHz audio:',good);assert good>=20,good"
       - uses: actions/upload-artifact@v4

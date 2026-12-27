@@ -8,8 +8,11 @@ def ui():
     return ET.fromstring(adb('shell','cat','/sdcard/qa.xml'))
 def tap(label):
     nodes=[n for n in ui().iter('node') if n.get('content-desc')==label or n.get('text')==label]
-    assert len(nodes)==1,(label,len(nodes))
-    x,y,X,Y=map(int,re.findall(r'\d+',nodes[0].get('bounds')))
+    clickable=[n for n in nodes if n.get('clickable')=='true']
+    candidates=clickable or nodes
+    bounds={n.get('bounds') for n in candidates}
+    assert len(bounds)==1,(label,len(nodes),bounds)
+    x,y,X,Y=map(int,re.findall(r'\d+',bounds.pop()))
     adb('shell','input','tap',str((x+X)//2),str((y+Y)//2))
 def screenshot(tag,full=False):
     data=adb('exec-out','screencap','-p')
@@ -34,11 +37,19 @@ def reveal(full=False):
     y=im.height//2 if full else int(im.width*.48)
     adb('shell','input','tap',str(im.width//2),str(y))
 os.makedirs('qa-results',exist_ok=True)
-adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d','app246://qa-player','com.uystudio.app246')
-for _ in range(12):
+print(adb('shell','am','start','-W','-n','com.uystudio.app246/.MainActivity').decode(),flush=True)
+for attempt in range(12):
     try: tap('QA PLAY'); break
-    except Exception: time.sleep(3)
-else: raise RuntimeError('QA route never opened')
+    except Exception as exc:
+        print('launch retry',attempt,repr(exc),flush=True)
+        try:
+            open('qa-results/launch-%02d.png'%attempt,'wb').write(adb('exec-out','screencap','-p'))
+            xml=adb('shell','cat','/sdcard/qa.xml')
+            open('qa-results/launch-%02d.xml'%attempt,'wb').write(xml)
+            print('UI:', ' '.join(n.get('text','')+' '+n.get('content-desc','') for n in ET.fromstring(xml).iter('node'))[:1200],flush=True)
+        except Exception as diag: print('diagnostics error',repr(diag),flush=True)
+        time.sleep(3)
+else: raise RuntimeError('QA fixture never became accessible')
 time.sleep(8)
 a=screenshot('inline-start')
 time.sleep(6)
