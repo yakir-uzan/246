@@ -15,7 +15,6 @@ import { Play } from '../ui/Icon';
 import { T } from '../ui/T';
 import { C } from '../ui/theme';
 import type { Film } from './film';
-import { officialSource } from '../streaming/official';
 import { Player } from './Player';
 import { useSize } from './size';
 import { after, begin, type Turn } from './turns';
@@ -37,7 +36,7 @@ export function Stage({ g }: { g: Game }) {
   // The film that plays stays, also when a newer answer no longer has it.
   const [turn, setTurn] = useState<Turn<Film> | null>(null), [pause, setPause] = useState(false), [blocked, setBlocked] = useState(false), later = useRef<ReturnType<typeof setTimeout>>(undefined);
   const films = video.data ? [video.data, ...(video.data.more ?? [])] : [], v = turn?.film ?? films[0];
-  const size = useSize(), win = useWindowDimensions(), official = officialSource(g);
+  const size = useSize(), win = useWindowDimensions();
   const [, tick] = useState(0), pre = isPre(g);
   useEffect(() => { if (!pre) return; const t = setInterval(() => tick((n) => n + 1), 20_000); return () => clearInterval(t); }, [pre]);
   useEffect(() => { setTurn(null); setPause(false); setBlocked(false); return () => clearTimeout(later.current); }, [g.id, done]);
@@ -50,15 +49,13 @@ export function Stage({ g }: { g: Game }) {
   };
   const start = () => {
     if (v) { if (blocked || Platform.OS === 'web') router.push({ pathname: '/web', params: { url: v.page, label: v.owner } }); else play(v); }
-    else if (live && c) router.push({ pathname: '/web', params: { url: c.site, label: c.name } });
   };
-  const site = live && c ? { label: `לאתר של ${c.name}`, onPress: start } : undefined;
   const old = Date.now() - new Date(g.startTime).getTime() > 2 * 864e5;
   const wait = off ? <State compact mood="empty" title={g.statusText} />
     : isPre(g) ? <State compact mood="soon" title={until(g.startTime)} note={c ? `ב${c.name}` : undefined} />
     : video.data === undefined ? (video.failed ? <State compact down onRetry={() => void video.refresh()} /> : <State compact mood="search" title={done ? 'מחפשים את התקציר' : 'מחפשים את השידור'} />)
     : done ? (old ? <State compact mood="empty" title="אין תקציר למשחק הזה" /> : <State compact mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
-    : site ? <State compact mood="live" title="השידור באתר של הערוץ" action={site} /> : <State compact mood="link" title="מחכים לשידור" note="כשייפתח שידור רשמי הוא יעלה כאן" />;
+    : <State compact mood="link" title={c ? `משודר ב${c.name}` : 'מחכים לשידור'} note={c ? 'אם ייפתח שידור חופשי הוא יעלה כאן' : 'כשייפתח שידור רשמי הוא יעלה כאן'} />;
   return (<>
     <View style={[s.box, { height: size === 'in' ? (win.width * 9) / 16 : win.height }]}>
       {v ? (
@@ -72,15 +69,11 @@ export function Stage({ g }: { g: Game }) {
       {!turn ? null : pause ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', justifyContent: 'center' }]}><State compact mood="search" title="מתחברים מחדש" /></View>
         : <Player key={`${turn.film.page} ${turn.tries}`} src={turn.film.play} image={turn.film.image} onError={stopped} />}
     </View>
-    {size === 'in' && official ? <Press label={official.label} role="link" onPress={() => router.push({ pathname: '/web', params: { url: official.url, label: official.name } })} style={s.official}>
-      <T size={14} color={C.blue} w={600}>{official.label}</T><T size={11} color={C.dim}>{official.note}</T>
-    </Press> : null}
     {live && v && films.length > 1 && size === 'in' ? <Pills items={films.map((f) => ({ k: f.page, t: f.owner }))} value={v.page} onChange={(k) => { const f = films.find((x) => x.page === k); if (f) play(f); }} /> : null}
   </>);
 }
 const s = StyleSheet.create({
   box: { width: '100%', backgroundColor: '#05080a', overflow: 'hidden' },
-  official: { padding: 12, minHeight: 44, gap: 4, backgroundColor: C.card },
   top: { position: 'absolute', top: 11, start: 12, end: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   low: { position: 'absolute', bottom: 10, start: 12, end: 12, flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   live: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red, borderRadius: 7, paddingHorizontal: 9, paddingVertical: 3 }, dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#fff' },
