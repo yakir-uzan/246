@@ -9,7 +9,7 @@ import { T } from '../ui/T';
 import { C } from '../ui/theme';
 import { listing, pages, type Schedule } from './schedules';
 
-const labels = { list: 'לא נמצאה התאמה', unknown: 'לא זוהה לוח נתמך', offline: 'הבדיקה נכשלה', channels: 'ערוצים בלבד' };
+const labels = { mirror: 'מפנה ל־Superabbit 07', list: 'לא נמצאה התאמה', unknown: 'לא זוהה לוח נתמך', offline: 'הבדיקה נכשלה', channels: 'ערוצים בלבד' };
 function open(page: string, url: string) {
   Alert.alert('פתיחת אתר חיצוני', page + '\nייתכנו פרסומות, הימורים והפניות. זמינות השידור לא אומתה.', [
     { text: 'ביטול', style: 'cancel' },
@@ -30,7 +30,7 @@ export function ScheduleButton({ game }: { game: Game }) {
   const count = rows.filter(r => r.url).length;
   return <>
     <Press onPress={() => show(true)} label="בדיקת לוחות חיצוניים" style={{ padding: 12, minHeight: 44 }}>
-      <T size={13} color={C.blue}>{count ? `התאמות בלוחות · ${count}` : 'לוחות חיצוניים · 13'}</T>
+      <T size={13} color={C.blue}>{count ? `התאמות בלוחות · ${count}` : `לוחות חיצוניים · ${pages.length}`}</T>
     </Press>
     <Modal transparent visible={visible} animationType="fade" onRequestClose={() => show(false)}>
       <View style={{ flex: 1, backgroundColor: '#000a', justifyContent: 'center', padding: 20 }}>

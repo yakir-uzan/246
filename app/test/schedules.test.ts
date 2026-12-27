@@ -9,7 +9,7 @@ const game = {
 };
 const row = '<a class="single-match show " data-matchtype="Basketbol" data-seolink="nba-2026-12-27" data-stream="https://invalid.example"><div class="event">NBA</div><div class="home">Utah Jazz</div><div class="away">Indiana Pacers</div></a>';
 
-test('all 13 checks are bounded and one failure cannot suppress another result', async () => {
+test('all schedule checks are bounded and one failure cannot suppress another result', async () => {
   let running = 0, peak = 0;
   const results = await scan(async page => {
     peak = Math.max(peak, ++running);
@@ -19,7 +19,7 @@ test('all 13 checks are bounded and one failure cannot suppress another result',
     return row;
   });
   assert.equal(peak, 3);
-  assert.equal(new Set(results.map(r => r.page)).size, 13);
+  assert.equal(new Set(results.map(r => r.page)).size, 20);
   assert.deepEqual(results.map(r => r.page), pages);
   assert.equal(results.find(r => r.page === 'dlhd.sx')?.state, 'offline');
   assert.equal(listing(game, results[0]!), 'https://1nextbet7.tv');
@@ -44,4 +44,33 @@ test('only dated public Telegram posts with both names, never embedded links', (
   assert.equal(find(html), 'https://t.me/basketballdell/345');
   assert.equal(find(html.replace('12-27','12-26')), undefined);
   assert.equal(find(html.replace('יוטה','מיאמי')), undefined);
+});
+
+test('new event pages use only provider-specific paths', () => {
+  const live = '<img alt="Basketball. NBA"src="//cdn.example/logo"> </td><td> <a class="live" href="/enx/eventinfo/123_jazz_pacers/">Utah Jazz &ndash;  Indiana Pacers</a>';
+  const vip = '<summary class="event-summary" title="Utah Jazz - Indiana Pacers"><a href="/now-playing/basketball/utah-jazz-vs-indiana-pacers">';
+  const sport = '<div class="translation__match"><a href="/basketball/nba/123/"></a><span class="wrd-ell">Utah Jazz</span><span class="wrd-ell">Indiana Pacers</span></div>';
+  assert.equal(listing(game, parseSchedule('livetv.sx/enx/',live)), 'https://livetv.sx/enx/eventinfo/123_jazz_pacers/');
+  assert.equal(listing(game, parseSchedule('vipleague.li/watch-now',vip)), 'https://vipleague.li/now-playing/basketball/utah-jazz-vs-indiana-pacers');
+  assert.equal(listing(game, parseSchedule('in.sportplus.tv',sport)), 'https://in.sportplus.tv/basketball/nba/123/');
+  assert.equal(listing(game, parseSchedule('vipleague.li/watch-now',vip.replace('/now-playing','//evil.test/now-playing'))), undefined);
+  assert.equal(listing(game, parseSchedule('livetv.sx/enx/',live.replace('Basketball','Football'))), undefined);
+});
+
+test('public posts stay on their original channel and stale posts are rejected', () => {
+  for (const name of ['deellsport', 'UltrasTVIL'] as const) {
+    const html = '<div data-post="' + name + '/42"><div class="tgme_widget_message_text">שידור כדורסל יוטה נגד אינדיאנה</div><time datetime="2026-12-27T03:35:00Z"></time>';
+    const find = (s: string) => listing(game, parseSchedule(`t.me/s/${name}`, s));
+    assert.equal(find(html), 'https://t.me/' + name + '/42');
+    assert.equal(find(html.replace(name,'unknown')), undefined);
+    assert.equal(find(html.replace('12-27','12-25')), undefined);
+  }
+});
+
+test('a known redirect does not generate another request', async () => {
+  const calls = new Set<string>();
+  const results = await scan(async page => { calls.add(page); return ''; });
+  assert.equal(calls.size, 19);
+  assert.ok(!calls.has('site06.superabbit77.my'));
+  assert.equal(results.find(r => r.page === 'site06.superabbit77.my')?.state, 'mirror');
 });

@@ -6,10 +6,12 @@ export const pages = [
   '1nextbet7.tv', 'liveball.sx', 'liveball.to', 'en.sportplus.watch', 'dlhd.sx',
   '442israel.live', 'nextbet7.tv', 'famelack.com', 'fivebet777.tv', 'hamalsport.tv',
   'site07.superabbit77.my', 'tv.alfajertv.com', 't.me/s/basketballdell',
+  'livetv.sx/enx/', 'vipleague.li/watch-now', 'in.sportplus.tv',
+  't.me/s/deellsport', 't.me/s/UltrasTVIL', 'site06.superabbit77.my', '912acsss8af382.siiir.online',
 ] as const;
 export type Page = typeof pages[number];
 type Listing = { sport: number; home: string; away: string; day?: string; at?: number; post?: string; path?: string };
-export type Schedule = { page: Page; entries: Listing[]; state: 'list' | 'channels' | 'unknown' | 'offline' };
+export type Schedule = { page: Page; entries: Listing[]; state: 'list' | 'channels' | 'unknown' | 'offline' | 'mirror' };
 const plain = (text = '') => text.replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '״').replace(/&#(?:39|8217);/g, "'").trim().slice(0, 220);
 const wrong = /women|youth|feminin|נערות|נערים|נוער|נשים|kadın|bayan|\bu[- ]?\d\d\b|e-sport|espor|virtual|simulated/i;
 
@@ -28,7 +30,19 @@ export function parseSchedule(page: Page, html: string): Schedule {
       if (kind && day && home && away && !wrong.test([home, away, event].join(' ')))
         entries.push({ sport: kind === 'Futbol' ? 1 : 2, home, away, day });
     }
-  } else if (page === 'en.sportplus.watch') {
+  } else if (page === 'livetv.sx/enx/') {
+    for (const m of html.matchAll(/alt="(Basketball|Football)(?:\. ([^"]{1,100}))?"[^>]{0,300}>\s*<\/td>\s*<td>\s*<a class="live" href="(\/enx\/eventinfo\/\d+_[a-z0-9_-]+\/)">([^<]{1,150}) &ndash;\s*([^<]{1,150})<\/a>/gi)) {
+      recognized = true;
+      if (!wrong.test([m[2],m[4],m[5]].join(' '))) entries.push({
+        sport: m[1]?.toLowerCase() === 'football' ? 1 : 2, home: plain(m[4]), away: plain(m[5]), path: m[3],
+      });
+    }
+  } else if (page === 'vipleague.li/watch-now') {
+    for (const m of html.matchAll(/class="event-summary" title="([^"]{1,150}?) - ([^"]{1,150})"><a href="(\/now-playing\/(basketball|football)\/[a-z0-9-]+)"/g)) {
+      recognized = true;
+      if (!wrong.test(m[0])) entries.push({ sport: m[4] === 'football' ? 1 : 2, home: plain(m[1]), away: plain(m[2]), path: m[3] });
+    }
+  } else if (page === 'en.sportplus.watch' || page === 'in.sportplus.tv') {
     const rows = html.split('class="translation__match"', 501).slice(1);
     recognized = rows.length > 0;
     for (const row of rows) {
@@ -43,15 +57,16 @@ export function parseSchedule(page: Page, html: string): Schedule {
       const parts = plain(m[1]).match(/\|\s*(.+?)\s+(?:&#8211;|–|-)\s+(.+?)\s*\|\s*(\d\d)\.(\d\d)\.(\d\d)$/);
       if (parts && !wrong.test(parts[0])) entries.push({ sport: 1, home: parts[1]!, away: parts[2]!, day: '20' + parts[5] + '-' + parts[4] + '-' + parts[3] });
     }
-  } else if (page === 't.me/s/basketballdell') {
-    const posts = html.split('data-post="basketballdell/', 101).slice(1);
+  } else if (page.startsWith('t.me/s/')) {
+    const channel = page.slice(7);
+    const posts = html.split('data-post="' + channel + '/', 101).slice(1);
     recognized = posts.length > 0;
     for (const row of posts) {
       const post = row.match(/^(\d+)"/)?.[1];
       const at = Date.parse(row.match(/datetime="([^"]+)"/)?.[1] ?? '');
       const text = plain(row.match(/class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]{1,6000}?)<\/div>/)?.[1]);
-      if (post && Number.isFinite(at) && /שידור|לצפייה|\blive\b/i.test(text) && !wrong.test(text) && !/תקציר|סיכום|תוצאה/.test(text))
-        entries.push({ sport: 2, home: text, away: text, at, post });
+      if (post && Number.isFinite(at) && /שידור|נשדר|לצפייה|\blive\b/i.test(text) && !wrong.test(text) && !/תקציר|סיכום|תוצאה/.test(text))
+        entries.push({ sport: channel === 'basketballdell' || /כדורסל|NBA|יורוליג/i.test(text) ? 2 : /כדורגל|ליגת האלופות/i.test(text) ? 1 : 0, home: text, away: text, at, post });
     }
   } else if ((page === 'famelack.com' && html.includes('Famelack')) ||
     (page === 'tv.alfajertv.com' && html.includes('channel-btn'))) {
@@ -71,7 +86,7 @@ export function listing(game: Game, schedule: Schedule): string | undefined {
   const home = aliases(game.homeCompetitor), away = aliases(game.awayCompetitor);
   const days = [-3, 0, 3].map(h => new Date(start + h * 3600000).toISOString().slice(0, 10));
   const matches = schedule.entries.filter(e => {
-    if (e.sport !== game.sportId || (e.day && !days.includes(e.day))) return false;
+    if ((e.sport !== game.sportId && !(e.post && e.sport === 0)) || (e.day && !days.includes(e.day))) return false;
     const h = clean(e.home), a = clean(e.away);
     if (e.post) return e.at !== undefined && Math.abs(e.at - start) <= 3 * 3600000 &&
       home.some(n => h.includes(n) && away.some(m => m !== n && h.replace(n, ' ').includes(m)));
@@ -79,11 +94,20 @@ export function listing(game: Game, schedule: Schedule): string | undefined {
   });
   const match = matches[0];
   if (!match || matches.length !== 1) return;
-  if (schedule.page === 't.me/s/basketballdell' && match.post && /^\d+$/.test(match.post))
-    return 'https://t.me/basketballdell/' + match.post;
-  if (schedule.page === 'en.sportplus.watch' && match.path && /^\/(basketball|football|soccer)\/[a-z0-9-]+\/\d+\/$/.test(match.path))
-    return 'https://en.sportplus.watch' + match.path;
-  if (pages.includes(schedule.page)) return 'https://' + schedule.page;
+  const page = schedule.page;
+  if (!pages.includes(page)) return;
+  if (page.startsWith('t.me/s/') && match.post && /^\d+$/.test(match.post))
+    return 'https://t.me/' + page.slice(7) + '/' + match.post;
+  if (match.path) {
+    if (page === 'livetv.sx/enx/' && /^\/enx\/eventinfo\/\d+_[a-z0-9_-]+\/$/i.test(match.path))
+      return 'https://livetv.sx' + match.path;
+    if (page === 'vipleague.li/watch-now' && /^\/now-playing\/(football|basketball)\/[a-z0-9-]+$/.test(match.path))
+      return 'https://vipleague.li' + match.path;
+    if ((page === 'en.sportplus.watch' || page === 'in.sportplus.tv') && /^\/(basketball|football|soccer)\/[a-z0-9-]+\/\d+\/$/.test(match.path))
+      return 'https://' + page + match.path;
+    return;
+  }
+  if (!page.startsWith('t.me/')) return 'https://' + page;
 }
 
 export async function scan(read: (page: Page) => Promise<string>): Promise<Schedule[]> {
@@ -91,6 +115,10 @@ export async function scan(read: (page: Page) => Promise<string>): Promise<Sched
   const results: Schedule[] = [];
   async function worker() {
     for (let page = pending.shift(); page; page = pending.shift()) {
+      if (page === 'site06.superabbit77.my') {
+        results.push({ page, entries: [], state: 'mirror' });
+        continue;
+      }
       try { results.push(parseSchedule(page, await read(page))); }
       catch { results.push({ page, entries: [], state: 'offline' }); }
     }
