@@ -1,5 +1,6 @@
 import { PlaybackView } from '../playback/engine/PlaybackView';
 import { useSources } from '../playback/useSources';
+import { useRetry } from '../playback/useRetry';
 import { matchPlan } from '../playback/matchPlan';
 import type { Plan } from '../playback/select';
 import { useBroadcastCandidates } from '../streaming/useBroadcast';
@@ -111,16 +112,23 @@ function LiveStage({ g, film, onPlaying, officialBusy, officialFailed, onRetryOf
   const size = useSize(), win = useWindowDimensions(), c = gameChannels(g)[0];
   const official = officialSource(g);
   const busy = existing.busy || officialBusy || registered === undefined || film === undefined && !officialFailed;
-  const stop = () => { setActive(null); setSize('in'); };
+  // Coming back by itself is only for official and licensed sources, asked again each time.
+  const again = useRetry({
+    allowed: matchPlan(content, film, registered), open: focused,
+    refresh: () => { setAttempt(n => n + 1); onRetryOfficial(); },
+    play: p => { setEnded(false); setActive(p); }, giveUp: () => setEnded(true),
+  });
+  const stop = () => { again.cancel(); setActive(null); setSize('in'); };
   useEffect(() => { onPlaying?.(!!active && focused); }, [active, focused, onPlaying]);
   useEffect(() => { if (!focused) { setActive(null); setSize('in'); } }, [focused]);
   useEffect(() => () => onPlaying?.(false), [onPlaying]);
-  const retry = () => { setEnded(false); setAttempt(n => n + 1); onRetryOfficial(); existing.refresh(); };
+  const retry = () => { again.cancel(); setEnded(false); setAttempt(n => n + 1); onRetryOfficial(); existing.refresh(); };
   // Snapshot the selected plan for this play attempt; refreshes and score updates cannot replace it.
-  const open = () => { setEnded(false); setActive(plan); };
+  const open = () => { again.cancel(); setEnded(false); setActive(plan); };
   return <>
     <View style={[s.box, { height: size === 'in' ? win.width * 9 / 16 : win.height }]}>
-      {plan.sources.length ? <>
+      {again.waiting ? <State compact showLogo={false} mood="search" title="מתחברים מחדש" action={{ label: 'עצירה', onPress: stop }} />
+      : plan.sources.length ? <>
         <Press label="שידור חי" onPress={open} style={s.play}><Play size={30} color="#000" /></Press>
         <View style={s.low}><T size={12}>{ended ? 'השידור לא זמין כרגע, נסו שוב' : 'שידור חי'}</T></View>
       </> : busy ? <State compact showLogo={false} mood="search" title="מחפשים את השידור" />
@@ -131,7 +139,8 @@ function LiveStage({ g, film, onPlaying, officialBusy, officialFailed, onRetryOf
         <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View>
       </View>
       {focused && active ? <PlaybackView plan={active} onClose={stop} onState={m => {
-        if (m.state.s === 'unavailable') { setEnded(true); setActive(null); setSize('in'); }
+        again.watch(m);
+        if (m.state.s === 'unavailable') { setActive(null); setSize('in'); again.failed(); }
       }} /> : null}
     </View>
     {size === 'in' && official ? <Press label={official.label} role="link" onPress={() => router.push({ pathname: '/web', params: { url: official.url, label: official.name } })} style={s.official}>
