@@ -27,8 +27,8 @@ const side = (c: Game['homeCompetitor']): Side => ({ name: c.name, short: c.shor
 const toMatch = (g: Game): Match => ({ home: side(g.homeCompetitor), away: side(g.awayCompetitor), start: Date.parse(g.startTime), basket: g.sportId === BASKETBALL });
 const en = (c: Game['homeCompetitor']) => c.nameForURL?.replace(/-/g, ' ') ?? c.name;
 
-/** The matching live broadcasts of a running game. */
-export async function officialLives(g: Game, scheduleQuery?: string): Promise<Video[]> {
+/** The official live broadcasts of a running game. */
+export async function officialLives(g: Game): Promise<Video[]> {
   const home = g.homeCompetitor, away = g.awayCompetitor, il = home.countryId === ISRAEL && away.countryId === ISRAEL;
-  return pickLives(await search(scheduleQuery ?? (il ? `${home.name} ${away.name}` : `${en(home)} ${en(away)}`), LIVE_ONLY), toMatch(g));
+  return pickLives(await search(il ? `${home.name} ${away.name}` : `${en(home)} ${en(away)}`, LIVE_ONLY), toMatch(g));
 }

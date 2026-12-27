@@ -82,7 +82,9 @@ const aliases = (c: Game['homeCompetitor']) =>
 // A listing is only a hint. It cannot enter the playback queue.
 function matched(game: Game, schedule: Schedule): Listing | undefined {
   const start = Date.parse(game.startTime);
-  if (game.statusGroup !== 3 || !Number.isFinite(start) || schedule.state !== 'list') return;
+  if (/נדחה|בוטל|הופסק|postponed|cancelled|abandoned/i.test(game.statusText) ||
+      wrong.test([game.competitionDisplayName, game.homeCompetitor.name, game.awayCompetitor.name].join(' ')) ||
+      game.statusGroup !== 3 || !Number.isFinite(start) || schedule.state !== 'list') return;
   const home = aliases(game.homeCompetitor), away = aliases(game.awayCompetitor);
   if (schedule.page === 'livetv.sx/enx/' && game.competitionId === 103 && game.sportId === 2) {
     if (game.homeCompetitor.nameForURL === 'new-orleans-pelicans') home.push(clean('New Orleans'));
@@ -98,19 +100,6 @@ function matched(game: Game, schedule: Schedule): Listing | undefined {
   });
   const first = matches[0];
   return first && (matches.length === 1 || (first.path && matches.every(m => m.path === first.path))) ? first : undefined;
-}
-
-// Reuse the spelling on the schedule, never its player, scripts or stream URLs.
-export function broadcastQuery(game: Game, schedules: Schedule[]): string | undefined {
-  if (![1, 2].includes(game.sportId) || wrong.test([game.competitionDisplayName, game.homeCompetitor.name, game.awayCompetitor.name].join(' '))) return;
-  for (const schedule of schedules) {
-    const m = matched(game, schedule);
-    if (!m) continue;
-    // Posts are free text. Only send team names, never the post, to the video search.
-    const home = m.post ? game.homeCompetitor.name : m.home;
-    const away = m.post ? game.awayCompetitor.name : m.away;
-    return [clean(home).trim(), clean(away).trim(), game.sportId === 2 ? 'basketball' : 'football', 'live'].join(' ');
-  }
 }
 
 export function listing(game: Game, schedule: Schedule): string | undefined {
