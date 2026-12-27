@@ -77,11 +77,13 @@ export const Segment = ({ items, value, onChange }: { items: string[]; value: nu
 
 /* ---------- heads ---------- */
 export function PageHead({ title, sub, right, onTitle }: { title: string; sub?: string; right?: ReactNode; onTitle?: () => void }) {
+  // Both sides take the width of the wider one, so the title stands in the middle of the screen.
+  const [side, setSide] = useState(48);
   return (
     <View style={s.ph}>
-      <View style={{ minWidth: 48, alignItems: 'center' }}>{right}</View>
+      <View style={{ width: side, alignItems: 'flex-start' }}><View onLayout={(e) => setSide(Math.max(48, Math.ceil(e.nativeEvent.layout.width)))} style={{ minWidth: 48, alignItems: 'center' }}>{right}</View></View>
       <Press onPress={onTitle} role="link" label={onTitle ? title : undefined} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T size={sub ? 12.5 : 15} lh={sub ? 16 : 20} w={sub ? 400 : 500} center numberOfLines={1}>{title}</T>{sub ? <T size={11} lh={15} color={C.dim} center numberOfLines={1}>{sub}</T> : null}</Press>
-      <View style={{ minWidth: 48, alignItems: 'center' }}><IconButton label="חזרה" onPress={goBack}><Back size={24} sw={2.2} /></IconButton></View>
+      <View style={{ width: side, alignItems: 'flex-end' }}><IconButton label="חזרה" onPress={goBack}><Back size={24} sw={2.2} /></IconButton></View>
     </View>
   );
 }
