@@ -14,6 +14,13 @@ export function inlineMatchLinks(candidates: EventLink[], checked: EventLink[] |
     checked?.some(item => item.url === link.url && item.hls === true && !item.channel));
 }
 
+/** Alert only on a fresh check of a candidate eligible for the same inline player. */
+export async function hasInlineBroadcast(candidates: EventLink[], check: () => Promise<EventLink[]>): Promise<boolean> {
+  if (!candidates.some(link => link.hls === true && !link.channel)) return false;
+  const checked = await check().catch(() => []);
+  return inlineMatchLinks(candidates, checked).length > 0;
+}
+
 const events = /^https:\/\/(?:(?:en\.sportplus\.watch|in\.sportplus\.tv)\/(?:basketball|football|soccer)\/[a-z0-9-]+\/\d+\/|vipleague\.li\/now-playing\/(?:football|basketball)\/[a-z0-9-]+|livetv\.sx\/enx\/eventinfo\/\d+_[a-z0-9_-]+\/)$/;
 const names: Record<string,string> = {
   'en.sportplus.watch': 'Sportplus', 'in.sportplus.tv': 'Sportplus IN',

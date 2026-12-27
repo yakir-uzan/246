@@ -1,7 +1,8 @@
 import type { LiveMediaProps } from './media';
-import { useEffect, useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, StyleSheet } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { playbackWatchdog } from './watchdog';
 
 export function FeedView({ url, fill, paused, muted, onPicture, onFailure }: LiveMediaProps) {
   const picture = useRef(onPicture);
@@ -11,27 +12,34 @@ export function FeedView({ url, fill, paused, muted, onPicture, onFailure }: Liv
   const failure = useRef(onFailure);
   failure.current = onFailure;
   const rendered = useRef(false);
+  const [active, setActive] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+  const foreground = useRef(active);
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', state => {
+      foreground.current = state === 'active';
+      setActive(foreground.current);
+    });
+    return () => listener.remove();
+  }, []);
   const player = useVideoPlayer({ uri: url, contentType: 'hls' });
   useEffect(() => { player.muted = muted; }, [player, muted]);
   useEffect(() => {
-    if (paused) player.pause();
+    if (paused || !active) player.pause();
     else player.play();
-  }, [player, paused]);
+  }, [player, paused, active]);
   useEffect(() => {
-    let done = false, last = player.currentTime, changed = Date.now(), began = changed;
+    let done = false;
+    const check = playbackWatchdog();
     function fail() {
       if (done) return;
       done = true;
       failure.current(false);
     }
-    const ended = player.addListener('playToEnd', fail);
+    const ended = player.addListener('playToEnd', () => { if (foreground.current && !held.current) fail(); });
     const timer = setInterval(() => {
-      if (player.status === 'error') return fail();
-      const now = Date.now(), time = player.currentTime;
-      if (!rendered.current && now - began >= 15000) return fail();
-      if (time !== last || held.current) changed = now;
-      last = time;
-      if (now - changed >= (rendered.current ? 20000 : 15000)) fail();
+      if (check({ now: Date.now(), time: player.currentTime,
+        active: foreground.current, paused: held.current,
+        rendered: rendered.current, error: player.status === 'error' })) fail();
     }, 500);
     return () => { done = true; clearInterval(timer); ended.remove(); };
   }, [player]);

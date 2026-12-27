@@ -186,3 +186,17 @@ test('match playback cannot select a generic channel or an entire website', asyn
   assert.deepEqual(inlineMatchLinks([feed], undefined), []);
   assert.deepEqual(inlineMatchLinks([feed], [{ ...feed, hls: false }]), []);
 });
+
+test('live alerts reject directory-only listings and notify only for checked inline candidates', async () => {
+  const { hasInlineBroadcast } = await import('../src/streaming/events.ts');
+  const page = { name: 'Match page', url: 'https://example.test/game/123' };
+  const channel = { name: 'Channel', url: 'https://example.test/channel.m3u8', channel: 'station', hls: true };
+  const feed = { name: 'Match media', url: 'https://example.test/game/123.m3u8', hls: true };
+  let checks = 0;
+  assert.equal(await hasInlineBroadcast([page, channel], async () => { checks++; return [page, channel]; }), false);
+  assert.equal(checks, 0);
+  assert.equal(await hasInlineBroadcast([feed, page], async () => [page]), false);
+  assert.equal(await hasInlineBroadcast([feed], async () => [{ ...feed, hls: false }]), false);
+  assert.equal(await hasInlineBroadcast([feed], async () => { throw new Error('unavailable'); }), false);
+  assert.equal(await hasInlineBroadcast([feed, page], async () => [feed, page]), true);
+});
