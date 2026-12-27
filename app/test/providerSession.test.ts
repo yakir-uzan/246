@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, navigation, observePlayer, watch } from '../src/streaming/session.ts';
+import { advance, navigation, observePlayer, providerSignal, watch } from '../src/streaming/session.ts';
 
 const a = { name: 'A', url: 'https://a.example/game' };
 const b = { name: 'B', url: 'https://b.example/game' };
@@ -112,4 +112,29 @@ test('a visible embedded player is shown without claiming playback',()=>{
     {ReactNativeWebView:{postMessage:(m:string)=>messages.push(m)}},
     {hidden:false,querySelectorAll:(q:string)=>q==='iframe'?[frame]:[]},()=>1,()=>{});
   assert.deepEqual(messages,['surface']);
+});
+
+
+test('an available embedded surface stays open when frame reporting is unavailable', () => {
+  assert.equal(providerSignal('selected', false, false), 'surface');
+  assert.equal(providerSignal('tap', true, false), 'surface');
+  assert.equal(providerSignal('stalled', true, false), 'ignore');
+  assert.equal(providerSignal('playing', true, false), 'picture');
+  assert.equal(providerSignal('media-error', true, false), 'failure');
+  assert.equal(providerSignal('stalled', true, true), 'failure');
+  assert.equal(providerSignal('stalled', false, false), 'failure');
+});
+
+test('native fullscreen detaching a playing element does not trigger false failover', () => {
+  let tick=()=>{}, visible=true;
+  const messages:string[]=[];
+  const video={paused:false,currentTime:1,readyState:4,videoWidth:640,videoHeight:360,
+    getBoundingClientRect:()=>({width:400,height:240}),scrollIntoView(){}};
+  new Function('window','document','setInterval','clearInterval',observePlayer)(
+    {ReactNativeWebView:{postMessage:(m:string)=>messages.push(m)}},
+    {hidden:false,querySelectorAll:(q:string)=>q==='video'&&visible?[video]:[]},(fn:()=>void)=>{tick=fn;return 1},()=>{});
+  video.currentTime++; tick();
+  visible=false;
+  for(let i=0;i<50;i++) tick();
+  assert.deepEqual(messages,['playing']);
 });
