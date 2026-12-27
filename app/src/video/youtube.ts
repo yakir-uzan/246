@@ -24,11 +24,12 @@ async function search(query: string, params?: string): Promise<Video[]> {
   return out;
 }
 const side = (c: Game['homeCompetitor']): Side => ({ name: c.name, short: c.shortName, url: c.nameForURL });
-const toMatch = (g: Game): Match => ({ home: side(g.homeCompetitor), away: side(g.awayCompetitor), start: Date.parse(g.startTime), basket: g.sportId === BASKETBALL });
+const toMatch = (g: Game): Match => ({ home: side(g.homeCompetitor), away: side(g.awayCompetitor), start: Date.parse(g.startTime), basket: g.sportId === BASKETBALL, youth: /נוער/.test(g.competitionDisplayName ?? '') });
 const en = (c: Game['homeCompetitor']) => c.nameForURL?.replace(/-/g, ' ') ?? c.name;
 
 /** The official live broadcasts of a running game. */
 export async function officialLives(g: Game): Promise<Video[]> {
   const home = g.homeCompetitor, away = g.awayCompetitor, il = home.countryId === ISRAEL && away.countryId === ISRAEL;
-  return pickLives(await search(il ? `${home.name} ${away.name}` : `${en(home)} ${en(away)}`, LIVE_ONLY), toMatch(g));
+  const match = toMatch(g), words = il ? `${home.name} ${away.name}` : `${en(home)} ${en(away)}`;
+  return pickLives(await search(match.youth ? `${words} נוער` : words, LIVE_ONLY), match);
 }

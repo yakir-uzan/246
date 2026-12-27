@@ -24,3 +24,11 @@ test('the same clubs in the other sport, a replay and a made-up owner are not th
   assert.deepEqual(pickLives([ok], { ...cup, basket: true }), []);
   assert.deepEqual(pickLives([{ ...ok, ownerId: 'constructor' }], cup), []);
 });
+
+test('a youth game takes only a broadcast that says it is youth, and a grown-up game never does', () => {
+  const v = (title: string) => ({ id: title, title, owner: 'ההתאחדות לכדורגל', ownerId: 'UC-5AVLhL2v04-lfbVzejRZQ', verified: false, live: true });
+  const sides = { home: { name: 'מכבי חיפה' }, away: { name: 'מכבי נתניה' }, start: 0, basket: false };
+  const list = [v('מכבי חיפה - מכבי נתניה | ליגת העל לנוער'), v('מכבי חיפה - מכבי נתניה | ליגת העל')];
+  assert.deepEqual(pickLives(list, { ...sides, youth: true }).map((x) => x.id), [list[0]!.id]);
+  assert.deepEqual(pickLives(list, sides).map((x) => x.id), [list[1]!.id]);
+});
