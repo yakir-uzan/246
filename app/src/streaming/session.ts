@@ -53,7 +53,10 @@ export const observePlayer = `(function(){
   };
   function poll(){
     var v=find();
-    if(!v)return;
+    if(!v){
+      if(started&&!document.hidden&&++stall>=12){clearInterval(timer);send('stalled')}
+      return
+    }
     if(target!==v){
       target=v;started=false;previous=-1;stall=0;requested=false;
       v.scrollIntoView({block:'center',inline:'nearest'});
