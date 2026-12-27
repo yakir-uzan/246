@@ -1,3 +1,4 @@
+import { readSchedules } from '../streaming/read';
 import { providers } from '../streaming/registry';
 import { discover, type Source } from '../streaming/core';
 import { dayEvery, dayKey, isOld } from '../lib/day';
@@ -13,6 +14,7 @@ const MIN = 60_000, HOUR = 60 * MIN;
 
 /** Every question the app asks. The screens and the loading ahead use the same ones, so what was loaded ahead is what a screen finds. */
 export const ask = {
+  schedules: () => ({ key: 'public-schedules-v1', get: readSchedules, every: 10 * MIN, fresh: 10 * MIN }),
   day: (d: Date): Ask<GamesAnswer> => ({ key: dayKey(d), get: () => api.day(d), every: dayEvery, fresh: isOld(d) ? HOUR / 2 : 15_000 }),
   game: (id: number): Ask<Game | null> => ({ key: `game-${id}`, get: () => api.game(id), fresh: 15_000, every: (g) => (g && isLive(g) ? 15_000 : g && isPre(g) ? MIN : 0) }),
   streams: (g: Game): Ask<Source[]> => {

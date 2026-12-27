@@ -1,0 +1,51 @@
+import { useMemo, useState } from 'react';
+import { Alert, Linking, Modal, ScrollView, View } from 'react-native';
+import { ask } from '../api/asks';
+import { ageOf } from '../api/store';
+import type { Game } from '../api/types';
+import { useLive } from '../api/useLive';
+import { Press } from '../ui/kit';
+import { T } from '../ui/T';
+import { C } from '../ui/theme';
+import { listing, pages, type Schedule } from './schedules';
+
+const labels = { list: 'לא נמצאה התאמה', unknown: 'לא זוהה לוח נתמך', offline: 'הבדיקה נכשלה', channels: 'ערוצים בלבד' };
+function open(page: string, url: string) {
+  Alert.alert('פתיחת אתר חיצוני', page + '\nייתכנו פרסומות, הימורים והפניות. זמינות השידור לא אומתה.', [
+    { text: 'ביטול', style: 'cancel' },
+    { text: 'פתיחה', onPress: () => { void Linking.openURL(url).catch(() => Alert.alert('לא ניתן לפתוח את הקישור')); } },
+  ]);
+}
+
+export function ScheduleButton({ game }: { game: Game }) {
+  const [visible, show] = useState(false);
+  const q = ask.schedules();
+  const { data, failed } = useLive(q);
+  const fresh = ageOf(q.key) < q.fresh;
+  const rows = useMemo(() => pages.map(page => {
+    const schedule: Schedule | undefined = fresh ? data?.find(s => s.page === page) : undefined;
+    const url = schedule && listing(game, schedule);
+    return { page, url, label: url ? 'התאמה אפשרית · פתיחה חיצונית' : schedule ? labels[schedule.state] : failed ? 'הבדיקה נכשלה' : 'בודקים…' };
+  }).sort((a,b) => Number(!!b.url) - Number(!!a.url)), [data, game, fresh, failed]);
+  const count = rows.filter(r => r.url).length;
+  return <>
+    <Press onPress={() => show(true)} label="בדיקת לוחות חיצוניים" style={{ padding: 12, minHeight: 44 }}>
+      <T size={13} color={C.blue}>{count ? `התאמות בלוחות · ${count}` : 'לוחות חיצוניים · 13'}</T>
+    </Press>
+    <Modal transparent visible={visible} animationType="fade" onRequestClose={() => show(false)}>
+      <View style={{ flex: 1, backgroundColor: '#000a', justifyContent: 'center', padding: 20 }}>
+        <View style={{ backgroundColor: C.card, borderRadius: 16, padding: 16, maxHeight: '85%' }}>
+          <T size={17} w={700}>לוחות חיצוניים</T>
+          <T color={C.dim}>הופעה בלוח אינה אישור לשידור. ייתכנו לוחות כפולים.</T>
+          <ScrollView>
+            {rows.map(({page, url, label}) => {
+              const info = <View style={{ paddingVertical: 9 }}><T size={14}>{page}</T><T color={url ? C.blue : C.dim}>{label}</T></View>;
+              return url ? <Press role="link" key={page} label={page + ' ' + label} onPress={() => open(page, url)}>{info}</Press> : <View key={page}>{info}</View>;
+            })}
+          </ScrollView>
+          <Press label="סגירה" onPress={() => show(false)} style={{ padding: 14 }}><T center w={700}>סגירה</T></Press>
+        </View>
+      </View>
+    </Modal>
+  </>;
+}

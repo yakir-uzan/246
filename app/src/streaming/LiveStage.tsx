@@ -1,3 +1,4 @@
+import { ScheduleButton } from './ScheduleButton';
 import { useEffect, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, useIsFocused } from 'expo-router';
@@ -85,6 +86,7 @@ function Broadcast({ game }: { game: Game }) {
     </View>
     {size === 'in' ? <ScrollView horizontal contentContainerStyle={styles.row}>
       <T size={12} color={C.red} w={700}>שידור חי</T>
+      <ScheduleButton game={game} />
       {session?.tried.length ? <T size={12}>עברנו למקור חלופי</T> : null}
       {options.map((s, i) => {
         const active = current && keyOf(current) === keyOf(s);
