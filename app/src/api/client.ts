@@ -30,7 +30,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export const apiDay = (d: Date) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 
 export const api = {
-  day: (d: Date) => get<GamesAnswer>('games/allscores', `sports=1,2&startDate=${apiDay(d)}&endDate=${apiDay(d)}&showOdds=false`),
+  day: (d: Date) => get<GamesAnswer>('games/allscores', `startDate=${apiDay(d)}&endDate=${apiDay(d)}&showOdds=false`),
   game: async (id: number) => (await get<{ game?: Game }>('game', `gameId=${id}`)).game ?? null,
   gameStats: async (id: number) => (await get<{ statistics?: TeamStat[] }>('game/stats', `games=${id}`)).statistics ?? [],
   trends: async (id: number) => (await get<{ trends?: { id: number; text: string }[] }>('trends', `games=${id}&topTrends=true`)).trends ?? [],

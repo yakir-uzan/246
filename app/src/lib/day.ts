@@ -2,7 +2,7 @@ import type { GamesAnswer } from '../api/types';
 import { ltr } from '../ui/theme';
 import { isDone, isLive } from './game';
 
-export const dayKey = (d: Date) => `day-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+export const dayKey = (d: Date) => `day-all-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
 /** How soon a day's list is asked for again: often while something is played, hardly ever once everything has ended. */
 export const dayEvery = (a: GamesAnswer) => ((a.games ?? []).some(isLive) ? 30_000 : (a.games ?? []).every(isDone) ? 1_800_000 : 120_000);
