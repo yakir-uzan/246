@@ -69,7 +69,7 @@ export function Player({ src, image, onError }: { src: Source | { live: EventLin
   return (
     <Animated.View entering={COME} style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]}>
       <StatusBar style="light" hidden={size !== 'in'} />
-      {live ? <Media url={src.live.url} fill={fill} paused={now.pic && !now.on} muted={mute}
+      {live ? <Media channel={src.live.channel} url={src.live.url} fill={fill} paused={now.pic && !now.on} muted={mute}
         onFailure={onError} onPicture={muted => {
           setMute(muted);
           setNow({...FIRST, pic:true, wait:false, on:true});

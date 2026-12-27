@@ -1,0 +1,19 @@
+name: Android preview
+on:
+  push:
+    branches: [main]
+jobs:
+  checks:
+    environment: preview
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - run: npx tsc --noEmit && npm test
+  publish:
+    needs: [checks]
+    type: update
+    environment: preview
+    params:
+      platform: android
+      channel: preview
+      message: Android preview from main
