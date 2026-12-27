@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { AGAIN, forget, onExit, waiting } from '../lib/exit';
 import { onNet, isOnline, useOnline } from '../lib/net';
 import { Press } from './kit';
 import { Morph, type Mood } from './Morph';
@@ -43,8 +44,8 @@ export function Gate({ live, empty, title, mood, children }: { live: { data: unk
   if (live.data === undefined || live.data === null) return live.failed || live.data === null ? <State down onRetry={() => void live.refresh()} /> : <State busy />;
   return empty ? <State title={title ?? 'אין נתונים'} mood={mood} /> : <>{children}</>;
 }
-/** Over every screen: the connection went away while older content is still shown, and then came back. */
-export function SignalPill() {
+/** Over every screen, one line at a time: back was pressed once on the main screen; the connection went away while older content is still shown, and then came back. */
+export function Pill() {
   const online = useOnline(), { bottom } = useSafeAreaInsets(), [quiet, setQuiet] = useState(told > 0), [back, setBack] = useState(false), was = useRef(online);
   useEffect(() => { const f = () => setQuiet(told > 0); watchers.add(f); return () => { watchers.delete(f); }; }, []);
   useEffect(() => {
@@ -55,10 +56,12 @@ export function SignalPill() {
     const t = setTimeout(() => setBack(false), 2200);
     return () => clearTimeout(t);
   }, [online]);
-  if (online ? !back : quiet) return null;
+  const leaving = useSyncExternalStore(onExit, waiting, waiting);
+  useEffect(() => { if (!leaving) return; const t = setTimeout(forget, AGAIN); return () => clearTimeout(t); }, [leaving]);
+  if (!leaving && (online ? !back : quiet)) return null;
   return (
-    <Animated.View key={online ? 'back' : 'off'} pointerEvents="none" entering={RISE} exiting={GO} accessibilityLiveRegion="polite" style={[s.pill, { bottom: bottom + 74 }]}>
-      <Morph mood={online ? undefined : 'offline'} width={46} /><T size={12} w={500}>{online ? 'הקליטה חזרה' : 'אין קליטה, מוצג המידע האחרון'}</T>
+    <Animated.View key={leaving ? 'leave' : online ? 'back' : 'off'} pointerEvents="none" entering={RISE} exiting={GO} accessibilityLiveRegion="polite" style={[s.pill, { bottom: bottom + 74 }]}>
+      {leaving ? null : <Morph mood={online ? undefined : 'offline'} width={46} />}<T size={12} w={500}>{leaving ? 'לחיצה נוספת תסגור את האפליקציה' : online ? 'הקליטה חזרה' : 'אין קליטה, מוצג המידע האחרון'}</T>
     </Animated.View>
   );
 }

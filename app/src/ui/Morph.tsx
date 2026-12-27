@@ -50,6 +50,8 @@ const ease = (x: number) => { 'worklet'; const t = Math.min(1, Math.max(0, x)); 
 /* One turn: digits, change, sign, change back. */
 const TURN = 4.4, OUT = 0.6, IN = 1.15, BACK = 3.55, HOME = 4.1;
 const STEP = 0.72, MOVE = 0.44;
+/** One round of the loading mark, in milliseconds: from 246 back to 246. */
+export const ROUND = STEP * 3000;
 const signAt = (t: number) => { 'worklet'; return t < BACK ? ease((t - OUT) / (IN - OUT)) : 1 - ease((t - BACK) / (HOME - BACK)); };
 
 const Line = Animated.createAnimatedComponent(Path);
@@ -106,15 +108,16 @@ function Ball({ k, t, script }: { k: number; t: SharedValue<number>; script?: Sc
   return <Animated.View style={[{ position: 'absolute', left: (BX - BR) * k, top: (BY - BR) * k, width: BR * 2 * k, height: BR * 2 * k, borderRadius: BR * k, backgroundColor: C.red }, style]} />;
 }
 /** width: of the whole logo. Without a mood it is the loading mark. */
-export function Morph({ mood, width = 128, front = true }: { mood?: Mood; width?: number; /** Rests while its screen is behind another one. */ front?: boolean }) {
+export function Morph({ mood, width = 128, front = true, once }: { mood?: Mood; width?: number; /** Rests while its screen is behind another one. */ front?: boolean; /** One round, and it stays on 246. */ once?: boolean }) {
   const k = width / ALL, still = useReducedMotion(), script: Script | undefined = mood ? MOODS[mood] : undefined, long = script ? TURN : STEP * 3;
   const t = useSharedValue(0);
   useEffect(() => {
     if (still) { t.value = script ? IN : 0; return; }
     if (!front) return;
     t.value = 0;
-    t.value = withRepeat(withTiming(long, { duration: long * 1000, easing: Easing.linear }), -1, false);
+    const round = withTiming(long, { duration: long * 1000, easing: Easing.linear });
+    t.value = once ? round : withRepeat(round, -1, false);
     return () => cancelAnimation(t);
-  }, [front, long, script, still, t]);
+  }, [front, long, once, script, still, t]);
   return <View accessible={false} importantForAccessibility="no-hide-descendants" style={[LTR, { width, height: H * k }]}>{[0, 1, 2].map((i) => <Slot key={`${mood ?? 'busy'}${i}`} i={i} k={k} t={t} script={script} />)}<Ball k={k} t={t} script={script} /></View>;
 }

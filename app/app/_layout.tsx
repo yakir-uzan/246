@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { Platform, StyleSheet } from 'react-native';
-import { Stack } from 'expo-router';
+import { BackHandler, Platform, StyleSheet } from 'react-native';
+import { router, Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
@@ -11,9 +11,11 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { enforceRtl } from '../src/lib/rtl';
 import { startAccount } from '../src/account/google';
 import { startAlerts } from '../src/lib/alerts';
-import { startAutoUpdate } from '../src/lib/autoUpdate';
+import { restarted, startAutoUpdate } from '../src/lib/autoUpdate';
+import { stay } from '../src/lib/exit';
 import { startFill } from '../src/api/fill';
-import { SignalPill } from '../src/ui/State';
+import { Opening } from '../src/ui/Opening';
+import { Pill } from '../src/ui/State';
 import { MS } from '../src/ui/motion';
 import { C } from '../src/ui/theme';
 
@@ -30,10 +32,15 @@ export default function RootLayout() {
   useEffect(() => startAccount(), []);
   useEffect(() => startFill(), []);
   useEffect(() => {
+    // Where back has nowhere to go, the first press only says so. A screen or a full-screen video that can go back does that first.
+    const b = BackHandler.addEventListener('hardwareBackPress', () => !router.canGoBack() && stay(Date.now()));
+    return () => b.remove();
+  }, []);
+  useEffect(() => {
     // The phone stays upright; only a full-screen video turns it (src/video/size.ts).
     if (Platform.OS !== 'web') void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
   }, []);
-  useEffect(() => { if (ready || failed) void SplashScreen.hideAsync().catch(() => {}); }, [ready, failed]);
+  useEffect(() => { if (restarted && (ready || failed)) void SplashScreen.hideAsync().catch(() => {}); }, [ready, failed]);
   if (!ready && !failed) return null;
   return (
     // Direction is declared once, here (rtl-ok: the single root declaration). Every screen inherits it.
@@ -45,7 +52,8 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="web" options={{ presentation: 'modal' }} />
           </Stack>
-          <SignalPill />
+          <Pill />
+          {restarted ? null : <Opening />}
         </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
