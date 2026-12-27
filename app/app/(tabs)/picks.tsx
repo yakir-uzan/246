@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useDay } from '../../src/api/useDay';
@@ -8,6 +8,8 @@ import { usePicks, picks, type Pick } from '../../src/store/picks';
 import { openLeague, openPlayer, openTeam } from '../../src/ui/games';
 import { Crest, Face, IconButton, LeagueMark, Pills, Press } from '../../src/ui/kit';
 import { Ball, Basket, BellFull, Close, Down, Plus, Search, Star } from '../../src/ui/Icon';
+import Animated from 'react-native-reanimated';
+import { COME, Fold, GO, RISE, Swap, Turn } from '../../src/ui/motion';
 import { TopBar } from '../../src/ui/TopBar';
 import { T } from '../../src/ui/T';
 import { C, R } from '../../src/ui/theme';
@@ -38,14 +40,14 @@ type TileProps = { w: number; color: string; name: string; sport: number; fav?: 
 function Tile({ w, color, name, sport, fav, live, edit, onPress, onLong, children }: TileProps) {
   const Sport = sport === 2 ? Basket : Ball;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={edit ? `הסרה, ${name}` : name} onPress={onPress} onLongPress={onLong} style={({ pressed }) => [s.tile, { width: w }, pressed && { opacity: 0.6 }]}>
+    <Press label={edit ? `הסרה, ${name}` : name} onPress={onPress} onLong={onLong} style={[s.tile, { width: w }]}>
       <Glow color={color} />
       {live ? <View style={s.live}><T size={10} lh={11} center>Live</T></View> : fav ? <View style={s.star}><Star on size={18} /></View> : null}
       <View style={s.sport}><Sport size={14} /></View>
       <View style={s.pic}>{children}</View>
       <T size={12} lh={15} center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ maxWidth: '100%' }}>{name}</T>
-      {edit ? <View style={s.remove}><Close size={14} color="#fff" sw={2.4} /></View> : null}
-    </Pressable>
+      {edit ? <Animated.View entering={COME} exiting={GO} style={s.remove}><Close size={14} color="#fff" sw={2.4} /></Animated.View> : null}
+    </Press>
   );
 }
 
@@ -63,7 +65,7 @@ function Head({ title, count, live = 0, star, open, onPress }: { title: string; 
     <Press onPress={onPress} slop={6} label={`${title}, ${open ? 'סגירה' : 'פתיחה'}`} style={s.head}>
       {star ? <Star on size={24} /> : null}
       <T size={12.5} accessibilityRole="header" style={{ flex: 1 }}>{title} <T size={12.5} color={C.dim}>({live ? <><T size={12.5} color={C.red}>{live}</T>/</> : null}{count})</T></T>
-      <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><Down size={16} color={C.dim} /></View>
+      <Turn on={open}><Down size={16} color={C.dim} /></Turn>
     </Press>
   );
 }
@@ -125,17 +127,17 @@ export default function Picks() {
       >
         <Pills items={items} value={filter} onChange={setFilter} />
       </TopBar>
-      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        {show('favs') ? <><Head title="מועדפים" count={favs.length} star {...fold('favs')} />{shut.favs ? null : <View style={s.grid}><AddTile w={w} />{favs.map((p) => team(p, true))}</View>}</> : null}
-        {show('teams') ? <><Head title="הקבוצות שלי" count={teams.length} live={teams.filter((p) => playing.has(p.id)).length} {...fold('teams')} />{shut.teams ? null : <View style={s.grid}><AddTile w={w} />{teams.map((p) => team(p))}</View>}</> : null}
-        {show('leagues') ? <><Head title="התחרויות שלי" count={leagues.length} {...fold('leagues')} />{shut.leagues ? null : <View style={s.grid}><AddTile w={w} />{leagues.map(league)}</View>}</> : null}
-        {show('players') ? <><Head title="השחקנים שלי" count={mine.players.length} {...fold('players')} />{shut.players ? null : <View style={s.grid}><AddTile w={w} />{mine.players.map(player)}</View>}</> : null}
-      </ScrollView>
+      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}><Swap view={filter} at={items.findIndex((x) => x.k === filter)}>
+        {show('favs') ? <><Head title="מועדפים" count={favs.length} star {...fold('favs')} /><Fold open={!shut.favs}><View style={s.grid}><AddTile w={w} />{favs.map((p) => team(p, true))}</View></Fold></> : null}
+        {show('teams') ? <><Head title="הקבוצות שלי" count={teams.length} live={teams.filter((p) => playing.has(p.id)).length} {...fold('teams')} /><Fold open={!shut.teams}><View style={s.grid}><AddTile w={w} />{teams.map((p) => team(p))}</View></Fold></> : null}
+        {show('leagues') ? <><Head title="התחרויות שלי" count={leagues.length} {...fold('leagues')} /><Fold open={!shut.leagues}><View style={s.grid}><AddTile w={w} />{leagues.map(league)}</View></Fold></> : null}
+        {show('players') ? <><Head title="השחקנים שלי" count={mine.players.length} {...fold('players')} /><Fold open={!shut.players}><View style={s.grid}><AddTile w={w} />{mine.players.map(player)}</View></Fold></> : null}
+      </Swap></ScrollView>
       {undo ? (
-        <View style={s.undo}>
+        <Animated.View entering={RISE} exiting={GO} style={s.undo}>
           <T size={12} style={{ flex: 1 }} numberOfLines={1}>{undo.text}</T>
           <Press onPress={() => { clearTimeout(timer.current); undo.run(); setUndo(null); }} label="ביטול" style={s.undoBtn}><T size={12.5} w={600} color={C.blue}>ביטול</T></Press>
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );

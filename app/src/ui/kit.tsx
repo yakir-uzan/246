@@ -1,10 +1,13 @@
-import { Fragment, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Fragment, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { facePic, flagPic, leaguePic, teamPic } from '../api/client';
 import { landOf } from '../api/store';
 import type { Channel } from '../data/channels';
+import Animated from 'react-native-reanimated';
+import { MS, soft } from './motion';
+import { Strip } from './Strip';
 import { T } from './T';
 import { Back, Cup } from './Icon';
 import { Pic } from './Pic';
@@ -40,39 +43,36 @@ export const Cut = () => <View style={s.cut} />;
 export const Trio = ({ items }: { items: { v: ReactNode; t: string; sub?: string }[] }) => (
   <View style={s.trio}>{items.map((x, i) => <Fragment key={x.t}>{i ? <Cut /> : null}<View style={s.third}>{typeof x.v === 'string' ? <T size={16} lh={21}>{x.v}</T> : x.v}<T size={11.5} lh={15} center numberOfLines={2}>{x.t}</T>{x.sub ? <T size={11} color={C.dim} center>{x.sub}</T> : null}</View></Fragment>)}</View>
 );
-export const Press = ({ onPress, children, style, label, selected, slop, role = 'button' }: { onPress?: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; label?: string; selected?: boolean; /** The touch area beyond the drawn one. */ slop?: number; role?: 'button' | 'tab' | 'link' }) => (
-  onPress ? <Pressable accessibilityRole={role} accessibilityLabel={label} accessibilityState={selected === undefined ? undefined : { selected }} onPress={onPress} hitSlop={slop} style={({ pressed }) => [style, pressed && { opacity: 0.6 }]}>{children}</Pressable> : <View style={style}>{children}</View>
-);
-export const IconButton = ({ label, onPress, children, selected }: { label: string; onPress: () => void; children: ReactNode; selected?: boolean }) => <Press label={label} selected={selected} onPress={onPress} style={s.icon}>{children}</Press>;
+const Touch = Animated.createAnimatedComponent(Pressable);
+type PressProps = { onPress?: () => void; onLong?: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; label?: string; selected?: boolean; /** The touch area beyond the drawn one. */ slop?: number; role?: 'button' | 'tab' | 'link'; /** A small thing also sinks a little under the finger. */ sink?: boolean };
+/** Everything that can be pressed answers the finger the same way. */
+export function Press({ onPress, onLong, children, style, label, selected, slop, role = 'button', sink }: PressProps) {
+  const [down, setDown] = useState(false);
+  if (!onPress) return <View style={style}>{children}</View>;
+  return <Touch accessibilityRole={role} accessibilityLabel={label} accessibilityState={selected === undefined ? undefined : { selected }} onPress={onPress} onLongPress={onLong} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} hitSlop={slop} style={[style, soft(sink ? ['opacity', 'transform'] : ['opacity'], MS.press), down && (sink ? s.sunk : s.down)]}>{children}</Touch>;
+}
+export const IconButton = ({ label, onPress, children, selected }: { label: string; onPress: () => void; children: ReactNode; selected?: boolean }) => <Press sink label={label} selected={selected} onPress={onPress} style={s.icon}>{children}</Press>;
 
 /* ---------- choosing ---------- */
+type Choice<K extends string> = { items: { k: K; t: string }[]; value: K; onChange: (k: K) => void; /** The row can be put in another order by dragging. */ onOrder?: (keys: K[]) => void; pin?: number };
 /** The underlined tabs at the top of a screen or a card. */
-export function Tabs<K extends string>({ items, value, onChange, size = 16, scroll, onColor }: { items: { k: K; t: string }[]; value: K; onChange: (k: K) => void; size?: number; scroll?: boolean; /** In a coloured head: all white, the chosen one bold. */ onColor?: boolean }) {
-  const inner = items.map((i) => (
-    <Press key={i.k} role="tab" selected={i.k === value} onPress={() => onChange(i.k)} style={[s.tab, size > 14 && !onColor && s.tabTop, onColor && s.tabHead, scroll ? { paddingHorizontal: 13 } : { flex: 1 }]}>
-      <T size={size} w={onColor && i.k === value ? 700 : 400} color={onColor || i.k === value ? C.text : C.dim}>{i.t}</T>{i.k === value ? <View style={[s.under, size <= 14 && { start: 16, end: 16 }]} /> : null}
-    </Press>
-  ));
-  return scroll ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 6 }}>{inner}</ScrollView> : <View style={{ flexDirection: 'row' }}>{inner}</View>;
+export function Tabs<K extends string>({ items, value, onChange, onOrder, pin, size = 16, scroll, onColor }: Choice<K> & { size?: number; scroll?: boolean; /** In a coloured head: all white, the chosen one bold. */ onColor?: boolean }) {
+  const name = new Map(items.map((i) => [i.k, i.t]));
+  return <Strip keys={items.map((i) => i.k)} value={value} scroll={scroll} onOrder={onOrder} pin={pin} row={scroll ? { paddingHorizontal: 6 } : undefined} cell={scroll ? undefined : { flex: 1 }} mark={s.under} inset={size <= 14 ? 16 : 0} render={(k) => (
+    <Press role="tab" selected={k === value} onPress={() => onChange(k)} style={[s.tab, size > 14 && !onColor && s.tabTop, onColor && s.tabHead, scroll && { paddingHorizontal: 13 }]}><T size={size} w={onColor && k === value ? 700 : 400} color={onColor || k === value ? C.text : C.dim}>{name.get(k)}</T></Press>
+  )} />;
 }
 /** The outlined pills under the video and on player, team and league pages. */
 export const PILLS_H = 49;
-export function Pills<K extends string>({ items, value, onChange }: { items: { k: K; t: string }[]; value: K; onChange: (k: K) => void }) {
-  return (
-    <View style={s.pills}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 8, gap: 4 }}>
-        {items.map((i) => (
-          <Press key={i.k} role="tab" selected={i.k === value} onPress={() => onChange(i.k)} style={s.pillHit}>
-            <View style={[s.pill, { borderColor: i.k === value ? C.blue : 'transparent' }]}><T size={13.5} lh={18} color={i.k === value ? C.text : C.dim}>{i.t}</T></View>
-          </Press>
-        ))}
-      </ScrollView>
-    </View>
-  );
+export function Pills<K extends string>({ items, value, onChange }: Choice<K>) {
+  const name = new Map(items.map((i) => [i.k, i.t]));
+  return <View style={s.pills}><Strip scroll keys={items.map((i) => i.k)} value={value} gap={4} row={s.pillRow} mark={s.pill} render={(k) => (
+    <Press role="tab" selected={k === value} onPress={() => onChange(k)} style={s.pillHit}><T size={13.5} lh={18} color={k === value ? C.text : C.dim}>{name.get(k)}</T></Press>
+  )} /></View>;
 }
 /** Home team / away team. */
 export const Segment = ({ items, value, onChange }: { items: string[]; value: number; onChange: (i: number) => void }) => (
-  <View style={s.seg}>{items.map((t, i) => <Press key={i} role="tab" selected={i === value} onPress={() => onChange(i)} style={[s.segB, i === value && { backgroundColor: C.blue }]}><T w={i === value ? 500 : 400} color={i === value ? '#fff' : C.blue} numberOfLines={1}>{t}</T></Press>)}</View>
+  <View style={s.seg}><Strip keys={items.map((_, i) => String(i))} value={String(value)} cell={{ flex: 1 }} mark={s.segOn} render={(k) => { const i = Number(k), on = i === value; return <Press role="tab" selected={on} onPress={() => onChange(i)} style={s.segB}><T w={on ? 500 : 400} color={on ? '#fff' : C.blue} numberOfLines={1}>{items[i]}</T></Press>; }} /></View>
 );
 
 /* ---------- heads ---------- */
@@ -91,12 +91,12 @@ export const s = StyleSheet.create({
   box: { marginTop: 32 }, head: { height: 31, justifyContent: 'center', paddingHorizontal: 8, borderBottomWidth: 1, borderColor: C.line },
   kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 11, borderTopWidth: 1, borderColor: C.line, marginTop: -1 },
   icon: { minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  tabHead: { minHeight: 38 }, tabTop: { minHeight: 43, paddingTop: 9 }, tab: { minHeight: 39, alignItems: 'center', justifyContent: 'center' }, under: { position: 'absolute', bottom: 0, start: 0, end: 0, height: 2, backgroundColor: C.blue },
+  tabHead: { minHeight: 38 }, tabTop: { minHeight: 43, paddingTop: 9 }, tab: { minHeight: 39, alignItems: 'center', justifyContent: 'center' }, under: { bottom: 0, height: 2, backgroundColor: C.blue },
   pills: { backgroundColor: C.card, borderBottomWidth: 1, borderColor: C.line, paddingVertical: 2 },
   trio: { flexDirection: 'row', paddingVertical: 14 }, third: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 6 }, cut: { width: 1, backgroundColor: '#2b383f' },
-  pillHit: { minHeight: 44, justifyContent: 'center' },
-  pill: { height: 24, justifyContent: 'center', paddingHorizontal: 15, borderRadius: 12, borderWidth: 1.5 },
-  seg: { flexDirection: 'row', marginTop: 12, marginBottom: 4, marginHorizontal: 30, backgroundColor: C.inset, borderRadius: 22, padding: 2 },
-  segB: { flex: 1, minHeight: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  pillRow: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 8, gap: 4 }, pillHit: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16.5 },
+  pill: { top: 10, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: C.blue }, down: { opacity: 0.55 }, sunk: { opacity: 0.55, transform: [{ scale: 0.92 }] },
+  seg: { marginTop: 12, marginBottom: 4, marginHorizontal: 30, backgroundColor: C.inset, borderRadius: 22, padding: 2 }, segOn: { top: 0, bottom: 0, borderRadius: 20, backgroundColor: C.blue },
+  segB: { minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   ph: { flexDirection: 'row', alignItems: 'center', height: 56, paddingHorizontal: 4 },
 });

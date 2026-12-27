@@ -43,7 +43,7 @@ export default function MatchScreen() {
   const now = tabs.some((t) => t.k === tab) ? tab : 'info';
   return (
     <MatchCtx.Provider value={ctx}>
-      <TabScroll full={big} tab={now} head={<View><Glow home={teamHex(g.homeCompetitor.color)} away={teamHex(g.awayCompetitor.color)} x="42%" />
+      <TabScroll full={big} tab={now} at={tabs.findIndex((x) => x.k === now)} head={<View><Glow home={teamHex(g.homeCompetitor.color)} away={teamHex(g.awayCompetitor.color)} x="42%" />
             <PageHead onTitle={() => openLeague(g.competitionId)} title={(g.competitionDisplayName ?? '').replace(` - ${g.stageName}`, '')} sub={g.stageName ?? (g.roundNum ? `${g.roundName ?? 'מחזור'} ${g.roundNum}` : ' ')}
               right={<View style={{ flexDirection: 'row' }}><IconButton label="שיתוף" onPress={() => { void Share.share({ message: said(g) }).catch(() => {}); }}><ShareIcon size={23} sw={1.9} /></IconButton><IconButton label={starred ? 'הסרה מהמשחקים שלי' : 'הוספה למשחקים שלי'} selected={starred} onPress={() => { picks.game(g.id); void remind(g, !starred); }}><Star on={starred} size={23} /></IconButton></View>} />
             <View style={s.head}><Side c={g.homeCompetitor} /><View style={s.mid}><T size={11.5} lh={16} color={C.dim}>{ltr(shortDay(g.startTime))}</T><Score g={g} size={27} w={600} /><Status g={g} /></View><Side c={g.awayCompetitor} /></View>

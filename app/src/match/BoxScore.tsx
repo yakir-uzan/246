@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { LineupMember } from '../api/types';
 import { Box, Face, Press, Segment } from '../ui/kit';
+import { Swap } from '../ui/motion';
 import { State } from '../ui/State';
 import { T } from '../ui/T';
 import { C, ltr } from '../ui/theme';
@@ -19,11 +20,11 @@ export function BoxScore() {
   return (
     <>
       <Segment items={[g.homeCompetitor.name, g.awayCompetitor.name]} value={side} onChange={setSide} />
-      {list.length ? <Box><View style={{ flexDirection: 'row' }}>
+      <Swap view={side} at={side}>{list.length ? <Box><View style={{ flexDirection: 'row' }}>
         <View style={{ width: 150 }}><View style={s.h}><T size={11} color={C.dim} style={{ paddingStart: 12 }}>שחקן</T></View>{list.map((m) => <Press key={m.id} onPress={() => open(m.id)} style={s.n}><Face id={member(m.id)?.athleteId} size={30} /><T size={11} lh={14} numberOfLines={2} style={{ flex: 1 }}>{short(member(m.id))}</T></Press>)}</View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}><View><View style={[s.h, { flexDirection: 'row' }]}>{COLS.map(([k, t]) => <T key={k} size={11} color={C.dim} center style={s.c}>{t}</T>)}</View>
           {list.map((m) => <View key={m.id} style={s.r}>{COLS.map(([k], i) => <T key={k} size={12} w={i ? 400 : 700} center style={s.c}>{ltr(k === 'דקות' ? (val(m, k) ?? '0').split(':')[0] ?? '0' : val(m, k) ?? '0')}</T>)}</View>)}</View></ScrollView>
-      </View></Box> : <State mood="soon" title="נתוני השחקנים יופיעו כשהמשחק יתחיל" />}
+      </View></Box> : <State mood="soon" title="נתוני השחקנים יופיעו כשהמשחק יתחיל" />}</Swap>
     </>
   );
 }

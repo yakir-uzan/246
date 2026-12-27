@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { COME, GO, MS, RISE, SOFT, soft } from '../ui/motion';
 import { Pic } from '../ui/Pic';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { Back10, Full, Levels, Next10, Pause, Play, Rotate, Small, Sound, SoundOff } from '../ui/Icon';
+import { Back10, Full, Hd, Next10, Pause, Play, Rotate, Small, Sound, SoundOff } from '../ui/Icon';
 import { IconButton, Press } from '../ui/kit';
 import { Morph } from '../ui/Morph';
 import { T } from '../ui/T';
@@ -21,14 +23,24 @@ const FIRST: Tick = { k: 'tick', t: 0, d: 0, on: false, ad: false, wait: true, p
 
 export function Player({ src, image, onError }: { src: Source; image?: string; onError: () => void }) {
   const web = useRef<ComponentRef<typeof WebView>>(null), size = useSize(), pad = useSafeAreaInsets();
-  const [now, setNow] = useState<Tick>(FIRST), [shown, setShown] = useState(true), [rate, setRate] = useState(1), [mute, setMute] = useState(false), [drag, setDrag] = useState<number | null>(null);
+  const [now, setNow] = useState<Tick>(FIRST), [shown, setShown] = useState(false), [rate, setRate] = useState(1), [mute, setMute] = useState(false), [drag, setDrag] = useState<number | null>(null);
   const [touch, setTouch] = useState(0), own = 'site' in src;
   const [quality, setQuality] = useState<Quality | null>(null), [menu, setMenu] = useState<'rate' | 'quality' | null>(null), [wide, setWide] = useState(true);
   // The site's page builds itself behind our picture, and is seen only when a film or an advertisement is already moving.
-  const [seen, setSeen] = useState(!own), [covered, setCovered] = useState(own), veil = useRef(new Animated.Value(1)).current;
+  const [seen, setSeen] = useState(!own), [covered, setCovered] = useState(own), veil = useSharedValue(1);
   // Never kept behind the picture for good, whatever the site does.
   useEffect(() => { const t = setTimeout(() => setSeen(true), 12_000); return () => clearTimeout(t); }, []);
-  useEffect(() => { if (!seen) return; const a = Animated.timing(veil, { toValue: 0, duration: 220, useNativeDriver: Platform.OS !== 'web' }); a.start(({ finished }) => { if (finished) setCovered(false); }); return () => a.stop(); }, [seen, veil]);
+  // The cover lifts; the page turns the sound on in the same moment (bridge.ts).
+  useEffect(() => {
+    if (!seen || !own) return;
+    veil.value = withTiming(0, { duration: MS.film, easing: SOFT });
+    const t = setTimeout(() => setCovered(false), MS.film);
+    return () => clearTimeout(t);
+  }, [seen, own, veil]);
+  const lift = useAnimatedStyle(() => ({ opacity: veil.value }));
+  // A film that stands still, or has ended, shows its buttons by itself.
+  const still = !covered && own && !now.on && !now.wait && !now.ad;
+  useEffect(() => { if (still) setShown(true); }, [still]);
   useSizeGuard();
   const tell = useCallback((c: string, x: number | boolean = 0) => { web.current?.injectJavaScript(`window.app246&&window.app246('${c}',${x});true;`); setTouch((n) => n + 1); }, []);
   // Lying down, the picture fills the whole screen; the button beside the time line shows all of it.
@@ -43,7 +55,7 @@ export function Player({ src, image, onError }: { src: Source; image?: string; o
   const grow = <Press label={size === 'side' ? (wide ? 'הצגת כל התמונה' : 'מילוי המסך') : small ? 'הקטנה' : 'הגדלה למסך מלא'} onPress={() => { if (size === 'side') { if (own) setWide(!wide); else setSize('in'); } else setSize(size === 'in' ? 'full' : 'in'); setTouch((n) => n + 1); }} style={s.tool}>{small ? <Small size={22} /> : <Full size={22} />}</Press>;
   const options = menu === 'rate' ? RATES.map((r) => ({ t: `${r}x`, on: r === rate, go: () => { tell('rate', r); setRate(r); } })) : menu === 'quality' ? (quality?.list ?? []).map((t, i) => ({ t, on: i === quality?.at, go: () => tell('quality', i) })) : [];
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]}>
+    <Animated.View entering={COME} style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]}>
       <StatusBar style="light" hidden={size !== 'in'} />
       <WebView ref={web} source={own ? { uri: src.site } : { html: youtubePage(src.youtube), baseUrl: ME }} originWhitelist={['https://*', 'about:*']} style={{ flex: 1, backgroundColor: '#000' }}
         allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} javaScriptEnabled domStorageEnabled setSupportMultipleWindows={false} scrollEnabled={false}
@@ -51,37 +63,38 @@ export function Player({ src, image, onError }: { src: Source; image?: string; o
         // The page may not take the picture's place to another address; frames inside it are the player's own.
         onShouldStartLoadWithRequest={(r) => r.isTopFrame === false || r.url.startsWith('about:') || (own ? host(r.url) === site : r.url.startsWith(ME))}
         onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); if (m.pic) setSeen(true); } }} />
-      {covered ? <Animated.View style={[StyleSheet.absoluteFill, s.veil, { opacity: veil }]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} /><Morph width={92} /></Animated.View> : null}
-      {covered || !own || now.ad ? <View style={[s.corner, { top: edge.top, end: edge.side }]}>{turn}{grow}</View> : (
+      {covered ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} /><Morph width={92} /></Animated.View> : null}
+      {covered || now.ad || !own ? (
+        // YouTube brings its own buttons, without these two. An advertisement gets only the way out of the full screen.
+        !own || (size !== 'in' && !covered) ? <View style={[s.corner, { top: edge.top, end: edge.side }]}>{own ? null : turn}{grow}</View> : null
+      ) : (
         // While the buttons are shown a screen reader meets them one by one, not as a single surface.
         <Pressable accessible={!shown} accessibilityRole="button" accessibilityLabel="הצגת הכפתורים" onPress={() => { if (menu) setMenu(null); else setShown(!shown); }} style={StyleSheet.absoluteFill}>
-          {shown ? (
-            <View style={[s.over, { paddingTop: edge.top, paddingBottom: edge.bottom, paddingHorizontal: edge.side }]}>
-              <View style={s.row}>
-                <IconButton label={mute ? 'הפעלת הקול' : 'השתקה'} onPress={() => { tell('mute', !mute); setMute(!mute); }}>{mute ? <SoundOff size={23} /> : <Sound size={23} />}</IconButton>
-                <View style={{ flex: 1 }} />{turn}
-              </View>
-              <View style={[s.mid, LTR]}>
-                <IconButton label="עשר שניות אחורה" onPress={() => tell('seek', now.t - 10)}><Back10 size={32} /></IconButton>
-                {now.wait ? <View style={s.big}><Morph width={56} /></View> : <Press label={now.on ? 'השהיה' : 'ניגון'} onPress={() => tell(now.on ? 'pause' : 'play')} style={[s.big, s.white]}>{now.on ? <Pause size={28} color="#000" /> : <Play size={28} color="#000" />}</Press>}
-                <IconButton label="עשר שניות קדימה" onPress={() => tell('seek', now.t + 10)}><Next10 size={32} /></IconButton>
-              </View>
-              <View>
-                {menu ? <View style={s.menu}>{options.map((o) => <Press key={o.t} label={o.t} selected={o.on} onPress={() => { o.go(); setMenu(null); }} style={s.pick}><View style={[s.pill, o.on && { backgroundColor: '#fff' }]}><T size={13} w={600} color={o.on ? '#000' : '#fff'}>{/[א-ת]/.test(o.t) ? o.t : ltr(o.t)}</T></View></Press>)}</View> : null}
-                <View style={[s.foot, LTR]}>
-                  <T size={12}>{ltr(clock(at))}</T><Seek at={at} all={now.d} onDrag={setDrag} onDone={(t) => { setDrag(null); setNow({ ...now, t }); tell('seek', t); }} /><T size={12}>{ltr(clock(now.d))}</T>
-                  <View style={s.tools}>
-                    <Press label={`מהירות ${rate}`} selected={menu === 'rate'} onPress={() => setMenu(menu === 'rate' ? null : 'rate')} style={s.tool}><T size={14} w={700}>{ltr(`${rate}x`)}</T></Press>
-                    {quality ? <Press label={`איכות ${quality.list[quality.at] ?? ''}`} selected={menu === 'quality'} onPress={() => setMenu(menu === 'quality' ? null : 'quality')} style={s.tool}><Levels size={23} /></Press> : null}
-                    {grow}
-                  </View>
+          <Animated.View pointerEvents={shown ? 'box-none' : 'none'} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'} style={[s.over, { opacity: shown ? 1 : 0 }, soft(['opacity']), { paddingTop: edge.top, paddingBottom: edge.bottom, paddingHorizontal: edge.side }]}>
+            <View style={s.row}>
+              <IconButton label={mute ? 'הפעלת הקול' : 'השתקה'} onPress={() => { tell('mute', !mute); setMute(!mute); }}>{mute ? <SoundOff size={23} /> : <Sound size={23} />}</IconButton>
+              <View style={{ flex: 1 }} />{turn}
+            </View>
+            <View style={[s.mid, LTR]}>
+              <IconButton label="עשר שניות אחורה" onPress={() => tell('seek', now.t - 10)}><Back10 size={32} /></IconButton>
+              {now.wait ? <View style={s.big}><Morph width={56} /></View> : <Press label={now.on ? 'השהיה' : 'ניגון'} onPress={() => tell(now.on ? 'pause' : 'play')} style={[s.big, s.white]}><Animated.View key={now.on ? 'on' : 'off'} entering={COME}>{now.on ? <Pause size={28} color="#000" /> : <Play size={28} color="#000" />}</Animated.View></Press>}
+              <IconButton label="עשר שניות קדימה" onPress={() => tell('seek', now.t + 10)}><Next10 size={32} /></IconButton>
+            </View>
+            <View>
+              {menu ? <Animated.View key={menu} entering={RISE} exiting={GO} style={s.menu}>{options.map((o) => <Press key={o.t} label={o.t} selected={o.on} onPress={() => { o.go(); setMenu(null); }} style={s.pick}><View style={[s.pill, o.on && { backgroundColor: '#fff' }]}><T size={13} w={600} color={o.on ? '#000' : '#fff'}>{/[א-ת]/.test(o.t) ? o.t : ltr(o.t)}</T></View></Press>)}</Animated.View> : null}
+              <View style={[s.foot, LTR]}>
+                <T size={12}>{ltr(clock(at))}</T><Seek at={at} all={now.d} onDrag={setDrag} onDone={(t) => { setDrag(null); setNow({ ...now, t }); tell('seek', t); }} /><T size={12}>{ltr(clock(now.d))}</T>
+                <View style={s.tools}>
+                  <Press label={`מהירות ${rate}`} selected={menu === 'rate'} onPress={() => setMenu(menu === 'rate' ? null : 'rate')} style={s.tool}><T size={14} w={700}>{ltr(`${rate}x`)}</T></Press>
+                  {quality && quality.list.length > 1 ? <Press label={`איכות ${quality.list[quality.at] ?? ''}`} selected={menu === 'quality'} onPress={() => setMenu(menu === 'quality' ? null : 'quality')} style={s.tool}><Hd size={25} /></Press> : null}
+                  {grow}
                 </View>
               </View>
             </View>
-          ) : null}
+          </Animated.View>
         </Pressable>
       )}
-    </View>
+    </Animated.View>
   );
 }
 

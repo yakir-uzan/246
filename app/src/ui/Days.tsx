@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { ask, type By } from '../api/asks';
+import Animated from 'react-native-reanimated';
 import { api } from '../api/client';
 import type { Game, GamesAnswer } from '../api/types';
 import { useLive } from '../api/useLive';
@@ -11,6 +12,7 @@ import { GameRow } from './games';
 import { Card, LeagueMark, Press } from './kit';
 import { Down } from './Icon';
 import { LeagueHead } from './LeagueCard';
+import { Sheet, soft } from './motion';
 import { usePage } from './Page';
 import { State } from './State';
 import { T } from './T';
@@ -61,10 +63,10 @@ export function Days({ all, only }: { all: Schedule; only?: number }) {
   if (!all.ready) return <State busy />;
   if (!days.length) return <State title="אין משחקים" />;
   return <>{days.map((d) => (
-    <View key={d.t} style={{ opacity: shown ? 1 : 0 }} onLayout={d.t === anchor && !shown ? (e) => { page.place(e.nativeEvent.layout.y); setShown(true); } : undefined}>
+    <Animated.View key={d.t} style={[{ opacity: shown ? 1 : 0 }, soft(['opacity'])]} onLayout={d.t === anchor && !shown ? (e) => { page.place(e.nativeEvent.layout.y); setShown(true); } : undefined}>
       <View style={s.chip}><T size={13} lh={17} color={C.blue}>{dayName(new Date(d.t))}</T></View>
       {d.groups.map((g) => <Card key={g.k} style={s.card}><View style={{ flexDirection: 'row' }}><LeagueHead g={g} /></View>{g.games.map((x) => <GameRow key={x.id} g={x} dated={isPre(x)} />)}</Card>)}
-    </View>
+    </Animated.View>
   ))}</>;
 }
 
@@ -80,13 +82,11 @@ export function PickCompetition({ all, value, onChange }: { all: Schedule; value
   return (
     <>
       <Press onPress={() => setOpen(true)} label={`תחרות: ${now?.name ?? 'כל התחרויות'}`} style={s.pick}><T style={{ flex: 1 }} numberOfLines={1}>{now?.name ?? 'כל התחרויות'}</T><Down size={15} color={C.dim} /></Press>
-      <Modal visible={open} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
-        <Pressable style={s.back} onPress={() => setOpen(false)} accessibilityLabel="סגירה">
-          <View style={s.menu}><ScrollView>
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        <View style={s.menu}><ScrollView>
             {[undefined, ...list].map((c) => <Press key={c?.id ?? 0} selected={c?.id === value} onPress={() => choose(c?.id)} style={s.opt}>{c ? <LeagueMark id={c.id} size={24} /> : <View style={{ width: 24 }} />}<T size={14} color={c?.id === value ? C.blue : C.text} style={{ flex: 1 }}>{c?.name ?? 'כל התחרויות'}</T></Press>)}
           </ScrollView></View>
-        </Pressable>
-      </Modal>
+      </Sheet>
     </>
   );
 }
@@ -94,5 +94,5 @@ const s = StyleSheet.create({
   chip: { alignSelf: 'flex-start', marginTop: 20, marginBottom: 9, marginHorizontal: 8, height: 19, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 9.5, backgroundColor: C.card },
   card: { marginTop: 0, marginBottom: 8 },
   pick: { flexDirection: 'row', alignItems: 'center', height: 40, marginHorizontal: 8, marginTop: 8, paddingHorizontal: 12, borderRadius: 10, backgroundColor: C.card },
-  back: { flex: 1, backgroundColor: '#000000aa', justifyContent: 'center', padding: 24 }, menu: { maxHeight: '70%', borderRadius: 16, backgroundColor: C.inset, paddingVertical: 6 }, opt: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingHorizontal: 16 },
+  menu: { maxHeight: '70%', borderRadius: 16, backgroundColor: C.inset, paddingVertical: 6 }, opt: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingHorizontal: 16 },
 });

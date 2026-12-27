@@ -14,6 +14,7 @@ import { startAlerts } from '../src/lib/alerts';
 import { startAutoUpdate } from '../src/lib/autoUpdate';
 import { startFill } from '../src/api/fill';
 import { SignalPill } from '../src/ui/State';
+import { MS } from '../src/ui/motion';
 import { C } from '../src/ui/theme';
 
 enforceRtl();
@@ -40,7 +41,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <KeyboardProvider>
           <StatusBar style="light" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animationDuration: 220 }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'fade_from_bottom', animationDuration: MS.sheet }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="web" options={{ presentation: 'modal' }} />
           </Stack>

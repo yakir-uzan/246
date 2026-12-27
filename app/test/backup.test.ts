@@ -12,3 +12,7 @@ test('bad rows, colours and ids are dropped', () => {
 test('the newer side wins, and an untouched phone takes the backup', () => {
   assert.equal(side(0, null), 'send'); assert.equal(side(0, 5), 'take'); assert.equal(side(7, 5), 'send'); assert.equal(side(5, 5), 'same');
 });
+test('the dragged order comes back, without anything that is not a name', () => {
+  assert.deepEqual(readBackup(JSON.stringify({ ...good, order: { news: ['וואן', 5, 'ynet'], channels: ['s1', null, 'x'.repeat(99)] } }))?.order, { news: ['וואן', 'ynet'], channels: ['s1'] });
+  for (const order of [null, 'x', 7, {}, []]) assert.equal(readBackup(JSON.stringify({ ...good, order }))?.order, undefined);
+});

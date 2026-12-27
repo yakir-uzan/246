@@ -6,6 +6,7 @@ import { minute } from '../lib/game';
 import { Box, Face, Press, Segment } from '../ui/kit';
 import { State } from '../ui/State';
 import { ArrowDown, ArrowUp } from '../ui/Icon';
+import { Swap } from '../ui/motion';
 import { T } from '../ui/T';
 import { C, LTR, ltr } from '../ui/theme';
 import { Mark, rateColor, short, squad, useMatch } from './shared';
@@ -44,7 +45,7 @@ export function Lineups() {
   const { g } = useMatch();
   const [side, setSide] = useState(0);
   const team = side ? g.awayCompetitor : g.homeCompetitor;
-  return <><Segment items={[g.homeCompetitor.name, g.awayCompetitor.name]} value={side} onChange={setSide} /><Team key={side} c={team} /></>;
+  return <><Segment items={[g.homeCompetitor.name, g.awayCompetitor.name]} value={side} onChange={setSide} /><Swap view={side} at={side}><Team c={team} /></Swap></>;
 }
 function Team({ c }: { c: Competitor }) {
   const { member, open, swap } = useMatch();

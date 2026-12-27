@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { onNet, isOnline, useOnline } from '../lib/net';
 import { Press } from './kit';
 import { Morph, type Mood } from './Morph';
+import { GO, MS, RISE, SOFT } from './motion';
 import { T } from './T';
 import { C } from './theme';
 
@@ -30,7 +31,7 @@ export function State({ busy, down, mood, title, note, onRetry, action, compact 
   const sub = off ? 'זה ייטען לבד כשהיא תחזור' : down || busy ? undefined : note;
   const act = action ?? (onRetry && !busy ? { label: 'לנסות שוב', onPress: onRetry } : undefined);
   return (
-    <Animated.View entering={FadeIn.delay(busy ? 150 : 0).duration(220)} accessible={!act} accessibilityRole={busy ? 'progressbar' : undefined} accessibilityLabel={act ? undefined : [head ?? 'טוען', sub].filter(Boolean).join(', ')} accessibilityLiveRegion="polite" style={compact ? s.compact : s.state}>
+    <Animated.View entering={FadeIn.delay(busy ? 150 : 0).duration(MS.swap).easing(SOFT)} accessible={!act} accessibilityRole={busy ? 'progressbar' : undefined} accessibilityLabel={act ? undefined : [head ?? 'טוען', sub].filter(Boolean).join(', ')} accessibilityLiveRegion="polite" style={compact ? s.compact : s.state}>
       <Morph mood={m} width={compact ? 118 : 138} front={useIsFocused()} />
       {head ? <View style={s.words}><T size={compact ? 13 : 14.5} w={500} center>{head}</T>{sub ? <T size={11} color={C.dim} center>{sub}</T> : null}</View> : null}
       {act ? <Press onPress={act.onPress} style={s.act}><T w={500}>{act.label}</T></Press> : null}
@@ -56,7 +57,7 @@ export function SignalPill() {
   }, [online]);
   if (online ? !back : quiet) return null;
   return (
-    <Animated.View key={online ? 'back' : 'off'} pointerEvents="none" entering={FadeInDown.duration(240)} exiting={FadeOutDown.duration(200)} accessibilityLiveRegion="polite" style={[s.pill, { bottom: bottom + 74 }]}>
+    <Animated.View key={online ? 'back' : 'off'} pointerEvents="none" entering={RISE} exiting={GO} accessibilityLiveRegion="polite" style={[s.pill, { bottom: bottom + 74 }]}>
       <Morph mood={online ? undefined : 'offline'} width={46} /><T size={12} w={500}>{online ? 'הקליטה חזרה' : 'אין קליטה, מוצג המידע האחרון'}</T>
     </Animated.View>
   );
