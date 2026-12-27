@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { api } from '../api/client';
+import { ask } from '../api/asks';
 import type { Game } from '../api/types';
 import { useLive } from '../api/useLive';
 import { gameChannels } from '../data/channels';
@@ -47,10 +47,7 @@ function Quarters() {
 /** After the game: when each of the two plays again. */
 function NextGames() {
   const { g } = useMatch(), done = isDone(g);
-  const next = useLive(done ? `next-${g.id}` : null, async () => {
-    const all = await Promise.all([g.homeCompetitor.id, g.awayCompetitor.id].map(async (id) => ((await api.fixtures(id)).games ?? []).filter((x) => isPre(x) && x.id !== g.id).sort((x, y) => x.startTime.localeCompare(y.startTime))[0]));
-    return all.filter((x, i) => x && all.findIndex((y) => y?.id === x.id) === i) as Game[];
-  }, { fresh: 1_800_000 });
+  const next = useLive(done ? ask.nextGames(g) : null);
   return next.data?.length ? <Box title="המשחק הבא">{next.data.map((x, i) => <GameRow key={x.id} g={x} first={!i} dated />)}</Box> : null;
 }
 function KeyPlayers() {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ask, type By } from '../api/asks';
 import { api } from '../api/client';
 import type { Game, GamesAnswer } from '../api/types';
 import { useLive } from '../api/useLive';
@@ -15,11 +16,10 @@ import { State } from './State';
 import { T } from './T';
 import { C } from './theme';
 
-type By = 'competitors' | 'competitions';
 const dayAt = (iso: string) => addDays(new Date(iso), 0);
 /** The results and the fixtures of one team or competition, as one list. */
 export function useSchedule(by: By, id: number) {
-  const past = useLive(`${by}-res-${id}`, () => api.results(id, by), { fresh: 60_000 }), next = useLive(`${by}-fix-${id}`, () => api.fixtures(id, by), { every: 60_000 });
+  const past = useLive(ask.results(by, id)), next = useLive(ask.fixtures(by, id));
   return { past, next, ready: (!!past.data || past.failed) && (!!next.data || next.failed), down: past.failed && next.failed && !past.data && !next.data };
 }
 export type Schedule = ReturnType<typeof useSchedule>;

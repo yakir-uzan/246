@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api } from '../../src/api/client';
+import { ask } from '../../src/api/asks';
+import { near } from '../../src/api/fill';
 import { useLive } from '../../src/api/useLive';
 import { shortDay } from '../../src/lib/game';
 import { picks, usePicks } from '../../src/store/picks';
@@ -23,9 +24,10 @@ const TABS: { k: Tab; t: string }[] = [{ k: 'info', t: 'פרטים' }, { k: 'squ
 
 export default function TeamScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id), { top } = useSafeAreaInsets(), mine = usePicks();
-  const live = useLive(id > 0 ? `team-${id}` : null, () => api.team(id), { fresh: 3_600_000 }), games = useSchedule('competitors', id);
+  const live = useLive(id > 0 ? ask.team(id) : null), games = useSchedule('competitors', id);
   const [tab, setTab] = useState<Tab>('info'), [part, setPart] = useState<Part>('games'), [only, setOnly] = useState<number>();
   const c = live.data;
+  useEffect(() => { if (id > 0) void near.team(id); }, [id]);
   if (!c) return <View style={{ flex: 1, paddingTop: top }}><PageHead title="קבוצה" />{live.failed || c === null ? <State down onRetry={() => void live.refresh()} /> : <State busy />}</View>;
   const me = { id, name: c.name, sport: c.sportId ?? 1, color: c.color }, on = mine.teams.some((t) => t.id === id), rings = mine.favs.includes(id);
   const parts: { k: Part; t: string }[] = [{ k: 'games', t: 'משחקים' }, ...(c.mainCompetitionId ? [{ k: 'table' as const, t: 'טבלה' }] : []), { k: 'stats', t: "סטט' אישית" }];
@@ -39,11 +41,11 @@ export default function TeamScreen() {
   );
 }
 function TeamStats({ id }: { id: number }) {
-  const live = useLive(`tstats-${id}`, () => api.teamStats(id), { fresh: 600_000 });
+  const live = useLive(ask.teamStats(id));
   return <Gate live={live} empty={!live.data?.stats?.athletesStats?.tables?.length} mood="stats" title="אין סטטיסטיקות"><Leaders a={live.data ?? {}} ofTeam /></Gate>;
 }
 function Squad({ id }: { id: number }) {
-  const live = useLive(`squad-${id}`, () => api.squad(id), { fresh: 3_600_000 });
+  const live = useLive(ask.squad(id));
   const q = live.data?.squads?.[0], list = q?.athletes ?? [];
   const order = [...(q?.positions ?? [])].sort((a, b) => Number(!!a.isStaff) - Number(!!b.isStaff) || a.id - b.id);
   return <Gate live={live} empty={!list.length} mood="squad" title="הסגל לא זמין">{order.map((p) => {
@@ -52,7 +54,7 @@ function Squad({ id }: { id: number }) {
   })}</Gate>;
 }
 function Moves({ id }: { id: number }) {
-  const live = useLive(`moves-${id}`, () => api.transfers(id), { fresh: 3_600_000 });
+  const live = useLive(ask.moves(id));
   const a = live.data, who = new Map((a?.athletes ?? []).map((x) => [x.id, x])), clubs = new Map((a?.competitors ?? []).map((x) => [x.id, x.name]));
   const l = (a?.transfers ?? []).filter((t) => who.has(t.athleteId));
   return <Gate live={live} empty={!l.length} title="אין העברות"><Box>{l.map((t, i) => {

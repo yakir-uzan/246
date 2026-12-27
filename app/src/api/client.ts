@@ -13,11 +13,11 @@ export async function load(url: string, init?: RequestInit, ms = 12000): Promise
     const timer = setTimeout(() => ctl.abort(), ms);
     try {
       const r = await fetch(url, { ...init, signal: ctl.signal });
-      if (r.ok || i > 0 || r.status < 500) { if (!r.ok) throw new ApiError(String(r.status)); return r; }
+      if (r.ok || i > 0 || (r.status < 500 && r.status !== 429)) { if (!r.ok) throw new ApiError(String(r.status)); return r; }
     } catch (e) {
       if (i > 0 || e instanceof ApiError) throw e;
     } finally { clearTimeout(timer); }
-    await new Promise((r) => setTimeout(r, 600));
+    await new Promise((r) => setTimeout(r, 900));
   }
 }
 
@@ -50,9 +50,11 @@ export const api = {
 };
 
 const IMG = 'https://imagecache.365scores.com/image/upload';
-const pic = (kind: string, id: number, px: number) => `${IMG}/f_webp,w_${px},h_${px},c_limit,q_auto:eco,dpr_1,d_${kind}:default.png/v5/${kind}/${id}`;
-export const teamPic = (id: number, px = 120) => pic('Competitors', id, px);
-export const leaguePic = (id: number, px = 120) => pic('Competitions', id, px);
+/* One size of each picture for the whole app, so what was loaded once serves every screen. */
+const MARK = 'f_webp,w_180,h_180,c_limit,q_auto:eco,dpr_1';
+export const teamPic = (id: number) => `${IMG}/${MARK},d_Competitors:default.png/v5/Competitors/${id}`;
+/** A competition without a mark of its own shows its country's flag, as in 365. */
+export const leaguePic = (id: number, land?: number) => `${IMG}/${MARK}${land ? `,d_Countries:Round:${land}.png` : ''}/v5/Competitions/${id}`;
 /** A country's round flag. */
-export const flagPic = (id: number, px = 120) => `${IMG}/f_webp,w_${px},h_${px},c_limit,q_auto:eco,dpr_1/v5/Countries/round/${id}`;
-export const facePic = (id: number, px = 140) => `${IMG}/f_webp,w_${px},h_${px},c_thumb,g_face,q_auto:eco,d_Athletes:default.png/v5/Athletes/${id}`;
+export const flagPic = (id: number) => `${IMG}/${MARK}/v5/Countries/round/${id}`;
+export const facePic = (id: number) => `${IMG}/f_webp,w_200,h_200,c_thumb,g_face,q_auto:eco,d_Athletes:default.png/v5/Athletes/${id}`;

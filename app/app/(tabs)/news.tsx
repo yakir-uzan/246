@@ -1,11 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, Share, StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
+import { ask } from '../../src/api/asks';
 import { useLive } from '../../src/api/useLive';
+import { Pic } from '../../src/ui/Pic';
 import { ago, loadNews, type NewsItem } from '../../src/news/news';
 import { IconButton, Press, Tabs } from '../../src/ui/kit';
 import { Gate } from '../../src/ui/State';
@@ -40,7 +41,7 @@ const Article = memo(function Article({ n, on, onLike, now }: { n: NewsItem; on:
       <Press onPress={() => open(n)} label={`${n.title}, ${ago(n.at, now)}, ${n.source}`}>
         <View style={s.pic}>
           {/* rtl-ok: focus point of a photo */}
-          <Image source={{ uri: n.image }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: '50%', top: '25%' }} transition={150} recyclingKey={n.url} />
+          <Pic url={n.image} style={StyleSheet.absoluteFill} fit="cover" focus={{ left: '50%', top: '25%' }} fade={150} />
           <LinearGradient colors={[`${C.card}00`, C.card]} style={s.fade} pointerEvents="none" />
         </View>
         <T size={15.5} w={500} lh={20} style={s.title}>{n.title}</T>
@@ -59,7 +60,7 @@ const Article = memo(function Article({ n, on, onLike, now }: { n: NewsItem; on:
 });
 
 export default function News() {
-  const live = useLive('news', loadNews, { every: 180_000, fresh: 60_000 });
+  const live = useLive(ask.news());
   const [source, setSource] = useState('');
   const [pulling, setPulling] = useState(false);
   const [liked, like] = useLiked();

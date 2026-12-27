@@ -26,10 +26,14 @@ export function groups(a: GamesAnswer, games: Game[], order: number[]): Group[] 
     return { k: String(id), name: names.size === 1 && one ? one : c.name, c, country: lands.get(c.countryId) ?? '', games: [...l].sort(byTime) };
   }).sort((x, y) => rank(x.c) - rank(y.c));
 }
+/** Which games are mine: a team I follow, or a game I marked. */
+export function isMine(p: Picks): (g: Game) => boolean {
+  const teams = new Set([...p.teams.map((t) => t.id), ...p.favs]), star = new Set(p.games);
+  return (g) => star.has(g.id) || teams.has(g.homeCompetitor.id) || teams.has(g.awayCompetitor.id);
+}
 /** "My results": live first, then what is next, then what has ended; my teams before my leagues. */
 export function mySections(a: GamesAnswer, p: Picks, f: Filter): Section[] {
-  const teams = new Set([...p.teams.map((t) => t.id), ...p.favs]), leagues = p.leagues.map((l) => l.id), star = new Set(p.games);
-  const mine = (g: Game) => star.has(g.id) || teams.has(g.homeCompetitor.id) || teams.has(g.awayCompetitor.id);
+  const leagues = p.leagues.map((l) => l.id), mine = isMine(p);
   const inL = (g: Game) => leagues.includes(g.competitionId);
   const all = (a.games ?? []).filter((g) => keep(g, f) && (mine(g) || inL(g)));
   // A day that is over needs no "ended" in its titles.

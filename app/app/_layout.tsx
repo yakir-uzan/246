@@ -12,10 +12,7 @@ import { enforceRtl } from '../src/lib/rtl';
 import { startAccount } from '../src/account/google';
 import { startAlerts } from '../src/lib/alerts';
 import { startAutoUpdate } from '../src/lib/autoUpdate';
-import { warm } from '../src/api/useLive';
-import { api } from '../src/api/client';
-import { dayKey } from '../src/lib/day';
-import { loadNews } from '../src/news/news';
+import { startFill } from '../src/api/fill';
 import { SignalPill } from '../src/ui/State';
 import { C } from '../src/ui/theme';
 
@@ -30,13 +27,10 @@ export default function RootLayout() {
   useEffect(() => startAutoUpdate(), []);
   useEffect(() => startAlerts(), []);
   useEffect(() => startAccount(), []);
+  useEffect(() => startFill(), []);
   useEffect(() => {
     // The phone stays upright; only a full-screen video turns it (src/video/size.ts).
     if (Platform.OS !== 'web') void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
-    const today = new Date();
-    warm(dayKey(today), () => api.day(today));
-    const t = setTimeout(() => warm('news', loadNews), 2500);
-    return () => clearTimeout(t);
   }, []);
   useEffect(() => { if (ready || failed) void SplashScreen.hideAsync().catch(() => {}); }, [ready, failed]);
   if (!ready && !failed) return null;

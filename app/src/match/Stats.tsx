@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
-import { api } from '../api/client';
+import { ask } from '../api/asks';
 import { useLive } from '../api/useLive';
 import type { TeamStat } from '../api/types';
 import { inkOn, isLive, isPre } from '../lib/game';
@@ -14,7 +14,7 @@ import { useMatch } from './shared';
 
 export function Stats() {
   const { g, colors } = useMatch();
-  const live = useLive(`stats-${g.id}`, () => api.gameStats(g.id), { every: isLive(g) ? 30_000 : undefined });
+  const live = useLive(ask.gameStats(g));
   const cats = useMemo(() => {
     const by = new Map<number, { name: string; cat: string; order: number; h?: TeamStat; a?: TeamStat }>();
     for (const x of live.data ?? []) {

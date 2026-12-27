@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api } from '../../src/api/client';
+import { ask } from '../../src/api/asks';
+import { near } from '../../src/api/fill';
 import { useLive } from '../../src/api/useLive';
 import type { Competitor, Game } from '../../src/api/types';
 import { FOOTBALL, isLive, isPre, pairColors, shortDay, stateText, teamHex } from '../../src/lib/game';
@@ -31,9 +32,10 @@ type Tab = 'info' | 'line' | 'box' | 'stats' | 'table' | 'h2h';
 export default function MatchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const n = Number(id), { top } = useSafeAreaInsets(), mine = usePicks(), big = useSize() !== 'in';
-  const live = useLive(Number.isInteger(n) && n > 0 ? `game-${n}` : null, () => api.game(n), { every: (g) => (g && isLive(g) ? 15_000 : g && isPre(g) ? 60_000 : 0) });
+  const live = useLive(Number.isInteger(n) && n > 0 ? ask.game(n) : null);
   const [tab, setTab] = useState<Tab>('info'), [who, setWho] = useState<number | null>(null);
   const g = live.data;
+  useEffect(() => { if (g) void near.game(g); }, [g?.id]);
   const ctx = useMemo(() => (g ? makeCtx(g, pairColors(g.homeCompetitor.color, g.awayCompetitor.color), (p) => setWho(p ?? null)) : null), [g]);
   if (!g || !ctx) return <View style={{ flex: 1, paddingTop: top }}><PageHead title="משחק" />{live.failed || g === null ? <State down onRetry={() => void live.refresh()} /> : <State busy />}</View>;
   const ft = g.sportId === FOOTBALL, has = (g.homeCompetitor.lineups?.members?.length ?? 0) > 0, starred = mine.games.includes(g.id);

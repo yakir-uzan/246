@@ -3,20 +3,20 @@ import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { facePic, flagPic, leaguePic, teamPic } from '../api/client';
+import { landOf } from '../api/store';
 import type { Channel } from '../data/channels';
 import { T } from './T';
-import { Back } from './Icon';
+import { Back, Cup } from './Icon';
+import { Pic } from './Pic';
 import { C, R } from './theme';
 
 /* ---------- pictures ---------- */
-export const Crest = ({ id, size = 27 }: { id: number; size?: number }) => <Image source={teamPic(id, size > 40 ? 180 : 96)} style={{ width: size, height: size }} contentFit="contain" transition={120} recyclingKey={`t${id}`} />;
+export const Crest = ({ id, size = 27 }: { id: number; size?: number }) => <Pic url={teamPic(id)} style={{ width: size, height: size }} />;
 /** Leagues whose official mark is dark on transparent get its white version. */
 const DARK_MARKS = new Set([7]);
-export const LeagueMark = ({ id, size = 26 }: { id: number; size?: number }) => <Image source={leaguePic(id, size > 40 ? 180 : 96)} style={{ width: size, height: size }} tintColor={DARK_MARKS.has(id) ? '#fff' : undefined} contentFit="contain" transition={120} recyclingKey={`l${id}`} />;
-export const Face = ({ id, size = 36, ring = '#6b7173', rw = 1.5 }: { id?: number; size?: number; ring?: string; rw?: number }) => (
-  <Image source={facePic(id ?? 0, size > 50 ? 200 : 120)} style={{ width: size, height: size, borderRadius: size / 2, borderWidth: rw, borderColor: ring, backgroundColor: '#fff' }} contentFit="cover" transition={120} recyclingKey={`a${id}`} />
-);
-export const Flag = ({ id, size = 36 }: { id: number; size?: number }) => <Image source={flagPic(id)} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" transition={120} recyclingKey={`f${id}`} />;
+export const LeagueMark = ({ id, size = 26 }: { id: number; size?: number }) => <Pic url={leaguePic(id, landOf(id))} style={{ width: size, height: size }} tint={DARK_MARKS.has(id) ? '#fff' : undefined} instead={<Cup size={size * 0.8} color={C.dim} />} />;
+export const Face = ({ id, size = 36, ring = '#6b7173', rw = 1.5 }: { id?: number; size?: number; ring?: string; rw?: number }) => <Pic url={facePic(id ?? 0)} fit="cover" style={{ width: size, height: size, borderRadius: size / 2, borderWidth: rw, borderColor: ring, backgroundColor: '#fff' }} />;
+export const Flag = ({ id, size = 36 }: { id: number; size?: number }) => <Pic url={flagPic(id)} fit="cover" style={{ width: size, height: size, borderRadius: size / 2 }} />;
 export const ChannelLogo = ({ c, w }: { c: Channel; w: number }) => <Image source={c.logo} style={{ width: w, height: w / c.ratio }} contentFit="contain" accessibilityLabel={c.name} />;
 export const ChannelChip = ({ c, h = 22 }: { c: Channel; h?: number }) => (
   <View style={{ height: h, borderRadius: 6, paddingHorizontal: 8, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>

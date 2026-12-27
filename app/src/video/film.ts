@@ -29,7 +29,7 @@ export async function filmOf(g: Game): Promise<Film | null> {
     const v = await officialLive(g);
     return v ? { owner: v.owner, image: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, play: { youtube: v.id }, page: `https://m.youtube.com/watch?v=${v.id}` } : null;
   }
-  const key = `takzir-${g.id}`, had = await readDisk<Clip>(key);
+  const key = `takzir-${g.id}`, had = readDisk<Clip>(key);
   if (had) return toFilm(had.data);
   const c = await findRecap({ home: team(g.homeCompetitor), away: team(g.awayCompetitor), start: Date.parse(g.startTime), basket: g.sportId === BASKETBALL }, get);
   if (c) writeDisk(key, c);

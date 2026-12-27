@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Image } from 'expo-image';
+import { Pic } from '../ui/Pic';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
@@ -51,7 +51,7 @@ export function Player({ src, image, onError }: { src: Source; image?: string; o
         // The page may not take the picture's place to another address; frames inside it are the player's own.
         onShouldStartLoadWithRequest={(r) => r.isTopFrame === false || r.url.startsWith('about:') || (own ? host(r.url) === site : r.url.startsWith(ME))}
         onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); if (m.pic) setSeen(true); } }} />
-      {covered ? <Animated.View style={[StyleSheet.absoluteFill, s.veil, { opacity: veil }]}><Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} /><Morph width={92} /></Animated.View> : null}
+      {covered ? <Animated.View style={[StyleSheet.absoluteFill, s.veil, { opacity: veil }]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} /><Morph width={92} /></Animated.View> : null}
       {covered || !own || now.ad ? <View style={[s.corner, { top: edge.top, end: edge.side }]}>{turn}{grow}</View> : (
         // While the buttons are shown a screen reader meets them one by one, not as a single surface.
         <Pressable accessible={!shown} accessibilityRole="button" accessibilityLabel="הצגת הכפתורים" onPress={() => { if (menu) setMenu(null); else setShown(!shown); }} style={StyleSheet.absoluteFill}>

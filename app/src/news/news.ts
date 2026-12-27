@@ -18,7 +18,7 @@ const META_KEY = 'news-meta';
 let metas: Map<string, Meta> | null = null;
 async function metaStore(): Promise<Map<string, Meta>> {
   if (!metas) {
-    const kept = await readDisk<Record<string, Meta>>(META_KEY);
+    const kept = readDisk<Record<string, Meta>>(META_KEY);
     metas = new Map(Object.entries(kept?.data ?? {}));
   }
   return metas;

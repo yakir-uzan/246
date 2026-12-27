@@ -1,10 +1,10 @@
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { picks, usePicks } from '../store/picks';
 import { Box, Face, IconButton, Line, Press, Trio } from '../ui/kit';
 import { openPlayer } from '../ui/games';
 import { Star } from '../ui/Icon';
+import { Pic } from '../ui/Pic';
 import { T } from '../ui/T';
 import { C, ltr } from '../ui/theme';
 import { Rating } from './Lineups';
@@ -31,7 +31,7 @@ export function PlayerSheet({ id, onClose }: { id: number | null; onClose: () =>
             {who ? <View style={s.star}><IconButton label={on ? 'הסרה מהשחקנים שלי' : 'הוספה לשחקנים שלי'} selected={on} onPress={() => picks.player({ id: who, name: p?.name ?? '', sport: g.sportId, color: team.color })}><Star on={on} size={23} /></IconButton></View> : null}
           </View>
           <ScrollView key={id ?? 0} style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
-            {l?.heatMap ? <Image source={l.heatMap} style={s.heat} contentFit="contain" transition={150} accessibilityLabel="מפת חום" /> : null}
+            {l?.heatMap ? <Pic url={l.heatMap} style={s.heat} fade={150} label="מפת חום" /> : null}
             {main.length ? <Box title="סטטיסטיקות מרכזיות" style={s.in}><Trio items={main.map((x) => ({ v: fix(x.value), t: x.shortName ?? x.name }))} /></Box> : null}
             {rest.length ? <Box title="כללי" style={s.in}>{rest.map((x) => <Line key={`${x.type}${x.name}`} plain label={x.name} value={fix(x.value)} />)}</Box> : null}
           </ScrollView>

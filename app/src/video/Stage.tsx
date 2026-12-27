@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Image } from 'expo-image';
+import { ask } from '../api/asks';
+import { Pic } from '../ui/Pic';
 import { router } from 'expo-router';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Game } from '../api/types';
@@ -29,7 +30,7 @@ export function Glow({ home, away, x = '78%' }: { home: string; away: string; x?
 /** One place for the picture: the broadcast while the game runs, the recap once it has ended. Official sources only. */
 export function Stage({ g }: { g: Game }) {
   const live = isLive(g), done = isDone(g), c = gameChannels(g)[0];
-  const video = useLive(isPre(g) ? null : `video-${g.id}-${done ? 'recap' : 'live'}`, () => filmOf(g), { every: (v) => (v ? 0 : done ? 600_000 : 180_000), fresh: done ? 120_000 : 60_000 });
+  const video = useLive(isPre(g) ? null : ask.film(g));
   const v = video.data;
   const [play, setPlay] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -51,7 +52,7 @@ export function Stage({ g }: { g: Game }) {
     <View style={[s.box, { height: size === 'in' ? (win.width * 9) / 16 : win.height }]}>
       {v ? (
         <>
-          <Image source={v.image} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000059' }]} />
+          <Pic url={v.image} style={StyleSheet.absoluteFill} fit="cover" fade={200} /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000059' }]} />
           <Press label={done ? 'תקציר המשחק' : 'שידור רשמי'} onPress={start} style={s.play}><Play size={30} color="#000" /></Press>
           <View style={s.low}><T size={12}>{blocked ? 'הווידאו נפתח בדף שלו' : done ? 'תקציר המשחק' : 'שידור רשמי'}</T><T size={10.5} color="#ffffffb0" numberOfLines={1} style={{ flexShrink: 1 }}>{v.owner}</T></View>
         </>

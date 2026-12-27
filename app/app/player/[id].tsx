@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api } from '../../src/api/client';
+import { ask } from '../../src/api/asks';
 import { useLive } from '../../src/api/useLive';
 import type { Athlete, AthleteAnswer, CareerTable, Competitor } from '../../src/api/types';
 import { shortDay } from '../../src/lib/game';
@@ -20,7 +20,7 @@ const TABS: { k: Tab; t: string }[] = [{ k: 'info', t: 'פרופיל' }, { k: 's
 
 export default function PlayerScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id), { top } = useSafeAreaInsets(), mine = usePicks();
-  const live = useLive(id > 0 ? `player-${id}` : null, () => api.athlete(id), { fresh: 600_000 });
+  const live = useLive(id > 0 ? ask.player(id) : null);
   const [tab, setTab] = useState<Tab>('info');
   const a = live.data?.athletes?.[0];
   if (!live.data || !a) return <View style={{ flex: 1, paddingTop: top }}><PageHead title="שחקן" />{live.data ? <State mood="squad" title="אין פרטים על השחקן" /> : live.failed ? <State down onRetry={() => void live.refresh()} /> : <State busy />}</View>;

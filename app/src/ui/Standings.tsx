@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { api } from '../api/client';
+import { ask } from '../api/asks';
 import { useLive } from '../api/useLive';
 import type { Standing, StandingRow } from '../api/types';
 import { BASKETBALL } from '../lib/game';
@@ -10,7 +10,7 @@ import { openTeam } from './games';
 import { T } from './T';
 import { C, ltr } from './theme';
 
-export const useStandings = (id: number | null) => useLive(id ? `st-${id}` : null, () => api.standings(id as number), { fresh: 60_000, every: 120_000 });
+export const useStandings = (id: number | null) => useLive(id ? ask.standings(id) : null);
 
 function Rows({ rows, basket, mark, dest }: { rows: StandingRow[]; basket: boolean; mark: number[]; dest: Map<number, string> }) {
   const cols = basket ? ['מש׳', 'נצ׳', 'הפ׳', '%'] : ['מש׳', 'שערים', 'הפרש', 'נק׳'];

@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { api } from '../api/client';
+import { ask } from '../api/asks';
 import { useLive } from '../api/useLive';
 import type { Game } from '../api/types';
 import { legionOf } from '../data/legion';
@@ -11,7 +11,7 @@ import { C, ltr } from './theme';
 
 /** Under a game abroad: the Israelis in it and what they did. */
 export function LegionLines({ g }: { g: Game }) {
-  const { data } = useLive(`game-${g.id}`, () => api.game(g.id), { every: isLive(g) ? 60_000 : undefined, fresh: isDone(g) ? 3_600_000 : 60_000 });
+  const { data } = useLive({ ...ask.game(g.id), every: isLive(g) ? 60_000 : 0, fresh: isDone(g) ? 3_600_000 : 60_000 });
   if (!data) return null;
   return <View>{legionOf(data).map(({ away, m, l }) => {
     const v = (n: string) => l.stats?.find((x) => x.name === n)?.value;

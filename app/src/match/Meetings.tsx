@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { api } from '../api/client';
+import { ask } from '../api/asks';
 import { useLive } from '../api/useLive';
 import type { Game } from '../api/types';
 import { isDone, points } from '../lib/game';
@@ -15,7 +15,7 @@ const list = (l?: Game[]) => (l ?? []).filter(isDone);
 /** Earlier meetings of the two teams, and how each has been playing. */
 export function Meetings() {
   const { g } = useMatch();
-  const live = useLive(`h2h-${g.id}`, () => api.h2h(g.id), { fresh: 3_600_000 });
+  const live = useLive(ask.h2h(g.id));
   const [side, setSide] = useState(0), [all, setAll] = useState(false);
   const met = list(live.data?.h2hGames), recent = list((side ? live.data?.awayCompetitor : live.data?.homeCompetitor)?.recentGames);
   const wins = (id: number) => met.filter((m) => [m.homeCompetitor, m.awayCompetitor].some((c) => c.id === id && points(c.score) > points((c === m.homeCompetitor ? m.awayCompetitor : m.homeCompetitor).score))).length;

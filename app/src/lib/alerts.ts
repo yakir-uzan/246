@@ -2,7 +2,9 @@ import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import * as TaskManager from 'expo-task-manager';
-import { api } from '../api/client';
+import { ask } from '../api/asks';
+import { fill } from '../api/fill';
+import { have } from '../api/store';
 import { picksReady } from '../store/picks';
 import { filmOf } from '../video/film';
 import { due, mark } from './due';
@@ -23,7 +25,7 @@ async function look(): Promise<void> {
     const N = await import('expo-notifications');
     if (!(await N.requestPermissionsAsync()).granted) return;
     const mine = await picksReady(), now = Date.now();
-    const days = await Promise.all([new Date(now), new Date(now - 864e5)].map((d) => api.day(d)));
+    const days = await Promise.all([new Date(now), new Date(now - 864e5)].map((d) => have(ask.day(d), true)));
     const told = JSON.parse((await AsyncStorage.getItem(TOLD)) ?? '[]') as string[];
     for (const { g, k } of due(days.flatMap((d) => d.games ?? []), mine.favs, mine.games, told, (x) => (isDone(x) ? 'recap' : isLive(x) ? 'live' : null), now)) {
       const film = await filmOf(g).catch(() => null);
@@ -31,12 +33,12 @@ async function look(): Promise<void> {
       told.push(mark(g.id, k));
       await AsyncStorage.setItem(TOLD, JSON.stringify(told.slice(-200)));
       await gamesChannel(N);
-      await N.scheduleNotificationAsync({ identifier: mark(g.id, k), content: { title: `${g.homeCompetitor.name} - ${g.awayCompetitor.name}`, body: k === 'live' ? `השידור נפתח ב${film.owner}` : `התקציר עלה ב${film.owner}`, data: { game: g.id } }, trigger: Platform.OS === 'android' ? { channelId: 'games' } : null });
+      await N.scheduleNotificationAsync({ identifier: mark(g.id, k), content: { title: `${g.homeCompetitor.name} - ${g.awayCompetitor.name}`, body: k === 'live' ? 'המשחק זמין לצפייה ישירה' : 'התקציר עלה לאפליקציה', data: { game: g.id } }, trigger: Platform.OS === 'android' ? { channelId: 'games' } : null });
     }
   } catch { /* the next look tries again */ } finally { busy = false; }
 }
 // Works only in the installed app: Expo Go has no work in the background, so there it looks only while it is open.
-if (Platform.OS !== 'web') { try { TaskManager.defineTask(TASK, async () => { await look(); return 1; }); } catch { /* not available here */ } }
+if (Platform.OS !== 'web') { try { TaskManager.defineTask(TASK, async () => { await look(); await fill(true); return 1; }); } catch { /* not available here */ } }
 
 export function startAlerts(): () => void {
   if (Platform.OS === 'web') return () => {};
