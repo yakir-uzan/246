@@ -5,15 +5,15 @@ import { ask } from '../api/asks';
 import { useLive } from '../api/useLive';
 import type { TeamStat } from '../api/types';
 import { inkOn, isLive, isPre } from '../lib/game';
-import { Box, Face, Press } from '../ui/kit';
+import { Box, Face, More, Press } from '../ui/kit';
 import { Gate } from '../ui/State';
 import { Ball } from '../ui/Icon';
 import { T } from '../ui/T';
 import { C, LTR, ltr } from '../ui/theme';
 import { useMatch } from './shared';
 
-export function Stats() {
-  const { g, colors } = useMatch();
+function useStatCats() {
+  const { g } = useMatch();
   const live = useLive(ask.gameStats(g));
   const cats = useMemo(() => {
     const by = new Map<number, { name: string; cat: string; order: number; h?: TeamStat; a?: TeamStat }>();
@@ -25,13 +25,25 @@ export function Stats() {
     const rows = [...by.values()].filter((r) => r.h && r.a).sort((x, y) => x.order - y.order);
     return [...new Set(rows.map((r) => r.cat))].map((c) => ({ c, rows: rows.filter((r) => r.cat === c) }));
   }, [live.data, g.homeCompetitor.id, g.awayCompetitor.id]);
+  return { live, cats };
+}
+type Row = { name: string; h?: TeamStat; a?: TeamStat };
+function StatRow({ r, first }: { r: Row; first: boolean }) {
+  const { colors } = useMatch(), lead = r.h?.markedTeam || r.a?.markedTeam;
+  return <View style={[s.row, first && { borderTopWidth: 0 }]}><Value v={r.h?.value} bg={lead === 1 ? colors[0] : undefined} /><T size={12} lh={15} color="#dfe2e3" center style={{ flex: 1 }}>{r.name}</T><Value v={r.a?.value} bg={lead === 2 ? colors[1] : undefined} end /></View>;
+}
+/** The first three numbers, on the details page. */
+export function StatsPeek({ more }: { more: () => void }) {
+  const { cats } = useStatCats();
+  const all = cats.flatMap((c) => c.rows), first = [...all.filter((r) => r.h?.isMajor), ...all.filter((r) => !r.h?.isMajor)].slice(0, 3);
+  return cats.length ? <Box title="סטטיסטיקות">{first.map((r, i) => <StatRow key={r.name} r={r} first={!i} />)}<More onPress={more} /></Box> : null;
+}
+export function Stats() {
+  const { g } = useMatch(), { live, cats } = useStatCats();
   return (
     <><Shots />
       <Gate live={live} empty={!cats.length} mood={isPre(g) ? 'soon' : 'stats'} title={isPre(g) ? 'הסטטיסטיקות יופיעו כשהמשחק יתחיל' : 'אין סטטיסטיקות למשחק הזה'}>
-        {cats.map(({ c, rows }) => <Box key={c} title={c}>{rows.map((r, i) => {
-          const lead = r.h?.markedTeam || r.a?.markedTeam;
-          return <View key={r.name} style={[s.row, !i && { borderTopWidth: 0 }]}><Value v={r.h?.value} bg={lead === 1 ? colors[0] : undefined} /><T size={12} lh={15} color="#dfe2e3" center style={{ flex: 1 }}>{r.name}</T><Value v={r.a?.value} bg={lead === 2 ? colors[1] : undefined} end /></View>;
-        })}</Box>)}
+        {cats.map(({ c, rows }) => <Box key={c} title={c}>{rows.map((r, i) => <StatRow key={r.name} r={r} first={!i} />)}</Box>)}
       </Gate></>
   );
 }

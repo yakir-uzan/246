@@ -48,14 +48,16 @@ function One({ e, h, a }: Row) {
   const align = { textAlign: away ? START : END } as const, full = (m?: typeof p) => m?.name ?? short(m);
   const note = kind === EV.goal ? [isOwn(e) ? 'שער עצמי' : /פנדל/.test(e.eventType.subTypeName ?? '') ? 'פנדל' : '', full(other)].filter(Boolean).join(', ') : kind === EV.woodwork ? 'קורה' : kind === EV.yellow || kind === EV.red || kind === EV.sub ? '' : /[א-ת]/.test(e.eventType.name) ? e.eventType.name : '';
   const time = minute(e);
+  // A goal that was taken back is named by what happened, the player under it.
+  const ruled = e.eventType.name === 'השער נפסל', why = (kind === EV.yellow || kind === EV.red) && /[א-ת]/.test(e.eventType.subTypeName ?? '') ? e.eventType.subTypeName : '';
   const words = (
     <View style={s.words}>
-      <T size={12.5} lh={17} color={kind === EV.sub ? C.in : C.text} style={align}>{full(p)}</T>
-      {kind === EV.sub ? <T size={11} lh={15} color={C.out} style={align}>{full(other)}</T> : note ? <T size={11} lh={15} color={C.dim} style={align}>{note}</T> : null}
+      <T size={12.5} lh={17} color={kind === EV.sub ? C.green : C.text} style={align}>{ruled ? e.eventType.name : full(p)}</T>
+      {kind === EV.sub ? <T size={11} lh={15} color={C.dim} style={align}>{full(other)}</T> : ruled || why || note ? <T size={11} lh={15} color={C.dim} style={align}>{ruled ? full(p) : why || note}</T> : null}
       {kind === EV.goal ? <After h={h} a={a} by={away ? 1 : 0} end={!away} /> : null}
     </View>
   );
-  const icon = <View style={s.icon}>{kind === EV.sub ? <Swap size={15} /> : kind === EV.woodwork ? <Woodwork size={15} /> : kind === EV.goal || kind === EV.yellow || kind === EV.red ? <Mark e={e} size={15} /> : null}</View>;
+  const icon = <View style={[s.icon, kind === EV.sub && s.pair]}>{kind === EV.sub ? <Swap /> : kind === EV.woodwork ? <Woodwork size={15} /> : kind === EV.goal || kind === EV.yellow || kind === EV.red || ruled ? <Mark e={e} size={15} /> : null}</View>;
   return (
     <Press onPress={() => open(e.playerId)} label={`${time}, ${short(p)}`} style={s.ev}>
       {away ? <View style={s.side} /> : <View style={s.side}>{words}{icon}</View>}
@@ -67,7 +69,7 @@ function One({ e, h, a }: Row) {
 const s = StyleSheet.create({
   all: { paddingTop: 16, paddingBottom: 9 }, line: { position: 'absolute', top: 24, bottom: 24, start: '50%', width: 1, backgroundColor: '#5b666b' },
   ev: { flexDirection: 'row', alignItems: 'flex-start', minHeight: 44, paddingBottom: 6 }, side: { flex: 1, flexDirection: 'row' },
-  words: { flex: 1, paddingHorizontal: 8 }, icon: { width: 38, height: 17, alignItems: 'center', justifyContent: 'center' }, after: { flexDirection: 'row', gap: 3 },
+  words: { flex: 1, paddingHorizontal: 8 }, icon: { width: 38, height: 17, alignItems: 'center', justifyContent: 'center' }, pair: { height: 32 }, after: { flexDirection: 'row', gap: 3 },
   time: { width: 42, alignItems: 'center', backgroundColor: C.card },
   brk: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, height: 25, marginBottom: 28, backgroundColor: '#000', borderWidth: 1, borderColor: '#8a9296', borderRadius: 13, paddingHorizontal: 8 },
   watch: { alignSelf: 'center', backgroundColor: C.card, paddingTop: 3 },

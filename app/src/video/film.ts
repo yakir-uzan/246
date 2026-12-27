@@ -4,6 +4,7 @@ import type { Game } from '../api/types';
 import { BASKETBALL, isDone } from '../lib/game';
 import type { Source } from './Player';
 import { findRecap, type Clip, type Team } from './recap';
+import { officialLives } from './youtube';
 
 /** What the picture's place shows. */
 export type Film = { owner: string; image?: string; play: Source; page: string; /** Other official broadcasts of the same game. */ more?: Film[] };
@@ -22,9 +23,12 @@ function get(url: string): Promise<string> {
 const team = (c: Game['homeCompetitor']): Team => ({ name: c.name, short: c.shortName, score: c.score });
 const toFilm = (c: Clip): Film => ({ owner: c.site, image: c.image, page: c.page, play: { site: c.player ?? c.page } });
 
-/** The Hebrew recap of a finished game. */
+/** The Hebrew recap of a finished game, or the official broadcast of a running one. */
 export async function filmOf(g: Game): Promise<Film | null> {
-  if (!isDone(g)) return null;
+  if (!isDone(g)) {
+    const [first, ...more] = (await officialLives(g)).map((v): Film => ({ owner: v.owner, image: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, play: { youtube: v.id }, page: `https://m.youtube.com/watch?v=${v.id}` }));
+    return first ? { ...first, more } : null;
+  }
   const key = `takzir-${g.id}`, had = readDisk<Clip>(key);
   if (had) return toFilm(had.data);
   const c = await findRecap({ home: team(g.homeCompetitor), away: team(g.awayCompetitor), start: Date.parse(g.startTime), basket: g.sportId === BASKETBALL }, get);

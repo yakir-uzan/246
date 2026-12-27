@@ -37,6 +37,8 @@ export function Box({ title, dim, children, style }: { title?: string; /** A qui
 export const Line = ({ label, value, onPress, plain }: { label: string; /** A bright label. */ plain?: boolean; value: ReactNode; onPress?: () => void }) => (
   <Press onPress={onPress} style={s.kv}><T color={plain ? C.text : C.dim}>{label}</T>{typeof value === 'string' ? <T style={{ flexShrink: 1 }}>{value}</T> : value}</Press>
 );
+/** The bottom of a card that shows only the start of something. */
+export const More = ({ t = 'עוד', onPress }: { t?: string; onPress: () => void }) => <Press onPress={onPress} label={t} style={s.more}><T size={12} color={C.dim} center>{t}</T></Press>;
 /** A thin line between things that stand side by side. */
 export const Cut = () => <View style={s.cut} />;
 /** Up to three numbers side by side, each with its name and a small line under it. */
@@ -54,7 +56,7 @@ export function Press({ onPress, onLong, children, style, label, selected, slop,
 export const IconButton = ({ label, onPress, children, selected }: { label: string; onPress: () => void; children: ReactNode; selected?: boolean }) => <Press sink label={label} selected={selected} onPress={onPress} style={s.icon}>{children}</Press>;
 
 /* ---------- choosing ---------- */
-type Choice<K extends string> = { items: { k: K; t: string }[]; value: K; onChange: (k: K) => void; /** The row can be put in another order by dragging. */ onOrder?: (keys: K[]) => void; pin?: number };
+type Choice<K extends string> = { items: { k: K; t: string; /** Pills: something there is happening now. */ dot?: boolean }[]; value: K; onChange: (k: K) => void; /** The row can be put in another order by dragging. */ onOrder?: (keys: K[]) => void; pin?: number };
 /** The underlined tabs at the top of a screen or a card. */
 export function Tabs<K extends string>({ items, value, onChange, onOrder, pin, size = 16, scroll, onColor }: Choice<K> & { size?: number; scroll?: boolean; /** In a coloured head: all white, the chosen one bold. */ onColor?: boolean }) {
   const name = new Map(items.map((i) => [i.k, i.t]));
@@ -65,9 +67,9 @@ export function Tabs<K extends string>({ items, value, onChange, onOrder, pin, s
 /** The outlined pills under the video and on player, team and league pages. */
 export const PILLS_H = 49;
 export function Pills<K extends string>({ items, value, onChange }: Choice<K>) {
-  const name = new Map(items.map((i) => [i.k, i.t]));
+  const name = new Map(items.map((i) => [i.k, i.t])), now = new Set(items.filter((i) => i.dot).map((i) => i.k));
   return <View style={s.pills}><Strip scroll keys={items.map((i) => i.k)} value={value} gap={4} row={s.pillRow} mark={s.pill} render={(k) => (
-    <Press role="tab" selected={k === value} onPress={() => onChange(k)} style={s.pillHit}><T size={13.5} lh={18} color={k === value ? C.text : C.dim}>{name.get(k)}</T></Press>
+    <Press role="tab" selected={k === value} onPress={() => onChange(k)} style={s.pillHit}><T size={13.5} lh={18} color={k === value ? C.text : C.dim}>{name.get(k)}</T>{now.has(k) ? <View style={s.pillDot} /> : null}</Press>
   )} /></View>;
 }
 /** Home team / away team. */
@@ -76,12 +78,14 @@ export const Segment = ({ items, value, onChange }: { items: string[]; value: nu
 );
 
 /* ---------- heads ---------- */
-export function PageHead({ title, sub, right, onTitle }: { title: string; sub?: string; right?: ReactNode; onTitle?: () => void }) {
+export function PageHead({ title, sub, right, onTitle, center }: { title: string; sub?: string; right?: ReactNode; onTitle?: () => void; /** Stands where the title would. */ center?: ReactNode }) {
+  // Both sides take the width of the wider one, so the title stands in the middle of the screen.
+  const [side, setSide] = useState(48);
   return (
     <View style={s.ph}>
-      <View style={{ minWidth: 48, alignItems: 'center' }}>{right}</View>
-      <Press onPress={onTitle} role="link" label={onTitle ? title : undefined} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T size={sub ? 12.5 : 15} lh={sub ? 16 : 20} w={sub ? 400 : 500} center numberOfLines={1}>{title}</T>{sub ? <T size={11} lh={15} color={C.dim} center numberOfLines={1}>{sub}</T> : null}</Press>
-      <View style={{ minWidth: 48, alignItems: 'center' }}><IconButton label="חזרה" onPress={goBack}><Back size={24} sw={2.2} /></IconButton></View>
+      <View style={{ width: side, alignItems: 'flex-start' }}><View onLayout={(e) => setSide(Math.max(48, Math.ceil(e.nativeEvent.layout.width)))} style={{ minWidth: 48, alignItems: 'center' }}>{right}</View></View>
+      {center ? <View style={{ flex: 1, alignItems: 'center' }}>{center}</View> : <Press onPress={onTitle} role="link" label={onTitle ? title : undefined} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T size={sub ? 12.5 : 15} lh={sub ? 16 : 20} w={sub ? 400 : 500} center numberOfLines={1}>{title}</T>{sub ? <T size={11} lh={15} color={C.dim} center numberOfLines={1}>{sub}</T> : null}</Press>}
+      <View style={{ width: side, alignItems: 'flex-end' }}><IconButton label="חזרה" onPress={goBack}><Back size={24} sw={2.2} /></IconButton></View>
     </View>
   );
 }
@@ -94,9 +98,11 @@ export const s = StyleSheet.create({
   tabHead: { minHeight: 38 }, tabTop: { minHeight: 43, paddingTop: 9 }, tab: { minHeight: 39, alignItems: 'center', justifyContent: 'center' }, under: { bottom: 0, height: 2, backgroundColor: C.blue },
   pills: { backgroundColor: C.card, borderBottomWidth: 1, borderColor: C.line, paddingVertical: 2 },
   trio: { flexDirection: 'row', paddingVertical: 14 }, third: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 6 }, cut: { width: 1, backgroundColor: '#2b383f' },
+  pillDot: { position: 'absolute', end: 6, top: 19, width: 6, height: 6, borderRadius: 3, backgroundColor: C.red },
   pillRow: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 8, gap: 4 }, pillHit: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16.5 },
   pill: { top: 10, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: C.blue }, down: { opacity: 0.55 }, sunk: { opacity: 0.55, transform: [{ scale: 0.92 }] },
   seg: { marginTop: 12, marginBottom: 4, marginHorizontal: 30, backgroundColor: C.inset, borderRadius: 22, padding: 2 }, segOn: { top: 0, bottom: 0, borderRadius: 20, backgroundColor: C.blue },
   segB: { minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  more: { minHeight: 44, justifyContent: 'center', borderTopWidth: 1, borderColor: C.line },
   ph: { flexDirection: 'row', alignItems: 'center', height: 56, paddingHorizontal: 4 },
 });
