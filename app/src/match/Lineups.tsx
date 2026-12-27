@@ -53,7 +53,7 @@ function Team({ c }: { c: Competitor }) {
     <>
       {c.lineups?.status === 'משוער' ? <T size={11} color={C.dim} center style={{ marginTop: 12 }}>הרכב משוער</T> : null}
       {placed.length ? (
-        <View style={[s.pitch, LTR]}><View style={s.field}><Pitch /></View>
+        <View style={s.ground}><View style={[s.pitch, LTR]}><View style={s.field}><Pitch /></View>
           {placed.map((m) => {
             const at = spot(m.yardFormation?.fieldLine ?? 0, m.yardFormation?.fieldSide ?? 50);
             return <Press key={m.id} onPress={() => open(m.id)} label={short(member(m.id))} style={[s.p, { left: `${at.x * 100}%`, top: `${at.y * 100}%` }]}><Bubble m={m} land={land} dir={swap.has(m.id) ? 'out' : undefined} /><T size={10} lh={13} center numberOfLines={1}>{short(member(m.id))}</T></Press>; // rtl-ok: positions on a physical pitch
@@ -61,7 +61,7 @@ function Team({ c }: { c: Competitor }) {
           <Press onPress={() => setLand(!land)} selected={land} label="לאום" slop={10} style={[s.land, land && { backgroundColor: '#fff' }]}><T size={12} lh={15} color={land ? '#2e7a3c' : C.text}>לאום</T></Press>
           <View pointerEvents="none" style={s.logo}><Wordmark width={34} /></View>
           {c.lineups?.formation ? <View style={s.form}><T size={13} lh={16} w={500}>{ltr(c.lineups.formation)}</T></View> : null}
-        </View>
+        </View></View>
       ) : start.length ? <Box title="הרכב"><Grid list={start} /></Box> : null}
       {came.length ? <Box title="מחליפים" style={placed.length ? s.near : undefined}><View style={s.grid}>{came.map((m, i) => {
         const e = swap.get(m.id);
@@ -84,7 +84,8 @@ function Row({ m, sub }: { m: LineupMember; sub?: string }) {
 }
 const s = StyleSheet.create({
   // The far end of the pitch is lower than the heads of those who stand there.
-  pitch: { aspectRatio: PITCH.w / PITCH.h, marginHorizontal: 8, marginTop: 64 }, field: { ...StyleSheet.absoluteFill, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, overflow: 'hidden' }, // rtl-ok: a physical pitch
+  // Room above as the padding of a parent: a margin on a view with a set ratio is taken off its height twice on the phone.
+  ground: { paddingTop: 64, paddingHorizontal: 8 }, pitch: { aspectRatio: PITCH.w / PITCH.h }, field: { ...StyleSheet.absoluteFill, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, overflow: 'hidden' }, // rtl-ok: a physical pitch
   p: { position: 'absolute', width: 72, marginLeft: -36, marginTop: -20, alignItems: 'center', gap: 2 }, // rtl-ok: positions on a physical pitch
   sign: { position: 'absolute', minWidth: DOT, height: DOT, borderRadius: DOT / 2, flexDirection: 'row', gap: 1, backgroundColor: '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: '#cccccc', alignItems: 'center', justifyContent: 'center' },
   no: { letterSpacing: -0.4 },

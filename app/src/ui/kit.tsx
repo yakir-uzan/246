@@ -18,7 +18,7 @@ export const Crest = ({ id, size = 27 }: { id: number; size?: number }) => <Pic 
 /** Leagues whose official mark is dark on transparent get its white version. */
 const DARK_MARKS = new Set([7]);
 export const LeagueMark = ({ id, size = 26 }: { id: number; size?: number }) => <Pic url={leaguePic(id, landOf(id))} style={{ width: size, height: size }} tint={DARK_MARKS.has(id) ? '#fff' : undefined} instead={<Cup size={size * 0.8} color={C.dim} />} />;
-export const Face = ({ id, size = 36, ring = '#6b7173', rw = 1.5 }: { id?: number; size?: number; ring?: string; rw?: number }) => <Pic url={facePic(id ?? 0)} fit="cover" style={{ width: size, height: size, borderRadius: size / 2, borderWidth: rw, borderColor: ring, backgroundColor: '#fff' }} />;
+export const Face = ({ id, size = 36, ring = '#6b7173', rw = 1.5 }: { id?: number; size?: number; ring?: string; rw?: number }) => <Pic url={facePic(id ?? 0)} first={require('../../assets/face.png')} fit="cover" style={{ width: size, height: size, borderRadius: size / 2, borderWidth: rw, borderColor: ring, backgroundColor: '#fff' }} />;
 export const Flag = ({ id, size = 36 }: { id: number; size?: number }) => <Pic url={flagPic(id)} fit="cover" style={{ width: size, height: size, borderRadius: size / 2 }} />;
 export const ChannelLogo = ({ c, w }: { c: Channel; w: number }) => <Image source={c.logo} style={{ width: w, height: w / c.ratio }} contentFit="contain" accessibilityLabel={c.name} />;
 export const ChannelChip = ({ c, h = 22 }: { c: Channel; h?: number }) => (
