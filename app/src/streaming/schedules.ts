@@ -80,7 +80,7 @@ const aliases = (c: Game['homeCompetitor']) =>
     .filter(n => n.trim().length >= 3 && (!c.nameForURL || !c.nameForURL.startsWith(n.trim() + '-')));
 
 // A listing is only a hint. It cannot enter the playback queue.
-export function listing(game: Game, schedule: Schedule): string | undefined {
+function matched(game: Game, schedule: Schedule): Listing | undefined {
   const start = Date.parse(game.startTime);
   if (game.statusGroup !== 3 || !Number.isFinite(start) || schedule.state !== 'list') return;
   const home = aliases(game.homeCompetitor), away = aliases(game.awayCompetitor);
@@ -92,8 +92,25 @@ export function listing(game: Game, schedule: Schedule): string | undefined {
       home.some(n => h.includes(n) && away.some(m => m !== n && h.replace(n, ' ').includes(m)));
     return h !== a && home.includes(h) && away.includes(a);
   });
-  const match = matches[0];
-  if (!match || matches.length !== 1) return;
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+// Reuse the spelling on the schedule, never its player, scripts or stream URLs.
+export function broadcastQuery(game: Game, schedules: Schedule[]): string | undefined {
+  if (![1, 2].includes(game.sportId) || wrong.test([game.competitionDisplayName, game.homeCompetitor.name, game.awayCompetitor.name].join(' '))) return;
+  for (const schedule of schedules) {
+    const m = matched(game, schedule);
+    if (!m) continue;
+    // Posts are free text. Only send team names, never the post, to the video search.
+    const home = m.post ? game.homeCompetitor.name : m.home;
+    const away = m.post ? game.awayCompetitor.name : m.away;
+    return [clean(home).trim(), clean(away).trim(), game.sportId === 2 ? 'basketball' : 'football', 'live'].join(' ');
+  }
+}
+
+export function listing(game: Game, schedule: Schedule): string | undefined {
+  const match = matched(game, schedule);
+  if (!match) return;
   const page = schedule.page;
   if (!pages.includes(page)) return;
   if (page.startsWith('t.me/s/') && match.post && /^\d+$/.test(match.post))

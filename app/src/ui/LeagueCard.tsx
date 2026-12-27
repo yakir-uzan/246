@@ -6,6 +6,7 @@ import { isLive } from '../lib/game';
 import { GameRow, openLeague } from './games';
 import { Card, LeagueMark, Press } from './kit';
 import { Down } from './Icon';
+import { Fold, Turn } from './motion';
 import { LeagueTable } from './Standings';
 import { T } from './T';
 import { C, ltr } from './theme';
@@ -26,10 +27,12 @@ export function LeagueCard({ g, extra }: { g: Group; extra?: (g: Game) => ReactN
       <View style={s.head}>
         <LeagueHead g={g} country />
         <T size={12.5} color={C.dim}>{live ? <T color={C.red}>{ltr(live)}</T> : null}{live ? '/' : ''}{ltr(g.games.length)}</T>
-        <Press label={open ? 'סגירה' : 'פתיחה'} slop={6} onPress={() => setOpen(!open)} style={s.fold}><View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><Down size={16} color={C.dim} /></View></Press>
+        <Press label={open ? 'סגירה' : 'פתיחה'} slop={6} onPress={() => setOpen(!open)} style={s.fold}><Turn on={open}><Down size={16} color={C.dim} /></Turn></Press>
       </View>
-      {open ? g.games.map((x) => <View key={x.id}><GameRow g={x} />{extra?.(x)}</View>) : null}
-      {open && g.c.hasStandings ? <><Press onPress={() => setTable(!table)} slop={8} style={s.more}><T size={11} color={C.dim}>{table ? 'הסתר טבלה' : 'הצג טבלה'}</T></Press>{table ? <LeagueTable id={g.c.id} sport={g.c.sportId} mark={g.games.flatMap((x) => [x.homeCompetitor.id, x.awayCompetitor.id])} /> : null}</> : null}
+      <Fold open={open}>
+        {g.games.map((x) => <View key={x.id}><GameRow g={x} />{extra?.(x)}</View>)}
+        {g.c.hasStandings ? <><Press onPress={() => setTable(!table)} slop={8} style={s.more}><T size={11} color={C.dim}>{table ? 'הסתר טבלה' : 'הצג טבלה'}</T></Press><Fold open={table}><LeagueTable id={g.c.id} sport={g.c.sportId} mark={g.games.flatMap((x) => [x.homeCompetitor.id, x.awayCompetitor.id])} /></Fold></> : null}
+      </Fold>
     </Card>
   );
 }

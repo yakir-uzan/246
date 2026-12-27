@@ -6,6 +6,10 @@ import { router } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { ask } from '../../src/api/asks';
 import { useLive } from '../../src/api/useLive';
+import Animated from 'react-native-reanimated';
+import { arranged } from '../../src/lib/order';
+import { picks, usePicks } from '../../src/store/picks';
+import { soft, Swap } from '../../src/ui/motion';
 import { Pic } from '../../src/ui/Pic';
 import { ago, loadNews, type NewsItem } from '../../src/news/news';
 import { IconButton, Press, Tabs } from '../../src/ui/kit';
@@ -49,7 +53,7 @@ const Article = memo(function Article({ n, on, onLike, now }: { n: NewsItem; on:
       </Press>
       <View style={s.foot}>
         <Press onPress={() => onLike(n.url)} label="אהבתי" selected={on} slop={6} style={s.btn}>
-          <View style={[s.like, on && { backgroundColor: C.blue }]}><Thumb size={16} /></View>
+          <Animated.View style={[s.like, { backgroundColor: on ? C.blue : `${C.blue}00` }, soft(['backgroundColor'])]}><Thumb size={16} /></Animated.View>
         </Press>
         <Press onPress={() => share(n)} label="שיתוף" slop={6} style={[s.btn, { gap: 9 }]}>
           <ShareIcon size={18} sw={1.9} /><T size={12}>שתף</T>
@@ -65,7 +69,7 @@ export default function News() {
   const [pulling, setPulling] = useState(false);
   const [liked, like] = useLiked();
   const all = live.data;
-  const sources = useMemo(() => [...new Set((all ?? []).map((n) => n.source))], [all]);
+  const kept = usePicks().order?.news, sources = useMemo(() => arranged([...new Set((all ?? []).map((n) => n.source))], kept, (k) => k), [all, kept]);
   const list = useMemo(() => (all ?? []).filter((n) => !source || n.source === source), [all, source]);
   const now = useMemo(() => Date.now(), [all]);
   const tabs = useMemo(() => [{ k: '', t: 'הכל' }, ...sources.map((k) => ({ k, t: k }))], [sources]);
@@ -73,16 +77,16 @@ export default function News() {
   return (
     <View style={s.screen}>
       <TopBar actions={<IconButton label="חיפוש" onPress={() => router.push('/search')}><Search size={22} sw={2.3} /></IconButton>}>
-        <Tabs items={tabs} value={sources.includes(source) ? source : ''} onChange={setSource} scroll />
+        <Tabs items={tabs} value={sources.includes(source) ? source : ''} onChange={setSource} scroll pin={1} onOrder={(l) => picks.order({ news: l.slice(1) })} />
       </TopBar>
-      <Gate live={live} empty={list.length === 0} mood="news" title="אין חדשות עכשיו">
+      <Swap view={source} at={tabs.findIndex((x) => x.k === source)} style={{ flex: 1 }}><Gate live={live} empty={list.length === 0} mood="news" title="אין חדשות עכשיו">
         <FlatList
           data={list} keyExtractor={(n) => n.url} contentContainerStyle={s.list}
           renderItem={({ item }) => <Article n={item} on={liked.has(item.url)} onLike={like} now={now} />}
           initialNumToRender={4} windowSize={7}
           refreshControl={<RefreshControl refreshing={pulling} tintColor={C.blue} colors={[C.blue]} progressBackgroundColor={C.card} onRefresh={() => { setPulling(true); void live.refresh().finally(() => setPulling(false)); }} />}
         />
-      </Gate>
+      </Gate></Swap>
     </View>
   );
 }

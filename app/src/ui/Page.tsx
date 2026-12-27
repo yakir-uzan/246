@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BASKETBALL, heroColors } from '../lib/game';
 import { Back, Ball, Basket } from './Icon';
 import { goBack, IconButton, Tabs } from './kit';
+import { Swap } from './motion';
 import { T } from './T';
 import { C } from './theme';
 
@@ -68,7 +69,7 @@ export function Page<K extends string>({ color, sport, name, sub, picture, tall,
         <Animated.ScrollView ref={ref} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} maintainVisibleContentPosition={days ? { minIndexForVisible: 0 } : undefined}
           onLayout={(e) => { at.box = e.nativeEvent.layout.height; }}
           onContentSizeChange={(_, h) => { if (at.above && h > at.all) { at.above = false; rebase(at.base + h - at.all); } at.all = h; }}
-          contentContainerStyle={{ paddingTop: roof, paddingBottom: bottom + 20 }}>{children}</Animated.ScrollView>
+          contentContainerStyle={{ paddingTop: roof, paddingBottom: bottom + 20 }}>{days ? children : <Swap view={view} at={tabs.findIndex((x) => x.k === tab)}>{children}</Swap>}</Animated.ScrollView>
         <Animated.View style={[s.head, { transform: [{ translateY: shift }] }]}>
           <LinearGradient colors={heroColors(color)} style={{ height: top + full, paddingTop: top, overflow: 'hidden' }}>
             <View pointerEvents="none" style={StyleSheet.absoluteFill}>{MARKS.map(([x, v, z], i) => <View key={i} style={[s.mark, { start: `${x}%`, top: top + v }]}><Sport size={z} /></View>)}</View>

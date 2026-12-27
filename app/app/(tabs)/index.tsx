@@ -14,6 +14,7 @@ import { Calendar } from '../../src/ui/Calendar';
 import { DayButton, LiveSwitch } from '../../src/ui/DayTools';
 import { DayList } from '../../src/ui/DayList';
 import { LeagueCard, LeagueHead } from '../../src/ui/LeagueCard';
+import { Fold } from '../../src/ui/motion';
 import { LegionLines } from '../../src/ui/LegionLines';
 import { TopBar } from '../../src/ui/TopBar';
 import { T } from '../../src/ui/T';
@@ -59,11 +60,11 @@ export default function Results() {
         <DayButton day={day} onPress={() => setCal(true)} />
         <LiveSwitch count={playing} on={live} onChange={setLive} />
       </>}>
-        {find ? <View style={s.find}><TextInput autoFocus value={text} onChangeText={setText} placeholder="קבוצה או ליגה" placeholderTextColor={C.dim} accessibilityLabel="חיפוש קבוצה או ליגה" returnKeyType="search" onSubmitEditing={() => { const q = text; closeFind(); router.push({ pathname: '/search', params: { q } }); }} style={s.input} /></View> : null}
+        <Fold open={find}><View style={s.find}><TextInput autoFocus value={text} onChangeText={setText} placeholder="קבוצה או ליגה" placeholderTextColor={C.dim} accessibilityLabel="חיפוש קבוצה או ליגה" returnKeyType="search" onSubmitEditing={() => { const q = text; closeFind(); router.push({ pathname: '/search', params: { q } }); }} style={s.input} /></View></Fold>
         <Tabs items={[{ k: 'my', t: 'התוצאות שלי' }, { k: 'all', t: 'כל התוצאות' }]} value={tab} onChange={setTab} />
-        {tab === 'all' ? <View style={s.sports}>{([['il', 'ליגיונרים', null], ['1', 'כדורגל', Ball], ['2', 'כדורסל', Basket]] as const).map(([k, t, I]) => (
+        <Fold open={tab === 'all'}><View style={s.sports}>{([['il', 'ליגיונרים', null], ['1', 'כדורגל', Ball], ['2', 'כדורסל', Basket]] as const).map(([k, t, I]) => (
           <Press key={k} role="tab" selected={sport === k} onPress={() => setSport(k)} style={s.sport}>{I ? <I size={17} color={sport === k ? C.text : C.dim} /> : <FlagIL size={19} dim={sport !== k} />}<T size={10} lh={13} color={sport === k ? C.text : C.dim}>{t}</T></Press>
-        ))}</View> : null}
+        ))}</View></Fold>
       </TopBar>
       <DayList pad={tab === 'all' ? 17 : 0}
         key={`${tab}${sport}${live}${!!text}${from.n}`} day={from.day} single={live || !!text} build={build} none={none} search={!!text} onDay={setDay} onToday={() => open(new Date())} label={(i) => (i.el === 'mine' ? <SectionPill s={i.s} /> : null)}

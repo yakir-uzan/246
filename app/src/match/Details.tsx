@@ -8,6 +8,7 @@ import { BASKETBALL, clock, FOOTBALL, isDone, isPre, points, shortDay } from '..
 import { Box, Face, Line, Press, Tabs } from '../ui/kit';
 import { State } from '../ui/State';
 import { GameRow, openPlayer, openTeam } from '../ui/games';
+import { Fold, Swap } from '../ui/motion';
 import { T } from '../ui/T';
 import { C, ltr } from '../ui/theme';
 import { Events } from './Events';
@@ -59,11 +60,11 @@ function KeyPlayers() {
   return (
     <Box title="שחקנים מובילים">
       {cats.length > 1 ? <Tabs size={12.5} items={cats.map((c, i) => ({ k: String(i), t: c.name }))} value={String(cats.indexOf(k))} onChange={(v) => setAt(Number(v))} /> : null}
-      <View style={s.kp}>
+      <Fold now={at}><Swap view={at} at={at} style={s.kp}>
         <Press onPress={() => openPlayer(h.athleteId)} style={s.kf}><Face id={h.athleteId} size={64} /><T size={12} center>{h.shortName ?? h.name}</T></Press>
         <View style={{ gap: 8 }}>{(h.stats ?? []).map((x, i) => <View key={x.name} style={s.kr}><Chip v={x.value} /><T size={11} color={C.dim} center style={{ width: 74 }}>{x.name}</T><Chip v={a.stats?.[i]?.value ?? '-'} /></View>)}</View>
         <Press onPress={() => openPlayer(a.athleteId)} style={s.kf}><Face id={a.athleteId} size={64} /><T size={12} center>{a.shortName ?? a.name}</T></Press>
-      </View>
+      </Swap></Fold>
     </Box>
   );
 }

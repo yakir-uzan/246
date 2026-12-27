@@ -7,6 +7,7 @@ import { BASKETBALL } from '../lib/game';
 import { Crest, Press } from './kit';
 import { Gate } from './State';
 import { openTeam } from './games';
+import { Swap } from './motion';
 import { T } from './T';
 import { C, ltr } from './theme';
 
@@ -42,7 +43,7 @@ export function StandingsView({ list, sport, mark = [] }: { list: Standing[]; sp
   return (
     <View>
       {list.length > 1 ? <View style={s.stages}>{list.map((l, i) => <Press key={i} selected={i === open} onPress={() => setOpen(i)} style={s.stage}><T size={11} color={i === open ? C.text : C.dim} w={i === open ? 500 : 400}>{l.displayName ?? `שלב ${i + 1}`}</T></Press>)}</View> : null}
-      {nums.map((n) => <View key={n}>{nums.length > 1 && names.get(n) ? <T w={500} style={{ paddingHorizontal: 12, paddingTop: 12 }}>{names.get(n)}</T> : null}<Rows rows={(st.rows ?? []).filter((r) => (r.groupNum ?? 0) === n)} basket={sport === BASKETBALL} mark={mark} dest={dest} /></View>)}
+      <Swap view={open} at={open}>{nums.map((n) => <View key={n}>{nums.length > 1 && names.get(n) ? <T w={500} style={{ paddingHorizontal: 12, paddingTop: 12 }}>{names.get(n)}</T> : null}<Rows rows={(st.rows ?? []).filter((r) => (r.groupNum ?? 0) === n)} basket={sport === BASKETBALL} mark={mark} dest={dest} /></View>)}</Swap>
       {used.length ? <View style={s.keys}>{used.map((d) => <View key={d.num} style={s.key}><View style={[s.dot, { backgroundColor: d.color }]} /><T size={10.5} color={C.dim}>{d.name}</T></View>)}</View> : null}
     </View>
   );

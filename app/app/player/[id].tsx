@@ -12,6 +12,7 @@ import { Box, Crest, Cut, Face, Flag, IconButton, LeagueMark, Line, PageHead, Pr
 import { Cup, Star } from '../../src/ui/Icon';
 import { Page } from '../../src/ui/Page';
 import { State } from '../../src/ui/State';
+import { Fold } from '../../src/ui/motion';
 import { T } from '../../src/ui/T';
 import { C, ltr } from '../../src/ui/theme';
 
@@ -82,7 +83,7 @@ function Path({ a, all }: { a: Athlete; all: AthleteAnswer }) {
 }
 function Bio({ text }: { text?: string }) {
   const [more, setMore] = useState(false);
-  return text ? <Box title="על השחקן" style={s.box}><Press onPress={() => setMore(!more)} style={{ padding: 12 }}><T lh={18} numberOfLines={more ? undefined : 6}>{text}</T></Press></Box> : null;
+  return text ? <Box title="על השחקן" style={s.box}><Fold now={more}><Press onPress={() => setMore(!more)} style={{ padding: 12 }}><T lh={18} numberOfLines={more ? undefined : 6}>{text}</T></Press></Fold></Box> : null;
 }
 function Seasons({ a }: { a: Athlete }) {
   return <>{(a.highlightStats ?? []).map((h) => (

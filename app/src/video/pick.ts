@@ -36,13 +36,19 @@ export function names(s: Side, basket: boolean): string[] {
   return [...he, ...en];
 }
 const says = (title: string, s: Side, basket: boolean) => { const t = clean(title); return names(s, basket).some((n) => t.includes(` ${n} `) || (/[א-ת]/.test(n) && t.includes(`${n} `))); };
-const NOT = /המשחק המלא|full (match|game)(?! highlights)|preview|press conference|מסיבת עיתונאים|reaction|watchalong|נשים|נוער|women|femen|\bu1[79]\b|\bu2[13]\b/i;
+const NOT = /המשחק המלא|full (match|game)|preview|press conference|מסיבת עיתונאים|reaction|watchalong|highlights|replay|audio only|תקציר|שידור חוזר|נשים|נוער|women|femen|\bu1[79]\b|\bu2[13]\b/i;
 
 /** Only an official channel, or a verified channel that carries the name of one of the two teams. */
 export function trusted(v: Video, m: Match): boolean {
-  return v.ownerId in OFFICIAL || (v.verified && (says(v.owner, m.home, false) || says(v.owner, m.away, false)));
+  return Object.hasOwn(OFFICIAL, v.ownerId) || (v.verified && (says(v.owner, m.home, false) || says(v.owner, m.away, false)));
 }
 const both = (v: Video, m: Match) => says(v.title, m.home, m.basket) && says(v.title, m.away, m.basket);
-const rank = (v: Video) => (v.ownerId in OFFICIAL ? 0 : 1);
+const official = (v: Video) => Object.hasOwn(OFFICIAL, v.ownerId);
+/** Clubs have a team in each sport under one name: a title or a channel that speaks of the other sport is another game. */
+const other = (v: Video, m: Match) => (m.basket ? /כדורגל|football|soccer|premier league/i : /כדורסל|basketball|\bnba\b|euroleague/i).test(`${v.title} ${official(v) ? OFFICIAL[v.ownerId] : v.owner}`);
 
-export const pickLive = (list: Video[], m: Match): Video | null => list.filter((v) => v.live && trusted(v, m) && both(v, m) && !NOT.test(v.title)).sort((x, y) => rank(x) - rank(y))[0] ?? null;
+/** All the official broadcasts of the game, each one once: the leagues' and broadcasters' own channels first. */
+export function pickLives(list: Video[], m: Match): Video[] {
+  const seen = new Set<string>(), fit = list.filter((v) => v.live && trusted(v, m) && both(v, m) && !NOT.test(v.title) && !other(v, m) && !seen.has(v.id) && seen.add(v.id));
+  return [...fit.filter(official), ...fit.filter((v) => !official(v))];
+}

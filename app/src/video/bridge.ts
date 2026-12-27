@@ -2,7 +2,9 @@
 export type Tick = { k: 'tick'; t: number; d: number; on: boolean; ad: boolean; wait: boolean; /** A picture is really moving, the film's or the advertisement's. */ pic: boolean };
 /** The qualities the site has for this film, and the one that plays. */
 export type Quality = { k: 'quality'; list: string[]; at: number };
-export type Said = Tick | Quality | { k: 'error' };
+/** gone: this film will not play here at all, so there is no use in trying it again. */
+export type Fault = { k: 'error'; gone?: boolean };
+export type Said = Tick | Quality | Fault;
 export function heard(data: string): Said | null {
   try { const m = JSON.parse(data) as Said; return m.k === 'tick' || m.k === 'error' || (m.k === 'quality' && Array.isArray(m.list)) ? m : null; } catch { return null; }
 }
@@ -32,23 +34,21 @@ else{var on=!v.paused;hold=v.currentTime;var back=function(){v.removeEventListen
 qAt=i;tellQ()};
 // The film has to run for a moment first: one site starts it and only then cuts to an advertisement. An advertisement inside a frame of its own cannot be seen from here, so it is given a moment to appear.
 var moved=0,kind=0;var moving=function(a){var run=[].slice.call(document.querySelectorAll('video')).some(function(x){return !x.paused&&x.readyState>2&&x.currentTime>.25&&x.clientWidth>120&&(a||x===main())});
-if(a&&run)return true;var k=a?1:run?2:0;if(k!==kind){kind=k;moved=Date.now()}return k>0&&Date.now()-moved>(a?2500:1000)};
-var want=false,since=Date.now(),failed=false,rate=1,muted=false;
+if(a&&run)return true;var k=a?1:run?2:0;if(k!==kind){kind=k;moved=Date.now()}var b=box(),up=b&&/vjs-ad-playing/.test(b.className);return k>0&&Date.now()-moved>(a?(up?900:2500):900)};
+// hid: our picture still covers the film, so the film is silent. Sound and picture start together, when the cover is told to lift.
+var want=false,since=Date.now(),failed=false,rate=1,muted=false,hid=true;var quiet=function(){return muted||hid};
 var play=function(){want=true;var v=main(),b=box();if(!v)return;if(!v.currentSrc||v.currentTime===0){var p=b&&b.querySelector('.vjs-big-play-button');if(p)p.click()}
 setTimeout(function(){var v=main();if(want&&v&&v.paused&&!ad()){var r=v.play();r&&r.catch&&r.catch(function(){})}},900)};
-window.app246=function(c,x){if(c==='wide'){document.documentElement.classList.toggle('app246-wide',!!x);return}var v=main();if(!v||ad())return;if(c==='play'){play()}else if(c==='pause'){want=false;v.pause()}else if(c==='seek'){v.currentTime=Math.max(0,Math.min(x,(v.duration||x)-.25))}else if(c==='rate'){rate=x;v.playbackRate=x}else if(c==='quality'){setQ(x)}else if(c==='mute'){muted=!!x;v.muted=muted}};
-var go=setInterval(function(){var v=main(),b=box();if(!v||!b)return;clearInterval(go);document.head.appendChild(css);b.classList.add('app246-fill');for(var e=b.parentElement;e&&e!==document.body;e=e.parentElement){e.style.setProperty('transform','none','important');e.style.setProperty('filter','none','important')}v.setAttribute('playsinline','');play()},250);
-setInterval(function(){var v=main(),a=ad();if(v&&v.readyState>1&&!a){if(v.playbackRate!==rate)v.playbackRate=rate;if(v.muted!==muted)v.muted=muted;if(!v.paused&&v.currentTime>.2)findQ()}
+window.app246=function(c,x){if(c==='wide'){document.documentElement.classList.toggle('app246-wide',!!x);return}var v=main();if(!v||ad())return;if(c==='play'){play()}else if(c==='pause'){want=false;v.pause()}else if(c==='seek'){v.currentTime=Math.max(0,Math.min(x,(v.duration||x)-.25))}else if(c==='rate'){rate=x;v.playbackRate=x}else if(c==='quality'){setQ(x)}else if(c==='mute'){muted=!!x;v.muted=quiet()}};
+var go=setInterval(function(){var v=main(),b=box();if(!v||!b)return;clearInterval(go);document.head.appendChild(css);b.classList.add('app246-fill');for(var e=b.parentElement;e&&e!==document.body;e=e.parentElement){e.style.setProperty('transform','none','important');e.style.setProperty('filter','none','important')}v.setAttribute('playsinline','');v.muted=quiet();play()},250);
+var beat=function(){var v=main(),a=ad(),p=moving(a);if(p&&hid){hid=false;if(v)v.muted=quiet()}if(v&&v.readyState>1&&!a){if(v.playbackRate!==rate)v.playbackRate=rate;if(v.muted!==quiet())v.muted=quiet();if(!v.paused&&v.currentTime>.2)findQ()}
 var ok=v&&(v.readyState>1||a);if(ok)since=Date.now();if(!failed&&want&&!ok&&Date.now()-since>25000){failed=true;say({k:'error'})}
-say({k:'tick',pic:moving(a),t:hold!==null?hold:v?v.currentTime||0:0,d:v&&isFinite(v.duration)?v.duration||0:0,on:!!v&&!v.paused&&!v.ended,ad:a,wait:!v||(want&&!a&&v.readyState<3&&!v.ended)})},300)})();true;`;
+say({k:'tick',pic:p,t:hold!==null?hold:v?v.currentTime||0:0,d:v&&isFinite(v.duration)?v.duration||0:0,on:!!v&&!v.paused&&!v.ended,ad:a,wait:!v||(want&&!a&&v.readyState<3&&!v.ended)})};setInterval(beat,300);
+// While covered it is looked at more often, so the cover lifts at once.
+var soon=setInterval(function(){if(!hid)clearInterval(soon);else if(moving(ad()))beat()},60)})();true;`;
 
 /** YouTube asks an app to introduce itself with its own id as the page address. Used for official live broadcasts only. */
 export const ME = 'https://com.uystudio.app246';
 export const youtubePage = (id: string) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden;border:0}</style><div id="p"></div>
-<script>${SAY}var timer;
-function fail(){clearTimeout(timer);say({k:'error'})}
-function arm(){clearTimeout(timer);timer=setTimeout(fail,20000)}
-arm();
-function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'${id}',width:'100%',height:'100%',playerVars:{playsinline:1,autoplay:1,rel:0,fs:0,hl:'he',origin:'${ME}'},events:{onReady:function(e){clearTimeout(timer);e.target.playVideo()},
-onStateChange:function(e){clearTimeout(timer);if(e.data===0)fail();else if(e.data===3)arm()},
-onError:fail}})}</script><script src="https://www.youtube.com/iframe_api"></script>`;
+<script>${SAY}var timer,bad=function(gone){clearTimeout(timer);say({k:'error',gone:!!gone})},arm=function(){clearTimeout(timer);timer=setTimeout(bad,20000)};arm();
+function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'${id}',width:'100%',height:'100%',playerVars:{playsinline:1,autoplay:1,rel:0,fs:0,hl:'he',origin:'${ME}'},events:{onReady:function(e){clearTimeout(timer);e.target.playVideo()},onStateChange:function(e){clearTimeout(timer);if(e.data===0)bad(true);else if(e.data===3)arm()},onError:function(e){bad(e.data!==5)}}})}</script><script src="https://www.youtube.com/iframe_api"></script>`;

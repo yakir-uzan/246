@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { listing, pages, parseSchedule, scan } from '../src/streaming/schedules.ts';
+import { broadcastQuery, listing, pages, parseSchedule, scan } from '../src/streaming/schedules.ts';
 
 const game = {
   id: 1, sportId: 2, competitionId: 3, statusGroup: 3, statusText: 'LIVE', startTime: '2026-12-27T03:30:00Z',
@@ -73,4 +73,27 @@ test('a known redirect does not generate another request', async () => {
   assert.equal(calls.size, 19);
   assert.ok(!calls.has('site06.superabbit77.my'));
   assert.equal(results.find(r => r.page === 'site06.superabbit77.my')?.state, 'mirror');
+});
+
+test('matching public pages yield a single sports search without third-party URLs', () => {
+  const lists = [parseSchedule('1nextbet7.tv',row), parseSchedule('hamalsport.tv',row)];
+  assert.equal(broadcastQuery(game, lists), 'utah jazz indiana pacers basketball live');
+  assert.equal(broadcastQuery({...game,statusGroup:4}, lists), undefined);
+  assert.equal(broadcastQuery(game,[parseSchedule('hamalsport.tv',row+row)]), undefined);
+  const post = '<div data-post="deellsport/9"><div class="tgme_widget_message_text">שידור יוטה נגד אינדיאנה https://invalid.example</div><time datetime="2026-12-27T03:35:00Z"></time>';
+  assert.equal(broadcastQuery(game,[parseSchedule('t.me/s/deellsport',post)]), 'יוטה אינדיאנה basketball live');
+});
+
+test('existing player receives deduplicated films and can switch to the additional broadcast', async () => {
+  const { mergeFilms } = await import('../src/streaming/mergeFilms.ts');
+  const { after, begin } = await import('../src/video/turns.ts');
+  const film = (youtube: string) => ({page: 'https://m.youtube.com/watch?v=' + youtube, play: {youtube}, owner: 'test'});
+  const first = film('abcdefghijk'), second = film('12345678901');
+  const primary = { ...first, more: [second] };
+  const extra = { ...second, more: [film('ABCDEFGHIJK'), film('bad'), { ...first, page:'https://invalid.example' }] };
+  const films = mergeFilms(primary, extra);
+  assert.deepEqual(films.map(f => f.page), [first.page, second.page, film('ABCDEFGHIJK').page]);
+  assert.equal(after(begin(first), mergeFilms(first, second), true)?.turn.film.page, second.page);
+  assert.deepEqual(mergeFilms(null, { ...first, play: {site:'https://invalid.example'} }), []);
+  assert.deepEqual(mergeFilms(first,null), [first]);
 });
