@@ -34,3 +34,13 @@ test('new embedded surface starts observation after exact channel selection',()=
   tick();
   assert.equal(started,1);
 });
+
+test('exact channel selection is reported even if the embedded player is reused',()=>{
+  const url='https://example.test/', channel='test-station';
+  const received:string[]=[];
+  const frame={getAttribute:()=> 'https://example.test/embed'};
+  new Function('location','document','window','setInterval',selectChannel(url,channel,''))(
+    {href:url},{querySelectorAll:()=>[frame],querySelector:(s:string)=>s==='video'?null:{click:()=>{}}},
+    {ReactNativeWebView:{postMessage:(x:string)=>received.push(x)}},()=>1);
+  assert.deepEqual(received,['selected']);
+});

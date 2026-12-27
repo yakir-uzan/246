@@ -26,6 +26,10 @@ export function selectChannel(url:string, channel:string, observe:string) {
     function start(){if(window.__matchView)return; ${observe}}
     if(old) old.addEventListener('loadstart',start,{once:true});
     tile.click();
+    // A provider can reuse the same opaque embedded player when its station
+    // changes; the outer DOM and media URL need not change. After the exact
+    // click, reveal that surface, but never say a picture is playing.
+    if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage('selected');
     var timer=setInterval(function(){
       var video=document.querySelector('video');
       var changedFrame=[].some.call(document.querySelectorAll('iframe'),function(f){return !frames.some(function(old){return old[0]===f&&old[1]===f.getAttribute('src')})});
