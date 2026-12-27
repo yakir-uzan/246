@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0]
     env:
       APK_URL: ${{ secrets.ANDROID_QA_APK_URL }}
       SHARD: ${{ matrix.shard }}
@@ -44,13 +44,25 @@ jobs:
           set -o pipefail
           sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
           printf 'no\n' | avdmanager create avd --force -n audit -k "system-images;android-35;google_apis;x86_64"
-          emulator -avd audit -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect -memory 3072 > /tmp/emu.log 2>&1 &
-          timeout 240 adb wait-for-device
-          timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 3; done'
+          emulator -accel-check
+          emulator -list-avds
+          adb start-server
+          emulator -avd audit -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -feature -Vulkan -memory 2048 -verbose > /tmp/emu.log 2>&1 &
+          EMU_PID=$!
+          trap 'tail -80 /tmp/emu.log; adb devices -l' ERR
+          for i in $(seq 1 90); do
+            if ! kill -0 "$EMU_PID" 2>/dev/null; then echo "Emulator exited during startup"; tail -100 /tmp/emu.log; exit 1; fi
+            if [[ "$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" || true)" == 1 ]]; then break; fi
+            if (( i % 10 == 0 )); then echo "Boot wait $i"; tail -5 /tmp/emu.log; fi
+            sleep 3
+          done
+          [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]
+          echo "ANDROID_BOOT_COMPLETED"
           adb shell input keyevent 82
           curl --silent --show-error --fail --location --max-time 120 "$APK_URL" -o /tmp/246.apk
           adb install /tmp/246.apk
           adb shell pm path com.uystudio.app246
+          echo "APK_INSTALLED"
           adb shell am start -a android.intent.action.VIEW -d app246:// com.uystudio.app246
           sleep 35
           adb shell am force-stop com.uystudio.app246

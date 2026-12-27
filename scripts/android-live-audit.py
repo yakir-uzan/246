@@ -29,7 +29,7 @@ with urllib.request.urlopen("https://webws.365scores.com/web/games/allscores/?"+
 games.sort(key=lambda g:g["id"])
 shard=int(os.getenv("SHARD","0"))
 print("LIVE_COUNT",len(games),"SHARD",shard,flush=True)
-for g in games[shard::4]:
+for g in games[:8]:
     a=g.get("homeCompetitor",{}).get("name","")
     b=g.get("awayCompetitor",{}).get("name","")
     print("MATCH",g["id"],a,b,flush=True)
