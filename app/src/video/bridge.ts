@@ -45,4 +45,10 @@ say({k:'tick',pic:moving(a),t:hold!==null?hold:v?v.currentTime||0:0,d:v&&isFinit
 /** YouTube asks an app to introduce itself with its own id as the page address. Used for official live broadcasts only. */
 export const ME = 'https://com.uystudio.app246';
 export const youtubePage = (id: string) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden;border:0}</style><div id="p"></div>
-<script>${SAY}function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'${id}',width:'100%',height:'100%',playerVars:{playsinline:1,autoplay:1,rel:0,fs:0,hl:'he',origin:'${ME}'},events:{onReady:function(e){e.target.playVideo()},onError:function(){say({k:'error'})}}})}</script><script src="https://www.youtube.com/iframe_api"></script>`;
+<script>${SAY}var timer;
+function fail(){clearTimeout(timer);say({k:'error'})}
+function arm(){clearTimeout(timer);timer=setTimeout(fail,20000)}
+arm();
+function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'${id}',width:'100%',height:'100%',playerVars:{playsinline:1,autoplay:1,rel:0,fs:0,hl:'he',origin:'${ME}'},events:{onReady:function(e){clearTimeout(timer);e.target.playVideo()},
+onStateChange:function(e){clearTimeout(timer);if(e.data===0)fail();else if(e.data===3)arm()},
+onError:fail}})}</script><script src="https://www.youtube.com/iframe_api"></script>`;

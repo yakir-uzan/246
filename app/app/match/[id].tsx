@@ -1,3 +1,4 @@
+import { LiveStage } from '../../src/streaming/LiveStage';
 import { useEffect, useMemo, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -6,7 +7,7 @@ import { ask } from '../../src/api/asks';
 import { near } from '../../src/api/fill';
 import { useLive } from '../../src/api/useLive';
 import type { Competitor, Game } from '../../src/api/types';
-import { FOOTBALL, isLive, isPre, pairColors, shortDay, stateText, teamHex } from '../../src/lib/game';
+import { FOOTBALL, isDone, isLive, isPre, pairColors, shortDay, stateText, teamHex } from '../../src/lib/game';
 import { remind } from '../../src/lib/remind';
 import { BoxScore } from '../../src/match/BoxScore';
 import { Details } from '../../src/match/Details';
@@ -47,7 +48,7 @@ export default function MatchScreen() {
             <PageHead onTitle={() => openLeague(g.competitionId)} title={(g.competitionDisplayName ?? '').replace(` - ${g.stageName}`, '')} sub={g.stageName ?? (g.roundNum ? `${g.roundName ?? 'מחזור'} ${g.roundNum}` : ' ')}
               right={<View style={{ flexDirection: 'row' }}><IconButton label="שיתוף" onPress={() => { void Share.share({ message: said(g) }).catch(() => {}); }}><ShareIcon size={23} sw={1.9} /></IconButton><IconButton label={starred ? 'הסרה מהמשחקים שלי' : 'הוספה למשחקים שלי'} selected={starred} onPress={() => { picks.game(g.id); void remind(g, !starred); }}><Star on={starred} size={23} /></IconButton></View>} />
             <View style={s.head}><Side c={g.homeCompetitor} /><View style={s.mid}><T size={11.5} lh={16} color={C.dim}>{ltr(shortDay(g.startTime))}</T><Score g={g} size={27} w={600} /><Status g={g} /></View><Side c={g.awayCompetitor} /></View>
-          </View>} bar={<><Stage g={g} />{big ? null : <Pills items={tabs} value={now} onChange={setTab} />}</>}>
+          </View>} bar={<>{isDone(g) ? <Stage g={g} /> : <LiveStage key={g.id} g={g} />}{big ? null : <Pills items={tabs} value={now} onChange={setTab} />}</>}>
         {now === 'info' ? <Details /> : now === 'line' ? <Lineups /> : now === 'box' ? <BoxScore /> : now === 'stats' ? <Stats /> : now === 'h2h' ? <Meetings />
               : <Box><Press onPress={() => openLeague(g.competitionId)} style={s.toLeague}><T w={500}>{g.competitionDisplayName}</T><T size={11} color={C.blue}>לדף הליגה</T></Press><LeagueTable id={g.competitionId} sport={g.sportId} mark={[g.homeCompetitor.id, g.awayCompetitor.id]} /></Box>}
       </TabScroll>
