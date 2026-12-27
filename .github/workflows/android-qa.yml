@@ -1,0 +1,46 @@
+name: Android live screen audit
+on:
+  push:
+    branches: [qa/android-live-audit]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      APK_URL: ${{ secrets.ANDROID_QA_APK_URL }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare emulator and install existing APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$APK_URL"
+          sudo chmod a+rw /dev/kvm
+          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          printf 'no\n' | avdmanager create avd --force -n audit -k "system-images;android-35;google_apis;x86_64" --device pixel_6
+          emulator -avd audit -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect -memory 3072 > /tmp/emu.log 2>&1 &
+          adb wait-for-device
+          timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 3; done'
+          adb shell input keyevent 82
+          curl --silent --show-error --fail --location --max-time 120 "$APK_URL" -o /tmp/246.apk
+          adb install /tmp/246.apk
+          adb shell pm path com.uystudio.app246
+          adb shell am start -a android.intent.action.VIEW -d app246:// com.uystudio.app246
+          sleep 35
+          adb shell am force-stop com.uystudio.app246
+          adb shell am start -a android.intent.action.VIEW -d app246:// com.uystudio.app246
+          sleep 12
+          adb shell uiautomator dump /sdcard/qa.xml >/dev/null
+          adb pull /sdcard/qa.xml /tmp/qa.xml >/dev/null
+          python scripts/android-live-audit.py --home
+      - name: Inspect live match screens
+        shell: bash
+        run: python scripts/android-live-audit.py
