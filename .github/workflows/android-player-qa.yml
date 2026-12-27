@@ -1,4 +1,4 @@
-name: Android player QA (reuse verified test APK)
+name: Android player QA (direct QEMU WAV capture)
 on:
   workflow_dispatch:
   push:
@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euxo pipefail
           sudo apt-get update
-          sudo apt-get install -y ffmpeg pulseaudio pulseaudio-utils python3-pil python3-numpy
+          sudo apt-get install -y ffmpeg python3-pil python3-numpy
           printf 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"\n' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
@@ -42,41 +42,45 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p qa-results fixture
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink sink_name=qasink
-          pactl set-default-sink qasink
-          # Explicit runner-local socket; QEMU's bundled PA context cannot rely on auto-discovery.
-          pactl load-module module-native-protocol-unix socket=/tmp/qa-pulse.sock auth-anonymous=1
-          export PULSE_SERVER=unix:/tmp/qa-pulse.sock PULSE_SINK=qasink
-          export QEMU_AUDIO_DRV=pa QEMU_PA_SERVER="$PULSE_SERVER" QEMU_PA_SINK=qasink
-          pactl info | tee qa-results/pulse-info.txt
-          # Calibrate capture separately from actual app playback (different tone).
-          ffmpeg -hide_banner -loglevel error -f lavfi -i sine=frequency=750:sample_rate=48000 -t 3 /tmp/calibration.wav
-          ffmpeg -hide_banner -loglevel error -f pulse -i qasink.monitor -t 5 qa-results/calibration.wav &
-          CAL=$!
-          sleep 1
-          paplay --device=qasink /tmp/calibration.wav
-          wait "$CAL"
-          /usr/bin/python3 -c "import wave,numpy as np;f=wave.open('qa-results/calibration.wav');r=f.getframerate();x=np.frombuffer(f.readframes(f.getnframes()),dtype=np.int16).reshape(-1,f.getnchannels())[:,0].astype(float);good=sum(np.sqrt(np.mean(z*z))>100 and abs(np.argmax(abs(np.fft.rfft(z)))-750)<5 for z in [x[i:i+r] for i in range(0,len(x)-r,r)]);print('calibration blocks:',good);assert good>=1"
+          # AEMU QEMU WAV renderer records mixed guest output directly, bypassing PA.
+          # https://android.googlesource.com/platform/external/qemu/+/refs/heads/emu-prebuilts/audio/audio.c
+          # Silent microphone fixture is separate from output; it cannot create a 1kHz pass.
+          ffmpeg -hide_banner -loglevel error -f lavfi -i anullsrc=r=44100:cl=stereo -t 1 -c:a pcm_s16le /tmp/qa-input-silence.wav
+          export QEMU_AUDIO_DRV=wav QEMU_WAV_PATH="$PWD/qa-results/audio.wav" QEMU_WAV_IN_PATH=/tmp/qa-input-silence.wav
           emulator -avd playerqa -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect >qa-results/emulator.log 2>&1 &
-          trap 'adb logcat -d >qa-results/logcat.txt || true; adb exec-out screencap -p >qa-results/final-screen.png || true; adb shell uiautomator dump /sdcard/qa-failure.xml || true; adb pull /sdcard/qa-failure.xml qa-results/final-ui.xml || true; adb shell dumpsys activity activities >qa-results/activities.txt || true; adb shell dumpsys audio >qa-results/android-audio.txt || true; adb shell dumpsys media.audio_flinger >qa-results/audio-flinger.txt || true; pactl list short sink-inputs >qa-results/final-sink-inputs.txt || true; adb emu kill || true' EXIT
+          EMULATOR_PID=$!
+          trap 'adb logcat -d >qa-results/logcat.txt || true; adb exec-out screencap -p >qa-results/final-screen.png || true; adb shell uiautomator dump /sdcard/qa-failure.xml || true; adb pull /sdcard/qa-failure.xml qa-results/final-ui.xml || true; adb shell dumpsys activity activities >qa-results/activities.txt || true; adb shell dumpsys audio >qa-results/android-audio.txt || true; adb shell dumpsys media.audio_flinger >qa-results/audio-flinger.txt || true; adb emu kill || true' EXIT
           timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell input keyevent 82
+          adb shell cmd media_session volume --stream 3 --set 10 || true
           adb install -r -g "$(find qa-apk -name '*.apk' | head -1)"
           # Original moving colour test pattern and 1000 Hz diagnostic tone, no third-party content.
           ffmpeg -hide_banner -loglevel warning -re -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=1000:sample_rate=48000 -t 240 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 128k -hls_time 2 -hls_list_size 8 -hls_flags delete_segments+omit_endlist fixture/live.m3u8 >qa-results/fixture.log 2>&1 &
           python3 -m http.server 8765 --directory fixture >qa-results/http.log 2>&1 &
           sleep 10
-          ffmpeg -hide_banner -loglevel warning -f pulse -i qasink.monitor -t 180 qa-results/audio.wav >qa-results/audio.log 2>&1 &
-          CAPTURE=$!
           set +e
           /usr/bin/python3 qa/player-check.py
           PLAYER=$?
           set -e
-          kill -INT "$CAPTURE" 2>/dev/null || true
-          wait "$CAPTURE" || test -s qa-results/audio.wav
+          # Capture diagnostics while device is alive, then stop normally so WAV renderer
+          # finalizes RIFF lengths and flushes mixed PCM (AOSP wav_fini_out).
+          adb logcat -d >qa-results/logcat.txt || true
+          adb exec-out screencap -p >qa-results/final-screen.png || true
+          adb shell uiautomator dump /sdcard/qa-failure.xml || true
+          adb pull /sdcard/qa-failure.xml qa-results/final-ui.xml || true
+          adb shell dumpsys activity activities >qa-results/activities.txt || true
+          adb shell dumpsys audio >qa-results/android-audio.txt || true
+          adb shell dumpsys media.audio_flinger >qa-results/audio-flinger.txt || true
+          adb emu kill || true
+          wait "$EMULATOR_PID" || true
+          sleep 2
+          trap - EXIT
+          if grep -Ei "Could not init .wav. audio driver|Unknown audio driver .wav.|Using timer based audio emulation|Failed to open wave file" qa-results/emulator.log; then echo "::error::QEMU direct WAV backend failed"; exit 1; fi
+          test -s qa-results/audio.wav || { echo "::error::QEMU WAV backend produced no capture"; exit 1; }
+          ls -l qa-results/audio.wav
+          ffprobe -v error -show_streams -show_format qa-results/audio.wav >qa-results/audio-format.txt
           # Verify known tone really reached host audio sink, not just a selected track.
-          /usr/bin/python3 -c "import wave,numpy as np;f=wave.open('qa-results/audio.wav');r=f.getframerate();x=np.frombuffer(f.readframes(f.getnframes()),dtype=np.int16).reshape(-1,f.getnchannels())[:,0].astype(float); chunks=[x[i:i+r] for i in range(0,len(x)-r,r)];good=sum(np.sqrt(np.mean(z*z))>100 and abs(np.argmax(abs(np.fft.rfft(z)))-1000)<5 for z in chunks); print('one-second blocks with actual 1kHz audio:',good);assert good>=20,good"
+          /usr/bin/python3 -c "import wave,numpy as np;f=wave.open('qa-results/audio.wav');assert f.getsampwidth()==2; r=f.getframerate();x=np.frombuffer(f.readframes(f.getnframes()),dtype=np.int16).reshape(-1,f.getnchannels())[:,0].astype(float); chunks=[x[i:i+r] for i in range(0,len(x)-r,r)];good=sum(np.sqrt(np.mean(z*z))>100 and abs(np.argmax(abs(np.fft.rfft(z)))-1000)<5 for z in chunks); print('one-second blocks with actual 1kHz audio:',good);assert good>=20,good"
           test "$PLAYER" -eq 0
       - uses: actions/upload-artifact@v4
         if: always()
