@@ -1,5 +1,6 @@
 import { useBroadcast } from '../streaming/useBroadcast';
 import { ScheduleButton } from '../streaming/ScheduleButton';
+import { officialSource } from '../streaming/official';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ask } from '../api/asks';
@@ -81,6 +82,7 @@ function LiveStage({ g }: { g: Game }) {
   const live = useBroadcast(g);
   const { current, session, choices } = live;
   const size = useSize(), win = useWindowDimensions(), c = gameChannels(g)[0];
+  const official = officialSource(g);
   return <>
     <View style={[s.box, { height: size === 'in' ? win.width * 9 / 16 : win.height }]}>
       {current ? <>
@@ -90,7 +92,7 @@ function LiveStage({ g }: { g: Game }) {
           <T size={10.5} color="#ffffffb0" numberOfLines={1}>{current.name}</T>
         </View>
       </> : live.busy ? <State compact mood="search" title="מחפשים את השידור" />
-        : <State compact mood="link" title="מחכים לשידור" note="כשייפתח שידור הוא יעלה כאן"
+        : <State compact mood="link" title="מחכים לשידור" note={official ? 'אפשר לבדוק אצל המשדר הרשמי למטה' : 'כשייפתח שידור הוא יעלה כאן'}
             action={{label:'בדיקה חוזרת',onPress:live.refresh}} />}
       <View pointerEvents="none" style={s.top}>
         {c ? <ChannelChip c={c} h={26} /> : <View />}
@@ -104,11 +106,15 @@ function LiveStage({ g }: { g: Game }) {
     </View>
     {size === 'in' && current && choices.length > 1 ?
       <Pills items={choices.map(f => ({k:f.url,t:f.name}))} value={current.url} onChange={live.switchTo} /> : null}
+    {size === 'in' && official ? <Press label={official.label} role="link" onPress={() => router.push({ pathname: '/web', params: { url: official.url, label: official.name } })} style={s.official}>
+      <T size={14} color={C.blue} w={600}>{official.label}</T><T size={11} color={C.dim}>{official.note}</T>
+    </Press> : null}
     {size === 'in' ? <ScheduleButton game={g} data={live.data} failed={live.failed} /> : null}
   </>;
 }
 const s = StyleSheet.create({
   box: { width: '100%', backgroundColor: '#05080a', overflow: 'hidden' },
+  official: { padding: 12, minHeight: 44, gap: 4, backgroundColor: C.card },
   top: { position: 'absolute', top: 11, start: 12, end: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   low: { position: 'absolute', bottom: 10, start: 12, end: 12, flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   live: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red, borderRadius: 7, paddingHorizontal: 9, paddingVertical: 3 }, dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#fff' },
