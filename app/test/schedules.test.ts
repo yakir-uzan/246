@@ -118,3 +118,34 @@ test('direct feeds require a dated match, a known host and a live playlist', asy
     assert.deepEqual(await checkEvents(game,[parseSchedule('1nextbet7.tv',bad)],async () => {calls++;return manifest;}),[]);
   assert.equal(calls,1);
 });
+
+test('Nextbet aliases stay scoped to the league and reject simulated events', () => {
+  const g = {...game, competitionId:8361,
+    homeCompetitor:{id:1,name:'אקיטה',nameForURL:'akita-happinets'},
+    awayCompetitor:{id:2,name:'טויאמה',nameForURL:'toyama-grouses'}};
+  const fixture = row.replace('Utah Jazz','Akita Northern Happinets').replace('Indiana Pacers','Toyama Grouses');
+  const schedule = parseSchedule('1nextbet7.tv',fixture);
+  assert.ok(listing(g,schedule));
+  assert.equal(listing({...g,competitionId:103},schedule),undefined);
+  for (const label of ['NBA 2K27','Cyber League','Regional League. W','Table Basketball'])
+    assert.equal(listing(g,parseSchedule('1nextbet7.tv',fixture.replace('NBA',label))),undefined);
+});
+
+test('football club punctuation retains the FC qualifier', () => {
+  const g = {...game,sportId:1,homeCompetitor:{id:1,name:'Kashima Antlers'},
+    awayCompetitor:{id:2,name:'Yokohama FC',nameForURL:'yokohama-fc'}};
+  const html = row.replace('Basketbol','Futbol').replace('Utah Jazz','Kashima Antlers').replace('Indiana Pacers','Yokohama F.C.');
+  assert.ok(listing(g,parseSchedule('1nextbet7.tv',html)));
+  assert.equal(listing(g,parseSchedule('1nextbet7.tv',html.replace('F.C.','Marinos'))),undefined);
+});
+
+test('directory reuses primary schedule and survives primary failure', async () => {
+  const primary = parseSchedule('1nextbet7.tv',row);
+  const calls:string[] = [];
+  const read = async (page:string) => { calls.push(page); return row; };
+  assert.equal((await scan(read,async()=>primary))[0],primary);
+  const failed = await scan(read,async()=>{throw new Error('offline');});
+  assert.equal(failed[0]?.state,'offline');
+  assert.equal(failed.find(s=>s.page==='nextbet7.tv')?.state,'list');
+  assert.ok(!calls.includes('1nextbet7.tv'));
+});

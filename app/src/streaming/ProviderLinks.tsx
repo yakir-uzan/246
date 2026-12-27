@@ -20,13 +20,23 @@ import { ScheduleButton } from './ScheduleButton';
 
 export function ProviderLinks({ game }: { game: Game }) {
   const { width, height } = useWindowDimensions();
+  // Resolve the preferred feed independently of slow or unavailable directory sites.
+  const fast = useLive(ask.nextbet);
+  const primary = ageOf(ask.nextbet.key) < 2 * ask.nextbet.fresh ? fast.data : undefined;
+  const direct = useMemo(() => primary ? eventLinks(game, [primary])[0] : undefined, [game, primary]);
+  const probe = primary && direct ? ask.nextbetEvents(game, primary, direct.url) : null;
+  const verified = useLive(probe);
   const q = ask.schedules(), schedules = useLive(q);
   const data = ageOf(q.key) < q.fresh * 2 ? schedules.data : undefined;
-  const links = useMemo(() => data ? eventLinks(game, data) : [], [game, data]);
-  const check = data && links.length ? ask.events(game, data) : null;
+  const rest = useMemo(() => data?.filter(s => s.page !== '1nextbet7.tv' &&
+    (!direct || !s.entries.some(e => e.feed === direct.url))), [data, direct]);
+  const links = useMemo(() => rest ? eventLinks(game, rest) : [], [game, rest]);
+  const check = rest && links.length ? ask.events(game, rest) : null;
   const checked = useLive(check);
   const choices = check && ageOf(check.key) <= 2 * check.every
     ? links.filter(link => checked.data?.some(item => item.url === link.url)) : [];
+  if (direct && probe && ageOf(probe.key) < 2 * probe.every && verified.data?.some(item => item.url === direct.url))
+    choices.unshift(direct);
   const [selected, select] = useState(''), [error, setError] = useState(false);
   const [session, setSession] = useState<Viewing | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -41,7 +51,7 @@ export function ProviderLinks({ game }: { game: Game }) {
     return () => clearTimeout(timer);
   }, [retrying]);
   const current = session?.source ?? choices.find(link => link.url === selected) ?? choices[0];
-  const busy = schedules.busy || checked.busy;
+  const busy = fast.busy || verified.busy || schedules.busy || checked.busy;
   const stop = () => { setSession(null); setRetrying(false); setSize('in'); };
   const open = () => {
     if (!current) return;
@@ -78,7 +88,7 @@ export function ProviderLinks({ game }: { game: Game }) {
         </View>
       </> : busy ? <State compact mood="search" title="מחפשים את המשחק באתרי השידור" />
         : <State compact mood="link" title={links.length ? 'לא ניתן לאמת את עמוד המשחק' : 'לא נמצא עמוד שידור ישיר'}
-            note="אפשר לבדוק את הלוחות והפוסטים למטה" action={{ label: 'בדיקה חוזרת', onPress: () => { void schedules.refresh(); if (check) void checked.refresh(); } }} />}
+            note="אפשר לבדוק את הלוחות והפוסטים למטה" action={{ label: 'בדיקה חוזרת', onPress: () => { void fast.refresh(); if (probe) void verified.refresh(); void schedules.refresh(); if (check) void checked.refresh(); } }} />}
     </View>
     {session ? <View style={[s.controls, big && {paddingBottom: pad.bottom}]}>
       <Press style={s.control} onPress={stop} label="סגירת השידור"><T>סגירה</T></Press>
