@@ -24,10 +24,28 @@ jobs:
           set -euo pipefail
           test -n "$APK_URL"
           sudo chmod a+rw /dev/kvm
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME"
+          SDK="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -1 || true)"
+          if [[ -z "$SDK" ]]; then
+            curl -fsSL --retry 2 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android-cli.zip
+            unzip -q /tmp/android-cli.zip -d /tmp/android-cli
+            mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+            mv /tmp/android-cli/cmdline-tools/* "$ANDROID_HOME/cmdline-tools/latest/"
+            SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          export PATH="$(dirname "$SDK"):$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$(dirname "$SDK")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null
+          set -o pipefail
           sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
-          printf 'no\n' | avdmanager create avd --force -n audit -k "system-images;android-35;google_apis;x86_64" --device pixel_6
+          printf 'no\n' | avdmanager create avd --force -n audit -k "system-images;android-35;google_apis;x86_64"
           emulator -avd audit -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect -memory 3072 > /tmp/emu.log 2>&1 &
-          adb wait-for-device
+          timeout 240 adb wait-for-device
           timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 3; done'
           adb shell input keyevent 82
           curl --silent --show-error --fail --location --max-time 120 "$APK_URL" -o /tmp/246.apk
