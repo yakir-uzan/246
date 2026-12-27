@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { ScheduleButton } from '../streaming/ScheduleButton';
-import { broadcastQuery } from '../streaming/schedules';
+import { ScheduleButton, openSchedule } from '../streaming/ScheduleButton';
+import { broadcastQuery, listing } from '../streaming/schedules';
 import { mergeFilms } from '../streaming/mergeFilms';
 import { ageOf } from '../api/store';
 import { ask } from '../api/asks';
@@ -32,7 +32,7 @@ export function Glow({ home, away, x = '78%' }: { home: string; away: string; x?
     </Svg>
   );
 }
-/** One place for the picture: the broadcast while the game runs, the recap once it has ended. Official sources only. */
+/** One place for the picture: the broadcast while the game runs, the recap once it has ended. */
 export function Stage({ g }: { g: Game }) {
   const live = isLive(g), done = isDone(g), c = gameChannels(g)[0];
   const off = /נדחה|בוטל|הופסק/.test(g.statusText ?? '');
@@ -41,6 +41,7 @@ export function Stage({ g }: { g: Game }) {
   const q = ask.schedules();
   const schedules = useLive(check ? q : null);
   const data = check && ageOf(q.key) < q.fresh ? schedules.data : undefined;
+  const event = data?.map(s => listing(g, s)).find(url => url && /^https:\/\/(?:en\.sportplus\.watch|in\.sportplus\.tv|vipleague\.li|livetv\.sx)\//.test(url));
   const query = data && broadcastQuery(g, data);
   const extra = useLive(query ? ask.scheduledFilm(g, query) : null);
   // The film that plays stays, also when a newer answer no longer has it.
@@ -65,16 +66,17 @@ export function Stage({ g }: { g: Game }) {
   const old = Date.now() - new Date(g.startTime).getTime() > 2 * 864e5;
   const wait = off ? <State compact mood="empty" title={g.statusText} />
     : isPre(g) ? <State compact mood="soon" title={until(g.startTime)} note={c ? `ב${c.name}` : undefined} />
+    : event ? <State compact mood="link" title="נמצא עמוד למשחק" note="הצפייה באתר חיצוני" action={{ label: 'פתיחה ב־' + event.split('/')[2], onPress: () => openSchedule(event.split('/')[2]!, event) }} />
     : video.data === undefined ? (video.failed ? <State compact down onRetry={() => void video.refresh()} /> : <State compact mood="search" title={done ? 'מחפשים את התקציר' : 'מחפשים את השידור'} />)
     : done ? (old ? <State compact mood="empty" title="אין תקציר למשחק הזה" /> : <State compact mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
-    : site ? <State compact mood="live" title="השידור באתר של הערוץ" action={site} /> : <State compact mood="link" title="מחכים לשידור" note="כשייפתח שידור רשמי הוא יעלה כאן" />;
+    : site ? <State compact mood="live" title="השידור באתר של הערוץ" action={site} /> : <State compact mood="link" title="מחכים לשידור" note="נמשיך לחפש בזמן המשחק" />;
   return (<>
     <View style={[s.box, { height: size === 'in' ? (win.width * 9) / 16 : win.height }]}>
       {v ? (
         <>
           <Pic url={v.image} style={StyleSheet.absoluteFill} fit="cover" fade={200} /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000059' }]} />
-          <Press label={done ? 'תקציר המשחק' : 'שידור רשמי'} onPress={start} style={s.play}><Play size={30} color="#000" /></Press>
-          <View style={s.low}><T size={12}>{blocked ? 'הווידאו נפתח בדף שלו' : done ? 'תקציר המשחק' : 'שידור רשמי'}</T><T size={10.5} color="#ffffffb0" numberOfLines={1} style={{ flexShrink: 1 }}>{v.owner}</T></View>
+          <Press label={done ? 'תקציר המשחק' : 'שידור חי'} onPress={start} style={s.play}><Play size={30} color="#000" /></Press>
+          <View style={s.low}><T size={12}>{blocked ? 'הווידאו נפתח בדף שלו' : done ? 'תקציר המשחק' : 'שידור חי'}</T><T size={10.5} color="#ffffffb0" numberOfLines={1} style={{ flexShrink: 1 }}>{v.owner}</T></View>
         </>
       ) : wait}
       <View pointerEvents="none" style={s.top}>{c ? <ChannelChip c={c} h={26} /> : <View />}{live ? <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View> : null}</View>

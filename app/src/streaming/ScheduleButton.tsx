@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Linking, Modal, ScrollView, View } from 'react-native';
+import { Alert, Linking, Platform, Modal, ScrollView, View } from 'react-native';
 import type { Game } from '../api/types';
 import { Press } from '../ui/kit';
 import { T } from '../ui/T';
@@ -7,7 +7,11 @@ import { C } from '../ui/theme';
 import { listing, pages, type Schedule } from './schedules';
 
 const labels = { mirror: 'מפנה ל־Superabbit 07', list: 'לא נמצאה התאמה', unknown: 'לא זוהה לוח נתמך', offline: 'הבדיקה נכשלה', channels: 'ערוצים בלבד' };
-function open(page: string, url: string) {
+export function openSchedule(page: string, url: string) {
+  if (Platform.OS === 'web') {
+    if (window.confirm(page + '\nפתיחה חיצונית. ייתכנו פרסומות והפניות.')) window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
   Alert.alert('פתיחת אתר חיצוני', page + '\nייתכנו פרסומות, הימורים והפניות. זמינות השידור לא אומתה.', [
     { text: 'ביטול', style: 'cancel' },
     { text: 'פתיחה', onPress: () => { void Linking.openURL(url).catch(() => Alert.alert('לא ניתן לפתוח את הקישור')); } },
@@ -34,7 +38,7 @@ export function ScheduleButton({ game, data, failed }: { game: Game; data?: Sche
           <ScrollView>
             {rows.map(({page, url, label}) => {
               const info = <View style={{ paddingVertical: 9 }}><T size={14}>{page}</T><T color={url ? C.blue : C.dim}>{label}</T></View>;
-              return url ? <Press role="link" key={page} label={page + ' ' + label} onPress={() => open(page, url)}>{info}</Press> : <View key={page}>{info}</View>;
+              return url ? <Press role="link" key={page} label={page + ' ' + label} onPress={() => openSchedule(page, url)}>{info}</Press> : <View key={page}>{info}</View>;
             })}
           </ScrollView>
           <Press label="סגירה" onPress={() => show(false)} style={{ padding: 14 }}><T center w={700}>סגירה</T></Press>

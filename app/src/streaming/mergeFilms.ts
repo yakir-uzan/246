@@ -1,6 +1,6 @@
 import type { Film } from '../video/film';
 
-// Keep the current player's source order. Only official YouTube films may be added.
+// Keep the current player's source order. Only matched YouTube films may be added.
 export function mergeFilms(primary?: Film | null, extra?: Film | null): Film[] {
   const films = primary ? [primary, ...(primary.more ?? [])] : [];
   if (!extra) return films;
