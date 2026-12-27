@@ -84,3 +84,11 @@ test('original controls drive the live video without reloading the provider', ()
   page.control246(false,false,false);
   assert.deepEqual([video.paused,video.muted,video.style.objectFit],[false,false,'contain']);
 });
+
+
+test('a refresh after all sources failed never resets the same failed source', () => {
+  let failed = watch(a);
+  failed = advance(failed,[a],false)!;
+  assert.equal(advance(failed,[a],true),null);
+  assert.equal(advance(failed,[a,b],true)?.source,b);
+});

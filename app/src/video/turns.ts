@@ -10,3 +10,8 @@ export function after<F extends Paged>(t: Turn<F>, films: F[], gone: boolean): {
   const tried = [...t.tried, t.film.page], film = films.find((f) => !tried.includes(f.page));
   return film ? { turn: { film, tries: 0, tried }, wait: 0 } : null;
 }
+
+/** A valid live film enters the existing inline player once, not on every poll. */
+export function autoTurn<F>(film: F | undefined, ready: boolean, playing: boolean, blocked: boolean): Turn<F> | null {
+  return film && ready && !playing && !blocked ? begin(film) : null;
+}

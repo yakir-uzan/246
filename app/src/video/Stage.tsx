@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ask } from '../api/asks';
 import { Pic } from '../ui/Pic';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Game } from '../api/types';
 import { useLive } from '../api/useLive';
@@ -20,7 +20,7 @@ import { C } from '../ui/theme';
 import type { Film } from './film';
 import { Player } from './Player';
 import { useSize } from './size';
-import { after, begin, type Turn } from './turns';
+import { after, autoTurn, begin, type Turn } from './turns';
 
 /** The two team colours meeting on black. */
 export function Glow({ home, away, x = '78%', strength = 0.62 }: { home: string; away: string; x?: string; strength?: number }) {
@@ -44,7 +44,22 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
   useEffect(() => { if (!pre) return; const t = setInterval(() => tick((n) => n + 1), 20_000); return () => clearInterval(t); }, [pre]);
   useEffect(() => { setTurn(null); setPause(false); setBlocked(false); return () => clearTimeout(later.current); }, [g.id, done]);
   const [broadcastActive, setBroadcastActive] = useState(false);
-  const playing = !!turn || (live && !off && broadcastActive);
+  const focused = useIsFocused();
+  const playing = focused && !off && (!!turn || (live && broadcastActive));
+  const previousFilm = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!focused || off) { clearTimeout(later.current); setTurn(null); setPause(false); setBlocked(false); }
+  }, [focused, off]);
+  useEffect(() => {
+    if (films[0]?.page !== previousFilm.current) {
+      previousFilm.current = films[0]?.page;
+      setBlocked(false);
+    }
+  }, [films[0]?.page]);
+  useEffect(() => {
+    const next = autoTurn(films[0], live && focused && !off && !broadcastActive && Platform.OS !== 'web', !!turn, blocked);
+    if (next) setTurn(next);
+  }, [films[0], live, focused, off, broadcastActive, turn, blocked]);
   useEffect(() => { onPlaying?.(playing); }, [playing, onPlaying]);
   const play = (f: Film) => { clearTimeout(later.current); setPause(false); setBlocked(false); setTurn(begin(f)); };
   const stopped = (gone: boolean) => {
@@ -54,6 +69,7 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
     if (next.wait) later.current = setTimeout(() => setPause(false), next.wait);
   };
   const start = () => {
+    if (live) { if (v && Platform.OS !== 'web') play(v); else void video.refresh(); return; }
     if (v) { if (blocked || Platform.OS === 'web') router.push({ pathname: '/web', params: { url: v.page, label: v.owner } }); else play(v); }
   };
   const old = Date.now() - new Date(g.startTime).getTime() > 2 * 864e5;
@@ -62,7 +78,9 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
     : video.data === undefined ? (video.failed ? <State compact down onRetry={() => void video.refresh()} /> : <State compact mood="search" title={done ? 'מחפשים את התקציר' : 'מחפשים את השידור'} />)
     : done ? (old ? <State compact mood="empty" title="אין תקציר למשחק הזה" /> : <State compact mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
     : <State compact mood="link" title={c ? `משודר ב${c.name}` : 'מחכים לשידור'} note={c ? 'אם ייפתח שידור חופשי הוא יעלה כאן' : 'כשייפתח שידור רשמי הוא יעלה כאן'} />;
-  if (live && !off && (!v || broadcastActive)) return <LiveStage key={g.id} g={g} onPlaying={setBroadcastActive} />;
+  const retryOfficial = () => { setBlocked(false); void video.refresh(); };
+  if (live && !off && (!v || blocked || broadcastActive || Platform.OS === 'web')) return <LiveStage key={g.id} g={g} onPlaying={setBroadcastActive}
+    officialBusy={video.busy} officialFailed={video.failed || blocked} onRetryOfficial={retryOfficial} />;
   return (<>
     <View style={[s.box, { height: size === 'in' ? (win.width * 9) / 16 : win.height }]}>
       {v ? (
@@ -73,13 +91,13 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
         </>
       ) : wait}
       <View pointerEvents="none" style={s.top}>{c ? <ChannelChip c={c} h={26} /> : <View />}{live ? <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View> : null}</View>
-      {!turn ? null : pause ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', justifyContent: 'center' }]}><State compact mood="search" title="מתחברים מחדש" /></View>
+      {!playing || !turn ? null : pause ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', justifyContent: 'center' }]}><State compact mood="search" title="מתחברים מחדש" /></View>
         : <Player key={`${turn.film.page} ${turn.tries}`} src={turn.film.play} image={turn.film.image} onError={stopped} />}
     </View>
     {live && v && films.length > 1 && size === 'in' ? <Pills items={films.map((f) => ({ k: f.page, t: f.owner }))} value={v.page} onChange={(k) => { const f = films.find((x) => x.page === k); if (f) play(f); }} /> : null}
   </>);
 }
-function LiveStage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => void }) {
+function LiveStage({ g, onPlaying, officialBusy, officialFailed, onRetryOfficial }: { g: Game; onPlaying?: (on: boolean) => void; officialBusy: boolean; officialFailed: boolean; onRetryOfficial: () => void }) {
   const live = useBroadcast(g);
   const { current, session, choices } = live;
   const size = useSize(), win = useWindowDimensions(), c = gameChannels(g)[0];
@@ -87,6 +105,8 @@ function LiveStage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => voi
   useEffect(() => { onPlaying?.(active); }, [active, onPlaying]);
   useEffect(() => () => onPlaying?.(false), [onPlaying]);
   const official = officialSource(g);
+  const busy = live.busy || officialBusy;
+  const retry = () => { onRetryOfficial(); live.refresh(); };
   return <>
     <View style={[s.box, { height: size === 'in' ? win.width * 9 / 16 : win.height }]}>
       {current ? <>
@@ -95,9 +115,9 @@ function LiveStage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => voi
           <T size={12}>{live.error ? 'ההפעלה נכשלה, נסו שוב' : 'שידור חי'}</T>
           <T size={10.5} color="#ffffffb0" numberOfLines={1}>{current.name}</T>
         </View>
-      </> : live.busy ? <State compact mood="search" title="מחפשים את השידור" />
-        : <State compact mood="link" title="מחכים לשידור" note={official ? 'אפשר לבדוק אצל המשדר הרשמי למטה' : 'כשייפתח שידור הוא יעלה כאן'}
-            action={{label:'בדיקה חוזרת',onPress:live.refresh}} />}
+      </> : busy ? <State compact mood="search" title="מחפשים את השידור" />
+        : <State compact mood="link" title={officialFailed ? 'בדיקת השידור לא הצליחה' : 'לא נמצא שידור למשחק'} note={official ? 'אפשר לבדוק זמינות אצל המשדר הרשמי למטה' : 'כשיימצא שידור מתאים הוא יעלה כאן'}
+            action={{label:'בדיקה חוזרת',onPress:retry}} />}
       <View pointerEvents="none" style={s.top}>
         {c ? <ChannelChip c={c} h={26} /> : <View />}
         <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View>
@@ -113,7 +133,7 @@ function LiveStage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => voi
     {size === 'in' && official ? <Press label={official.label} role="link" onPress={() => router.push({ pathname: '/web', params: { url: official.url, label: official.name } })} style={s.official}>
       <T size={14} color={C.blue} w={600}>{official.label}</T><T size={11} color={C.dim}>{official.note}</T>
     </Press> : null}
-    {size === 'in' ? <ScheduleButton game={g} data={live.data} failed={live.failed} /> : null}
+    {size === 'in' ? <ScheduleButton game={g} data={live.data} failed={live.failed} busy={busy} onRetry={retry} /> : null}
   </>;
 }
 const s = StyleSheet.create({

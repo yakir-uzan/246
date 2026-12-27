@@ -85,6 +85,10 @@ export function Player({ src, image, onError }: { src: Source | { live: EventLin
         onShouldStartLoadWithRequest={(r) => r.isTopFrame === false || r.url.startsWith('about:') || (own ? host(r.url) === site : r.url.startsWith(ME))}
         onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(own || !!m.gone); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); if (m.pic) setSeen(true); } }} />}
       {covered ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} /><Morph width={92} /></Animated.View> : null}
+      {covered && 'live' in src ? <View style={s.loadingControls}>
+        <T center size={12} color="#fff">ממתינים לתמונה מהמקור</T>
+        <Press label="עצירת החיבור" onPress={src.close} style={s.tool}><T size={12} color={C.blue} w={700}>עצירה</T></Press>
+      </View> : null}
       {covered || now.ad || !own ? (
 
         !own || (big && !covered) ? <View style={[s.corner, { bottom: edge.bottom, end: edge.side }]}>{grow}</View> : null
@@ -142,6 +146,7 @@ function Seek({ at, all, onDrag, onDone }: { at: number; all: number; onDrag: (t
 }
 const s = StyleSheet.create({
   liveDot: {width:7,height:7,borderRadius:4,backgroundColor:C.red},
+  loadingControls: { position: 'absolute', bottom: 0, left: 0, right: 0, alignItems: 'center', backgroundColor: '#0008' },
   veil: { backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }, tools: { flexDirection: 'row', marginStart: -3 }, tool: { minWidth: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   menu: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 8 }, pick: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3 }, pill: { borderRadius: 15, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: '#000000b3' },
   corner: { position: 'absolute', paddingHorizontal: 4 },

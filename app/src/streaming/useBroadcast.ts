@@ -60,13 +60,13 @@ export function useBroadcast(game: Game) {
   useEffect(() => {
     if (!waiting || !focused) return;
     const timer = setTimeout(() => {
-      const first = available.current[0];
+      const next = session ? advance(session, available.current, true) : null;
       setWaiting(false);
-      if (first) setSession(watch(first));
+      if (next) setSession(next);
       else { setSession(null); setSize('in'); setError(true); }
     }, 10000);
     return () => clearTimeout(timer);
-  }, [waiting, focused]);
+  }, [waiting, focused, session]);
   useEffect(() => {
     if (!waiting || !focused || !session) return;
     const next = advance(session, choices, true);

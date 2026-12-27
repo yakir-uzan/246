@@ -18,3 +18,13 @@ test('only exact Indonesian fixture links to licensed broadcaster channel, futur
   assert.equal(officialSource({...indonesia, startTime:'2027-01-01T10:30:00+02:00'})?.url, 'https://www.vidio.com/schedule/sports/football/354473-liga-1');
   assert.equal(officialSource({...indonesia, statusGroup:4}), undefined);
 });
+
+test('Belgian and Scottish viewing information is not a fabricated stream URL', () => {
+  const belgium = {id:4740648,sportId:1,competitionId:98,statusGroup:3,startTime:'2026-12-27T14:30:00+02:00'};
+  const scotland = {id:4741573,sportId:1,competitionId:61,statusGroup:3,startTime:'2026-12-27T14:00:00+02:00'};
+  assert.equal(officialSource(belgium)?.name,'DAZN');
+  assert.match(officialSource(belgium)?.note ?? '',/לא אומת/);
+  assert.equal(officialSource(scotland)?.name,'Hibs TV');
+  assert.equal(officialSource({...scotland,id:123}),undefined);
+  assert.equal(officialSource({...scotland,statusGroup:4}),undefined);
+});
