@@ -28,6 +28,7 @@ export function Player({ src, image, onError }: { src: Source | { live: EventLin
   const web = useRef<ComponentRef<typeof WebView>>(null), size = useSize(), pad = useSafeAreaInsets(), win = useWindowDimensions();
   const [now, setNow] = useState<Tick>(FIRST), [shown, setShown] = useState(false), [rate, setRate] = useState(1), [mute, setMute] = useState(false), [drag, setDrag] = useState<number | null>(null);
   const live = 'live' in src;
+  const embedded = live && !src.live.hls;
   const Media = live && src.live.hls ? FeedView : ProviderView;
   const [touch, setTouch] = useState(0), own = live || 'site' in src;
   const [quality, setQuality] = useState<Quality | null>(null), [menu, setMenu] = useState<'rate' | 'quality' | null>(null);
@@ -72,7 +73,7 @@ export function Player({ src, image, onError }: { src: Source | { live: EventLin
       <StatusBar style="light" hidden={size !== 'in'} />
       {live ? <Media channel={src.live.channel} url={src.live.url} fill={fill} paused={now.pic && !now.on} muted={mute}
         onFailure={onError} onSurface={() => { setSurfaceOnly(true); setSeen(true); }} onPicture={muted => {
-          setSurfaceOnly(false);
+          setSurfaceOnly(embedded);
           setMute(muted);
           setNow({...FIRST, pic:true, wait:false, on:true});
           setSeen(true);
@@ -91,10 +92,10 @@ export function Player({ src, image, onError }: { src: Source | { live: EventLin
         <T center size={12} color="#fff">מתחברים לשידור</T>
         <Press label="עצירת החיבור" onPress={src.close} style={s.tool}><T size={12} color={C.blue} w={700}>עצירה</T></Press>
       </View> : null}
-      {surfaceOnly && !covered && live ? <View pointerEvents="box-none" style={[s.corner, { bottom: edge.bottom, end: edge.side, flexDirection: 'row', backgroundColor: '#0008' }]}>{grow}<IconButton label="סגירת השידור" onPress={src.close}><Close size={22} /></IconButton></View> : null}
-      {covered || now.ad || !own || surfaceOnly ? (
+      {/* Embedded providers retain their own controls. App controls are outside their picture. */}
+      {embedded || covered || now.ad || !own || surfaceOnly ? (
 
-        !surfaceOnly && (!own || (big && !covered)) ? <View style={[s.corner, { bottom: edge.bottom, end: edge.side }]}>{grow}</View> : null
+        !embedded && !surfaceOnly && (!own || (big && !covered)) ? <View style={[s.corner, { bottom: edge.bottom, end: edge.side }]}>{grow}</View> : null
       ) : (
         // While the buttons are shown a screen reader meets them one by one, not as a single surface.
         <Pressable accessible={!shown} accessibilityRole="button" accessibilityLabel="הצגת הכפתורים" onPress={() => { if (menu) setMenu(null); else setShown(!shown); }} style={StyleSheet.absoluteFill}>

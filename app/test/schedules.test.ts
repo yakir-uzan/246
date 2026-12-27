@@ -173,3 +173,16 @@ test('only one unambiguous Liveball URL from a recent matching post reaches titl
     await checkEvents(game,[parseSchedule('t.me/s/basketballdell',body)],async u=>{calls.push(u);return '<title>יוטה אינדיאנה</title>';});
   assert.deepEqual(calls,[url]);
 });
+
+
+test('match playback cannot select a generic channel or an entire website', async () => {
+  const { inlineMatchLinks } = await import('../src/streaming/events.ts');
+  const channel = { name: 'Sport 4', url: 'https://example.test/', channel: 'sport-4' };
+  const page = { name: 'Match page', url: 'https://example.test/game/123' };
+  const feed = { name: 'Matched media', url: 'https://example.test/game/123.m3u8', hls: true };
+  const unchecked = { name: 'Unchecked media', url: 'https://example.test/game/456.m3u8', hls: true };
+  assert.deepEqual(inlineMatchLinks([channel, page, feed, unchecked], [channel, page, feed]), [feed]);
+  assert.deepEqual(inlineMatchLinks([channel, page], [channel, page]), []);
+  assert.deepEqual(inlineMatchLinks([feed], undefined), []);
+  assert.deepEqual(inlineMatchLinks([feed], [{ ...feed, hls: false }]), []);
+});

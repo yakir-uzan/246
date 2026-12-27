@@ -116,7 +116,7 @@ function LiveStage({ g, onPlaying, officialBusy, officialFailed, onRetryOfficial
           <T size={10.5} color="#ffffffb0" numberOfLines={1}>{current.name}</T>
         </View>
       </> : busy ? <State compact mood="search" title="מחפשים את השידור" />
-        : <State compact mood="link" title={officialFailed ? 'בדיקת השידור לא הצליחה' : 'לא נמצא שידור למשחק'} note={official ? 'אפשר לבדוק זמינות אצל המשדר הרשמי למטה' : 'כשיימצא שידור מתאים הוא יעלה כאן'}
+        : <State compact mood="link" title={officialFailed ? 'בדיקת השידור לא הצליחה' : 'לא נמצא שידור למשחק'} note={official ? 'אפשר לבדוק זמינות אצל המשדר הרשמי למטה' : 'כשיימצא נגן מוטמע מתאים למשחק הוא יעלה כאן'}
             action={{label:'בדיקה חוזרת',onPress:retry}} />}
       <View pointerEvents="none" style={s.top}>
         {c ? <ChannelChip c={c} h={26} /> : <View />}
@@ -128,6 +128,7 @@ function LiveStage({ g, onPlaying, officialBusy, officialFailed, onRetryOfficial
         </View> :
         <Player key={session.source.url} src={{live:session.source, close:live.stop}} onError={live.fail} />)}
     </View>
+    {session && !session.source.hls && size === 'in' ? <Press label="סגירת השידור" onPress={live.stop} style={s.official}><T size={12} color={C.blue}>סגירת השידור</T></Press> : null}
     {size === 'in' && current && choices.length > 1 ?
       <Pills items={choices.map(f => ({k:f.url,t:f.name}))} value={current.url} onChange={live.switchTo} /> : null}
     {size === 'in' && official ? <Press label={official.label} role="link" onPress={() => router.push({ pathname: '/web', params: { url: official.url, label: official.name } })} style={s.official}>

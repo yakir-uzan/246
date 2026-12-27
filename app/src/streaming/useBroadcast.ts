@@ -7,9 +7,7 @@ import { ask } from '../api/asks';
 import { ageOf } from '../api/store';
 import type { Game } from '../api/types';
 import { useLive } from '../api/useLive';
-import { gameChannels } from '../data/channels';
-import { channelSources } from './channels';
-import { eventLinks, type EventLink } from './events';
+import { eventLinks, inlineMatchLinks } from './events';
 
 export function useBroadcast(game: Game) {
   // Resolve the preferred feed independently of slow or unavailable directory sites.
@@ -26,18 +24,14 @@ export function useBroadcast(game: Game) {
   const check = rest && links.length ? ask.events(game, rest) : null;
   const checked = useLive(check);
   const choices = check && ageOf(check.key) <= 2 * check.every
-    ? links.filter(link => checked.data?.some(item => item.url === link.url)) : [];
-  if (direct && probe && ageOf(probe.key) < 2 * probe.every && verified.data?.some(item => item.url === direct.url))
-    choices.unshift(direct);
-  // Keep verified feeds first. A matching page title alone does not guarantee video.
-  const stations: EventLink[] = gameChannels(game).flatMap(c =>
-    channelSources(c.id).map(source => ({ ...source, name: c.name })));
-  for (const station of stations.reverse()) {
-    if (!choices.some(item => item.url === station.url)) {
-      const page = choices.findIndex(item => !item.hls);
-      choices.splice(page < 0 ? choices.length : page, 0, station);
+    ? inlineMatchLinks(links, checked.data) : [];
+  if (direct && probe && ageOf(probe.key) < 2 * probe.every) {
+    for (const candidate of inlineMatchLinks([direct], verified.data)) {
+      if (!choices.some(item => item.url === candidate.url)) choices.unshift(candidate);
     }
   }
+  // Channel badges describe the schedule, not the programme currently on air.
+  // Full provider pages remain in the schedule information, never the player.
   const available = useRef(choices);
   available.current = choices;
   const [selected, select] = useState(''), [error, setError] = useState(false);
