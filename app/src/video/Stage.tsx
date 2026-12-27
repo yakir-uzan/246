@@ -1,6 +1,3 @@
-import { useBroadcast } from '../streaming/useBroadcast';
-import { ScheduleButton } from '../streaming/ScheduleButton';
-import { officialSource } from '../streaming/official';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ask } from '../api/asks';
@@ -23,19 +20,19 @@ import { useSize } from './size';
 import { after, begin, type Turn } from './turns';
 
 /** The two team colours meeting on black. */
-export function Glow({ home, away, x = '78%' }: { home: string; away: string; x?: string }) {
+export function Glow({ home, away, x = '78%', strength = 0.62 }: { home: string; away: string; x?: string; strength?: number }) {
   return (
     <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
-      <Defs>{[['h', home, '100%'], ['a', away, '0%']].map(([id, c, cx]) => <RadialGradient key={id} id={`g${id}`} cx={cx} cy="55%" rx={x} ry="100%" fx={cx} fy="55%"><Stop offset="0" stopColor={c} stopOpacity="0.62" /><Stop offset="0.75" stopColor={c} stopOpacity="0" /></RadialGradient>)}</Defs>
+      <Defs>{[['h', home, '100%'], ['a', away, '0%']].map(([id, c, cx]) => <RadialGradient key={id} id={`g${id}`} cx={cx} cy="55%" rx={x} ry="100%" fx={cx} fy="55%"><Stop offset="0" stopColor={c} stopOpacity={strength} /><Stop offset="0.75" stopColor={c} stopOpacity="0" /></RadialGradient>)}</Defs>
       <Rect width="100%" height="100%" fill="url(#gh)" /><Rect width="100%" height="100%" fill="url(#ga)" />
     </Svg>
   );
 }
-/** One place for the picture: the broadcast while the game runs, the recap once it has ended. */
-export function Stage({ g }: { g: Game }) {
+/** One place for the picture: the broadcast while the game runs, the recap once it has ended. Official sources only. */
+export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => void }) {
   const live = isLive(g), done = isDone(g), c = gameChannels(g)[0];
   const off = /נדחה|בוטל|הופסק/.test(g.statusText ?? '');
-  const video = useLive(done && !off ? ask.film(g) : null);
+  const video = useLive(isPre(g) || off ? null : ask.film(g));
   // The film that plays stays, also when a newer answer no longer has it.
   const [turn, setTurn] = useState<Turn<Film> | null>(null), [pause, setPause] = useState(false), [blocked, setBlocked] = useState(false), later = useRef<ReturnType<typeof setTimeout>>(undefined);
   const films = video.data ? [video.data, ...(video.data.more ?? [])] : [], v = turn?.film ?? films[0];
@@ -43,6 +40,8 @@ export function Stage({ g }: { g: Game }) {
   const [, tick] = useState(0), pre = isPre(g);
   useEffect(() => { if (!pre) return; const t = setInterval(() => tick((n) => n + 1), 20_000); return () => clearInterval(t); }, [pre]);
   useEffect(() => { setTurn(null); setPause(false); setBlocked(false); return () => clearTimeout(later.current); }, [g.id, done]);
+  const playing = !!turn;
+  useEffect(() => { onPlaying?.(playing); }, [playing, onPlaying]);
   const play = (f: Film) => { clearTimeout(later.current); setPause(false); setBlocked(false); setTurn(begin(f)); };
   const stopped = (gone: boolean) => {
     const next = turn && after(turn, films, gone);
@@ -52,16 +51,13 @@ export function Stage({ g }: { g: Game }) {
   };
   const start = () => {
     if (v) { if (blocked || Platform.OS === 'web') router.push({ pathname: '/web', params: { url: v.page, label: v.owner } }); else play(v); }
-    else if (live && c) router.push({ pathname: '/web', params: { url: c.site, label: c.name } });
   };
-  const site = live && c ? { label: `לאתר של ${c.name}`, onPress: start } : undefined;
   const old = Date.now() - new Date(g.startTime).getTime() > 2 * 864e5;
   const wait = off ? <State compact mood="empty" title={g.statusText} />
     : isPre(g) ? <State compact mood="soon" title={until(g.startTime)} note={c ? `ב${c.name}` : undefined} />
     : video.data === undefined ? (video.failed ? <State compact down onRetry={() => void video.refresh()} /> : <State compact mood="search" title={done ? 'מחפשים את התקציר' : 'מחפשים את השידור'} />)
     : done ? (old ? <State compact mood="empty" title="אין תקציר למשחק הזה" /> : <State compact mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
-    : site ? <State compact mood="live" title="השידור באתר של הערוץ" action={site} /> : <State compact mood="link" title="מחכים לשידור" note="כשייפתח שידור רשמי הוא יעלה כאן" />;
-  if (live && !off) return <LiveStage key={g.id} g={g} />;
+    : <State compact mood="link" title={c ? `משודר ב${c.name}` : 'מחכים לשידור'} note={c ? 'אם ייפתח שידור חופשי הוא יעלה כאן' : 'כשייפתח שידור רשמי הוא יעלה כאן'} />;
   return (<>
     <View style={[s.box, { height: size === 'in' ? (win.width * 9) / 16 : win.height }]}>
       {v ? (
@@ -78,43 +74,8 @@ export function Stage({ g }: { g: Game }) {
     {live && v && films.length > 1 && size === 'in' ? <Pills items={films.map((f) => ({ k: f.page, t: f.owner }))} value={v.page} onChange={(k) => { const f = films.find((x) => x.page === k); if (f) play(f); }} /> : null}
   </>);
 }
-function LiveStage({ g }: { g: Game }) {
-  const live = useBroadcast(g);
-  const { current, session, choices } = live;
-  const size = useSize(), win = useWindowDimensions(), c = gameChannels(g)[0];
-  const official = officialSource(g);
-  return <>
-    <View style={[s.box, { height: size === 'in' ? win.width * 9 / 16 : win.height }]}>
-      {current ? <>
-        <Press label="שידור חי" onPress={live.open} style={s.play}><Play size={30} color="#000" /></Press>
-        <View style={s.low}>
-          <T size={12}>{live.error ? 'ההפעלה נכשלה, נסו שוב' : 'שידור חי'}</T>
-          <T size={10.5} color="#ffffffb0" numberOfLines={1}>{current.name}</T>
-        </View>
-      </> : live.busy ? <State compact mood="search" title="מחפשים את השידור" />
-        : <State compact mood="link" title="מחכים לשידור" note={official ? 'אפשר לבדוק אצל המשדר הרשמי למטה' : 'כשייפתח שידור הוא יעלה כאן'}
-            action={{label:'בדיקה חוזרת',onPress:live.refresh}} />}
-      <View pointerEvents="none" style={s.top}>
-        {c ? <ChannelChip c={c} h={26} /> : <View />}
-        <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View>
-      </View>
-      {session && (live.waiting || live.retrying ?
-        <View style={[StyleSheet.absoluteFill, {backgroundColor:'#000',justifyContent:'center'}]}>
-          <State compact mood="search" title={live.waiting ? 'מחפשים מקור חלופי' : 'מתחברים מחדש'} />
-        </View> :
-        <Player key={session.source.url} src={{live:session.source, close:live.stop}} onError={live.fail} />)}
-    </View>
-    {size === 'in' && current && choices.length > 1 ?
-      <Pills items={choices.map(f => ({k:f.url,t:f.name}))} value={current.url} onChange={live.switchTo} /> : null}
-    {size === 'in' && official ? <Press label={official.label} role="link" onPress={() => router.push({ pathname: '/web', params: { url: official.url, label: official.name } })} style={s.official}>
-      <T size={14} color={C.blue} w={600}>{official.label}</T><T size={11} color={C.dim}>{official.note}</T>
-    </Press> : null}
-    {size === 'in' ? <ScheduleButton game={g} data={live.data} failed={live.failed} /> : null}
-  </>;
-}
 const s = StyleSheet.create({
   box: { width: '100%', backgroundColor: '#05080a', overflow: 'hidden' },
-  official: { padding: 12, minHeight: 44, gap: 4, backgroundColor: C.card },
   top: { position: 'absolute', top: 11, start: 12, end: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   low: { position: 'absolute', bottom: 10, start: 12, end: 12, flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   live: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.red, borderRadius: 7, paddingHorizontal: 9, paddingVertical: 3 }, dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#fff' },

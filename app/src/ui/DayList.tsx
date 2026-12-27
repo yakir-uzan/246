@@ -60,21 +60,31 @@ export function DayList<I extends { k: string }>({ day, single, tv, build, rende
   }, [got, from, to, ready, start, build]);
 
   // One more past day for each pull of the finger, never by itself: the list cannot run backwards on its own.
-  const drag = useRef(false), wait = useRef(false);
+  // wait: a past day is due the moment a finger moves the list up. last: where the list stood a moment ago.
+  const drag = useRef(false), wait = useRef(true), last = useRef(0);
+  // The row at the top of the screen when a past day is added above. The list keeps it there, also on phones that do not hold the place by themselves.
+  const list = useRef<FlatList<Row<I>>>(null), anchor = useRef<{ k: string; until: number } | null>(null), top = useRef<string | undefined>(undefined), rowsNow = useRef(rows);
+  rowsNow.current = rows;
+  const first = rows.find((r) => r.k.startsWith('0/'))?.k;
+  const above1 = useCallback(() => { const k = top.current ?? first; anchor.current = k ? { k, until: Date.now() + 2500 } : null; setSpan((x) => (-x.back === from ? { ...x, back: x.back + 1 } : x)); }, [from, first]);
+  // A row of the added day came to the top by itself: back to the row that was there.
+  // A finger on the list: what it does next is the person's own, so nothing is held for them any more.
+  const finger = useCallback(() => { drag.current = true; if (anchor.current) anchor.current.until = 0; }, []);
+  const hold = useCallback((now: string) => {
+    const a = anchor.current;
+    if (!a || Date.now() > a.until || dayOf(now) >= dayOf(a.k)) return;
+    const i = rowsNow.current.findIndex((r) => r.k === a.k);
+    if (i >= 0) list.current?.scrollToIndex({ index: i, animated: false });
+  }, []);
   const older = useCallback(() => {
     if (!drag.current) { wait.current = true; return; }
     drag.current = wait.current = false;
-    setSpan((x) => (-x.back === from ? { ...x, back: x.back + 1 } : x));
-  }, [from]);
+    above1();
+  }, [above1]);
   const newer = useCallback(() => setSpan((x) => (x.on === to ? { ...x, on: x.on + 1 } : x)), [to]);
-  // Yesterday goes above only when the screen is full below, so the opening day keeps its place at the top.
+  // Yesterday goes above only when the screen is full below and a finger moves the list up, so the day it opens on never moves by itself.
   const main = ready(0), full = size.box > 0 && size.all >= size.box;
   const mayBack = !single && main && (full || bad(span.on));
-  // It waits until today is really drawn, so that the list has something to hold on to.
-  const off = useRef(0), touched = useRef(false);
-  useEffect(() => { if (!mayBack) return; const t = setTimeout(() => setSpan((x) => (x.back ? x : { ...x, back: 1 })), 500); return () => clearTimeout(t); }, [mayBack]);
-  // If the list was not held in place all the same, yesterday goes away again until a finger asks for it: the list always opens on its own day.
-  useEffect(() => { if (from !== -1 || touched.current) return; const t = setTimeout(() => { if (!touched.current && off.current < 8) { wait.current = true; setSpan((x) => ({ ...x, back: 0 })); } }, 150); return () => clearTimeout(t); }, [from]);
   // Back in the app on another day: it opens on the new today.
   const opened = useRef(dayKey(new Date())), toToday = useRef(onToday);
   toToday.current = onToday;
@@ -83,7 +93,9 @@ export function DayList<I extends { k: string }>({ day, single, tv, build, rende
   const dayRef = useRef(onDay);
   dayRef.current = onDay;
   const [at, setAt] = useState<string>();
-  const seen = useRef(({ viewableItems }: { viewableItems: { item: Row<I> }[] }) => { const r = viewableItems[0]?.item; if (r) { setAt(r.k); dayRef.current(r.d); } }).current;
+  const holdRef = useRef(hold);
+  holdRef.current = hold;
+  const seen = useRef(({ viewableItems }: { viewableItems: { item: Row<I> }[] }) => { const r = viewableItems[0]?.item; if (r) { top.current = r.k; holdRef.current(r.k); setAt(r.k); dayRef.current(r.d); } }).current;
   const now = rows.find((r) => r.k === at) ?? rows.find((r) => r.k.startsWith('0/')), held = now?.el === 'item' ? label?.(now.item) : null;
   const again = () => Promise.all(Object.values(got).map((g) => Promise.all([g.refresh(), g.tvFailed ? g.refreshTv() : null])));
   const above = -span.back < from;
@@ -96,9 +108,10 @@ export function DayList<I extends { k: string }>({ day, single, tv, build, rende
         data={rows} keyExtractor={(r) => r.k} contentContainerStyle={{ paddingTop: pad, paddingBottom: 20, flexGrow: 1 }} initialNumToRender={8} windowSize={9} keyboardShouldPersistTaps="handled"
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
         onLayout={(e) => { const box = e.nativeEvent.layout.height; setSize((x) => ({ ...x, box })); }} onContentSizeChange={(_, all) => setSize((x) => ({ ...x, all }))}
-        onScroll={(e) => { off.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16}
-        onScrollBeginDrag={() => { drag.current = touched.current = true; if (wait.current && mayBack) older(); }}
-        onStartReached={mayBack ? older : undefined} onStartReachedThreshold={1} onEndReached={!single && main ? newer : undefined} onEndReachedThreshold={1}
+        ref={list} onScrollToIndexFailed={(e) => { list.current?.scrollToOffset({ offset: e.averageItemLength * e.index, animated: false }); setTimeout(() => list.current?.scrollToIndex({ index: e.index, animated: false }), 60); }}
+        onScroll={(e) => { const y = e.nativeEvent.contentOffset.y; if (drag.current && wait.current && mayBack && y < last.current && y < size.box) older(); last.current = y; }} scrollEventThrottle={16}
+        onScrollBeginDrag={finger} onTouchStart={finger}
+        onEndReached={!single && main ? newer : undefined} onEndReachedThreshold={1}
         onViewableItemsChanged={seen} viewabilityConfig={VIEW}
         refreshControl={<RefreshControl refreshing={pulling} tintColor={C.blue} colors={[C.blue]} progressBackgroundColor={C.card} onRefresh={() => { setPulling(true); if (mayBack) { drag.current = true; older(); } void again().finally(() => setPulling(false)); }} />}
         ListEmptyComponent={bad(0) ? <State down onRetry={() => void again()} /> : <State busy />}
@@ -111,6 +124,8 @@ export function DayList<I extends { k: string }>({ day, single, tv, build, rende
     </View>
   );
 }
+/** The day of a row: its key starts with the day's place in the list. */
+const dayOf = (k: string) => Number(k.split('/')[0]);
 const VIEW = { itemVisiblePercentThreshold: 1, minimumViewTime: 80 };
 const Retry = ({ onPress }: { onPress: () => void }) => <Press label="היום הבא לא נטען, ניסיון נוסף" onPress={onPress} style={s.retry}><T size={12} color={C.blue}>לא נטען. עוד ניסיון</T></Press>;
 /** One day's games, kept fresh while the list is open. */

@@ -33,6 +33,7 @@ export const api = {
   day: (d: Date) => get<GamesAnswer>('games/allscores', `sports=1,2&startDate=${apiDay(d)}&endDate=${apiDay(d)}&showOdds=false`),
   game: async (id: number) => (await get<{ game?: Game }>('game', `gameId=${id}`)).game ?? null,
   gameStats: async (id: number) => (await get<{ statistics?: TeamStat[] }>('game/stats', `games=${id}`)).statistics ?? [],
+  trends: async (id: number) => (await get<{ trends?: { id: number; text: string }[] }>('trends', `games=${id}&topTrends=true`)).trends ?? [],
   h2h: async (id: number) => (await get<{ game?: Game }>('games/h2h', `gameId=${id}`)).game ?? null,
   standings: async (id: number) => (await get<{ standings?: Standing[] }>('standings', `competitions=${id}`)).standings ?? [],
   athlete: (id: number) => get<AthleteAnswer>('athletes', `athletes=${id}&fullDetails=true`),

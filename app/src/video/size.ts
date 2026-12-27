@@ -2,12 +2,19 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { BackHandler, Platform } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
 
-/** in: its place in the page. full: the whole screen, upright. side: the whole screen, lying down, also when the phone's own rotation is off. */
-export type Size = 'in' | 'full' | 'side';
+/** in: its place in the page. full: the whole screen, turning with the way the phone is held, also when the phone's own rotation is off. */
+export type Size = 'in' | 'full';
 let now: Size = 'in';
 const ears = new Set<() => void>();
-const turn = (s: Size) => { if (Platform.OS !== 'web') void ScreenOrientation.lockAsync(s === 'side' ? ScreenOrientation.OrientationLock.LANDSCAPE : ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {}); };
-export const setSize = (s: Size) => { if (s === now) return; if ((s === 'side') !== (now === 'side')) turn(s); now = s; ears.forEach((f) => f()); };
+// Android's SCREEN_ORIENTATION_SENSOR: follows the sensor and ignores the system's rotation lock.
+const SENSOR = 4;
+const turn = (s: Size) => {
+  if (Platform.OS === 'web') return;
+  const done = s === 'in' ? ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP)
+    : Platform.OS === 'android' ? ScreenOrientation.lockPlatformAsync({ screenOrientationConstantAndroid: SENSOR }) : ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.ALL);
+  void done.catch(() => {});
+};
+export const setSize = (s: Size) => { if (s === now) return; turn(s); now = s; ears.forEach((f) => f()); };
 export const useSize = () => useSyncExternalStore((f) => { ears.add(f); return () => { ears.delete(f); }; }, () => now, () => now);
 
 /** While a player is open: the phone's back button makes it small first, and leaving the player stands the screen up again. */
