@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useDay, type Day } from '../api/useDay';
 import type { GamesAnswer } from '../api/types';
 import { addDays, dayKey } from '../lib/day';
@@ -70,7 +70,15 @@ export function DayList<I extends { k: string }>({ day, single, tv, build, rende
   // Yesterday goes above only when the screen is full below, so the opening day keeps its place at the top.
   const main = ready(0), full = size.box > 0 && size.all >= size.box;
   const mayBack = !single && main && (full || bad(span.on));
-  useEffect(() => { if (mayBack) setSpan((x) => (x.back ? x : { ...x, back: 1 })); }, [mayBack]);
+  // It waits until today is really drawn, so that the list has something to hold on to.
+  const off = useRef(0), touched = useRef(false);
+  useEffect(() => { if (!mayBack) return; const t = setTimeout(() => setSpan((x) => (x.back ? x : { ...x, back: 1 })), 500); return () => clearTimeout(t); }, [mayBack]);
+  // If the list was not held in place all the same, yesterday goes away again until a finger asks for it: the list always opens on its own day.
+  useEffect(() => { if (from !== -1 || touched.current) return; const t = setTimeout(() => { if (!touched.current && off.current < 8) { wait.current = true; setSpan((x) => ({ ...x, back: 0 })); } }, 150); return () => clearTimeout(t); }, [from]);
+  // Back in the app on another day: it opens on the new today.
+  const opened = useRef(dayKey(new Date())), toToday = useRef(onToday);
+  toToday.current = onToday;
+  useEffect(() => { const sub = AppState.addEventListener('change', (st) => { const k = dayKey(new Date()); if (st === 'active' && k !== opened.current) { opened.current = k; toToday.current(); } }); return () => sub.remove(); }, []);
 
   const dayRef = useRef(onDay);
   dayRef.current = onDay;
@@ -88,7 +96,8 @@ export function DayList<I extends { k: string }>({ day, single, tv, build, rende
         data={rows} keyExtractor={(r) => r.k} contentContainerStyle={{ paddingTop: pad, paddingBottom: 20, flexGrow: 1 }} initialNumToRender={8} windowSize={9} keyboardShouldPersistTaps="handled"
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
         onLayout={(e) => { const box = e.nativeEvent.layout.height; setSize((x) => ({ ...x, box })); }} onContentSizeChange={(_, all) => setSize((x) => ({ ...x, all }))}
-        onScrollBeginDrag={() => { drag.current = true; if (wait.current && mayBack) older(); }}
+        onScroll={(e) => { off.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16}
+        onScrollBeginDrag={() => { drag.current = touched.current = true; if (wait.current && mayBack) older(); }}
         onStartReached={mayBack ? older : undefined} onStartReachedThreshold={1} onEndReached={!single && main ? newer : undefined} onEndReachedThreshold={1}
         onViewableItemsChanged={seen} viewabilityConfig={VIEW}
         refreshControl={<RefreshControl refreshing={pulling} tintColor={C.blue} colors={[C.blue]} progressBackgroundColor={C.card} onRefresh={() => { setPulling(true); if (mayBack) { drag.current = true; older(); } void again().finally(() => setPulling(false)); }} />}
