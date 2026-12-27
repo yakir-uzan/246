@@ -20,13 +20,14 @@ if "--home" in sys.argv:
     t=snap()
     print("HOME:",json.dumps(t[:55],ensure_ascii=False))
     print("FOREGROUND:",adb("shell","dumpsys","activity","activities").split("mResumedActivity")[-1].splitlines()[0][:250])
-    raise SystemExit(0 if t else 1)
+    if any("notifications?" in x or "Don’t allow" in x for x in t): raise SystemExit("Permission dialog still blocks app")
+    if not any(x in t for x in ("כל התוצאות","התוצאות שלי","לייב","הכל","משחקים")): raise SystemExit("Home screen not confirmed")
 
 date = datetime.datetime.now(ZoneInfo("Asia/Jerusalem")).strftime("%d/%m/%Y")
 query = urllib.parse.urlencode({"appTypeId":5,"langId":2,"timezoneName":"Asia/Jerusalem","userCountryId":6,"startDate":date,"endDate":date,"showOdds":"false"})
 with urllib.request.urlopen("https://webws.365scores.com/web/games/allscores/?"+query,timeout=20) as r:
     games = [g for g in json.load(r).get("games",[]) if g.get("statusGroup")==3]
-games.sort(key=lambda g:g["id"])
+games.sort(key=lambda g:(g["id"]!=4741940,g["id"]))
 shard=int(os.getenv("SHARD","0"))
 print("LIVE_COUNT",len(games),"SHARD",shard,flush=True)
 for g in games[:8]:
@@ -38,9 +39,14 @@ for g in games[:8]:
     t=snap()
     relevant=[s for s in t if any(w in s for w in ("שידור","מקור","נגן","מתחברים","בדיקה","צפייה","לייב","שגיאה"))]
     print("SCREEN",json.dumps(relevant[:22],ensure_ascii=False),flush=True)
-    print("MATCH_TEXT",json.dumps([s for s in t if s in (a,b)],ensure_ascii=False),flush=True)
+    matched=[s for s in t if s in (a,b)]
+    print("MATCH_TEXT",json.dumps(matched,ensure_ascii=False),flush=True)
+    if len(set(matched)) < 2: print("UNVERIFIED_MATCH_SCREEN",g["id"],flush=True)
+    else: print("VERIFIED_MATCH_SCREEN",g["id"],flush=True)
     print("PLAYER_ACTIVITY",json.dumps([s for s in t if any(w in s for w in ("עצירה","הגדלה","מסך מלא","השהה","נגן","הפעלה"))][:12],ensure_ascii=False),flush=True)
     # A live label alone is not evidence of playback. No accounts, paywalls,
     # third-party stream URLs, audio, or copyrighted footage are collected.
+    if "שידור רשמי" in t:
+        print("OFFICIAL_PLAY_CONTROL_PRESENT",g["id"],flush=True)
     adb("shell","input","keyevent","4")
 print("AUDIT_END",flush=True)

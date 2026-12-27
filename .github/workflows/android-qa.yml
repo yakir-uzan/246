@@ -73,11 +73,13 @@ jobs:
           adb shell input keyevent 82
           curl --silent --show-error --fail --location --max-time 120 "$APK_URL" -o /tmp/246.apk
           adb install /tmp/246.apk
+          adb shell pm grant com.uystudio.app246 android.permission.POST_NOTIFICATIONS
+          adb shell settings put system screen_off_timeout 2147483647
           adb shell pm path com.uystudio.app246
           echo "APK_INSTALLED"
           adb shell am start -a android.intent.action.VIEW -d app246:// com.uystudio.app246
           echo "FIRST_APP_LAUNCH"
-          sleep 35
+          sleep 55
           adb shell am force-stop com.uystudio.app246
           adb shell am start -a android.intent.action.VIEW -d app246:// com.uystudio.app246
           echo "SECOND_APP_LAUNCH"
