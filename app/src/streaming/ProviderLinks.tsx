@@ -1,3 +1,4 @@
+import { FeedView } from './FeedView';
 import { useEffect, useMemo, useState } from 'react';
 import { useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,7 +46,7 @@ export function ProviderLinks({ game }: { game: Game }) {
   const open = () => {
     if (!current) return;
     setError(false);
-    if (Platform.OS === 'web') window.open(current.url, '_blank', 'noopener,noreferrer');
+    if (Platform.OS === 'web' && !current.hls) window.open(current.url, '_blank', 'noopener,noreferrer');
     else setSession(watch(current));
   };
   const fail = (permanent: boolean) => {
@@ -64,6 +65,7 @@ export function ProviderLinks({ game }: { game: Game }) {
   return <>
     <View style={[s.box, {height: big ? height - 48 - pad.bottom : Math.min(width * 9 / 16, height * 0.55)}]}>
       {session && focused ? retrying ? <State compact mood="search" title="מתחברים מחדש" />
+        : session.source.hls ? <FeedView key={session.source.url} url={session.source.url} onFailure={fail} />
         : <ProviderView key={session.source.url} url={session.source.url} onFailure={fail} />
       : current ? <>
         <View style={s.live}><T size={11} w={700}>שידור חי</T></View>

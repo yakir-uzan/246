@@ -100,3 +100,21 @@ test('game button uses only matching provider pages and keeps the second languag
     assert.deepEqual(await checkEvents(game,pages,async () => content),[]);
   assert.deepEqual(await checkEvents({...game,statusText:'נדחה'},pages,async () => ok),[]);
 });
+
+test('direct feeds require a dated match, a known host and a live playlist', async () => {
+  const { checkEvents } = await import('../src/streaming/events.ts');
+  const url = 'https://offf.1anonsports.online/x/123.m3u8';
+  const html = row.replace('https://invalid.example',url);
+  const schedules = [parseSchedule('1nextbet7.tv',html),parseSchedule('hamalsport.tv',html)];
+  const manifest = '#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:2,\nmedia123.jpeg?s=abc';
+  let calls = 0;
+  const valid = await checkEvents(game,schedules,async () => { calls++; return manifest; });
+  assert.equal(calls,1);
+  assert.deepEqual(valid,[{name:'1nextbet7.tv',url,hls:true}]);
+  for (const bad of ['<html>blocked</html>',manifest+'\n#EXT-X-ENDLIST',manifest.replace('media','https://other/media'),
+    manifest.replace('media','../media'), manifest.replace('#EXTINF','#EXT-X-KEY:URI="http://other"\n#EXTINF')])
+    assert.deepEqual(await checkEvents(game,schedules,async () => bad),[]);
+  for (const bad of [html.replace('12-27','12-24'),html.replace('online','online.example'),html.replace('Jazz','Heat')])
+    assert.deepEqual(await checkEvents(game,[parseSchedule('1nextbet7.tv',bad)],async () => {calls++;return manifest;}),[]);
+  assert.equal(calls,1);
+});
