@@ -36,6 +36,8 @@ def tap(n):
     adb("shell","input","tap",str((x+X)//2),str((y+Y)//2))
 
 def back_home():
+    ns=nodes()
+    if home(ns): return ns
     adb("shell","input","keyevent","4")
     time.sleep(2)
     ns=nodes()
@@ -54,6 +56,7 @@ if "--home" in sys.argv: raise SystemExit(0)
 
 seen=set()
 verified=official=0
+reports=[]
 # Work from visible rows, not a guessed deep link or an independent fixture list.
 for _ in range(18):
     visible=rows(ns)
@@ -74,16 +77,36 @@ for _ in range(18):
     page=nodes(); t=texts(page)
     is_match=(not home(page)) and "פרטים" in t and ("מפגשים" in t or "סטטיסטיקה" in t)
     print("MATCH_SCREEN",key, "VERIFIED" if is_match else "UNVERIFIED",json.dumps(t[:60],ensure_ascii=False),flush=True)
+    if not is_match and home(page):
+        retry=next((node for desc,node in rows(page) if desc.split(",")[0]==key),None)
+        if retry is not None:
+            tap(retry);time.sleep(5);page=nodes();t=texts(page)
+            is_match=not home(page) and "פרטים" in t and ("מפגשים" in t or "סטטיסטיקה" in t)
+            print("MATCH_RETRY",key,"VERIFIED" if is_match else "UNVERIFIED",flush=True)
     if is_match:
         verified+=1
         # Play only a clearly official source identified in the actual app UI.
         target=next((n for n in page if n.attrib.get("clickable")=="true" and n.attrib.get("content-desc")=="שידור רשמי"),None)
         if target is not None:
             official+=1
-            tap(target); time.sleep(15)
-            print("OFFICIAL_PLAYER_UI",json.dumps(texts(nodes())[:35],ensure_ascii=False),flush=True)
-            # A control or status is not proof that a video rendered.
+            tap(target)
+            # Observe the actual embedded official player over time, not a
+            # channel name, and do not download or record its media.
+            states=[]
+            uid_match=re.search(r"userId=(\d+)",adb("shell","dumpsys","package",PACKAGE))
+            uid=uid_match.group(1) if uid_match else None
+            for delay in (5,8,15,15):
+                time.sleep(delay)
+                screen=nodes(); labels=texts(screen)
+                in_match=not home(screen) and "פרטים" in labels and ("סטטיסטיקה" in labels or "מפגשים" in labels)
+                switched=any("מקור חלופי" in x or "מתחברים מחדש" in x for x in labels)
+                controls=[x for x in labels if x in ("השהיה","ניגון","הגדלה למסך מלא","סגירת השידור","עצירת החיבור")]
+                audio=adb("shell","dumpsys","audio")
+                audio_active=bool(uid and any(re.search(r"(?:u/pid|uid)[:= ]+"+uid+r"\b",line,re.I) and re.search(r"state[:= ]+started",line,re.I) for line in audio.splitlines()))
+                states.append({"inlineMatch":in_match,"switching":switched,"controls":controls,"audioTrackReportedActive":audio_active})
+                print("OFFICIAL_PLAYER_UI",key,json.dumps(states[-1],ensure_ascii=False),flush=True)
+            reports.append({"match":key,"observations":states})
     ns=back_home()
-    if len(seen)>=8: break
-print("AUDIT_SUMMARY",json.dumps({"clicked":len(seen),"verifiedMatchScreens":verified,"officialPlayerOpened":official}),flush=True)
+    if len(seen)>=12 or official>=1: break
+print("AUDIT_SUMMARY",json.dumps({"clicked":len(seen),"verifiedMatchScreens":verified,"officialPlayerOpened":official,"observations":reports}),flush=True)
 if verified==0: raise SystemExit("No match screen could be verified")
