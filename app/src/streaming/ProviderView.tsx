@@ -7,6 +7,7 @@ import { navigation, observePlayer } from './session';
 
 export function ProviderView({ url, channel, fill, paused, muted, onPicture, onSurface, onFailure }: LiveMediaProps) {
   const web = useRef<ComponentRef<typeof WebView>>(null);
+  const [selected, setSelected] = useState(false);
   const [status, setStatus] = useState<'loading' | 'waiting' | 'surface' | 'playing'>('loading');
   const failed = useRef(false), callback = useRef(onFailure);
   callback.current = onFailure;
@@ -15,6 +16,16 @@ export function ProviderView({ url, channel, fill, paused, muted, onPicture, onS
     failed.current = true;
     callback.current(permanent);
   };
+  // Do not let our cover hide an opaque player after the exact station tile
+  // was selected, even when it reuses its old iframe. This is not playback
+  // confirmation; provider controls remain accessible and errors still fail.
+  const surface = useRef(onSurface);
+  surface.current = onSurface;
+  useEffect(() => {
+    if (!selected || status === 'playing' || status === 'surface') return;
+    const timer = setTimeout(() => { surface.current?.(); setStatus('surface'); }, 3000);
+    return () => clearTimeout(timer);
+  }, [selected, status]);
   useEffect(() => {
     if (status !== 'loading' && status !== 'waiting') return;
     const timer = setTimeout(() => {
@@ -44,6 +55,7 @@ export function ProviderView({ url, channel, fill, paused, muted, onPicture, onS
       onMessage={e => {
         if (!navigation(url, e.nativeEvent.url)) return;
         switch (e.nativeEvent.data) {
+          case 'selected': setSelected(true); break;
           case 'surface':
             if (status !== 'playing') { onSurface?.(); setStatus('surface'); }
             break;
