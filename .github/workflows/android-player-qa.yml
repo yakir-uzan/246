@@ -26,7 +26,9 @@ jobs:
           cp ../qa/qa-player.tsx app/qa-player.tsx
           # Runner-only: prevent normal background discovery from contacting third-party sources.
           sed -i '/useEffect(() => startAlerts(), \[\]);/d; /useEffect(() => startAccount(), \[\]);/d; /useEffect(() => startFill(), \[\]);/d' app/_layout.tsx
-          node -e "const fs=require('fs');const p='app.json';const j=JSON.parse(fs.readFileSync(p));j.expo.updates.enabled=false;fs.writeFileSync(p,JSON.stringify(j,null,2))"
+          # QA never reads private Firebase config or contacts Expo's production update service.
+          mv app.config.js app.config.js.qa-disabled
+          node -e "const fs=require('fs');const p='app.json';const j=JSON.parse(fs.readFileSync(p));j.expo.updates.enabled=false;j.expo.plugins=j.expo.plugins.filter(p=>p!=='@react-native-google-signin/google-signin');fs.writeFileSync(p,JSON.stringify(j,null,2))"
           npm ci --no-audit --no-fund
           npx expo prebuild --platform android --clean --no-install
           python3 -c 'import pathlib,re;p=pathlib.Path("android/app/src/main/AndroidManifest.xml");s=p.read_text();s=re.sub(r" android:usesCleartextTraffic=\"[^\"]*\"", "",s);p.write_text(s.replace("<application ", "<application android:usesCleartextTraffic=\"true\" ",1))'
