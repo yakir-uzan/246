@@ -67,8 +67,8 @@ export function Player({ src, image, onError }: { src: Source; image?: string; /
       {covered ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} /><Morph width={92} /></Animated.View> : null}
       {covered || now.ad || !own ? (
         // YouTube brings its own buttons, without this one. An advertisement gets only the way out of the full screen.
-        // It waits in the middle of the side, clear of the score at the top of the picture.
-        !own || (big && !covered) ? <View pointerEvents="box-none" style={[s.side, { end: edge.side }]}><View style={s.corner}>{grow}</View></View> : null
+        // It waits at the bottom left, clear of the score at the top of the picture and above YouTube's own bar.
+        !own || (big && !covered) ? <View style={[s.corner, { bottom: edge.bottom + 48, end: edge.side }]}>{grow}</View> : null
       ) : (
         // While the buttons are shown a screen reader meets them one by one, not as a single surface.
         <Pressable accessible={!shown} accessibilityRole="button" accessibilityLabel="הצגת הכפתורים" onPress={() => { if (menu) setMenu(null); else setShown(!shown); }} style={StyleSheet.absoluteFill}>
@@ -84,11 +84,10 @@ export function Player({ src, image, onError }: { src: Source; image?: string; /
             <View>
               {menu ? <Animated.View key={menu} entering={RISE} exiting={GO} style={s.menu}>{options.map((o) => <Press key={o.t} label={o.t} selected={o.on} onPress={() => { o.go(); setMenu(null); }} style={s.pick}><View style={[s.pill, o.on && { backgroundColor: '#fff' }]}><T size={13} w={600} color={o.on ? '#000' : '#fff'}>{/[א-ת]/.test(o.t) ? o.t : ltr(o.t)}</T></View></Press>)}</Animated.View> : null}
               <View style={[s.foot, LTR]}>
-                <T size={12}>{ltr(clock(at))}</T><Seek at={at} all={now.d} onDrag={setDrag} onDone={(t) => { setDrag(null); setNow({ ...now, t }); tell('seek', t); }} /><T size={12}>{ltr(clock(now.d))}</T>
+                {grow}<T size={12}>{ltr(clock(at))}</T><Seek at={at} all={now.d} onDrag={setDrag} onDone={(t) => { setDrag(null); setNow({ ...now, t }); tell('seek', t); }} /><T size={12}>{ltr(clock(now.d))}</T>
                 <View style={s.tools}>
                   <Press label={`מהירות ${rate}`} selected={menu === 'rate'} onPress={() => setMenu(menu === 'rate' ? null : 'rate')} style={s.tool}><T size={14} w={700}>{ltr(`${rate}x`)}</T></Press>
                   {quality && quality.list.length > 1 ? <Press label={`איכות ${quality.list[quality.at] ?? ''}`} selected={menu === 'quality'} onPress={() => setMenu(menu === 'quality' ? null : 'quality')} style={s.tool}><Hd size={25} /></Press> : null}
-                  {grow}
                 </View>
               </View>
             </View>
@@ -122,11 +121,11 @@ function Seek({ at, all, onDrag, onDone }: { at: number; all: number; onDrag: (t
 const s = StyleSheet.create({
   veil: { backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }, tools: { flexDirection: 'row', marginStart: -3 }, tool: { minWidth: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   menu: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 8 }, pick: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3 }, pill: { borderRadius: 15, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: '#000000b3' },
-  side: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' }, corner: { backgroundColor: '#00000099', borderTopStartRadius: 12, borderBottomStartRadius: 12 },
+  corner: { position: 'absolute', backgroundColor: '#00000099', borderTopStartRadius: 12, borderBottomStartRadius: 12 },
   over: { flex: 1, backgroundColor: '#00000080', justifyContent: 'space-between' }, row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
   mid: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 26 },
   big: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' }, white: { backgroundColor: '#fff' },
-  foot: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingStart: 12, paddingEnd: 4 }, seek: { flex: 1, height: 44, justifyContent: 'center' },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingStart: 4, paddingEnd: 4 }, seek: { flex: 1, height: 44, justifyContent: 'center' },
   rail: { height: 4, borderRadius: 2, backgroundColor: '#ffffff59', overflow: 'hidden' }, fill: { height: 4, backgroundColor: C.red },
   knobWrap: { position: 'absolute', height: 44, justifyContent: 'center', alignItems: 'flex-end' }, knob: { width: 14, height: 14, borderRadius: 7, backgroundColor: C.red, marginEnd: -7 },
 });
