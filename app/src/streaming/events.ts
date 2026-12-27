@@ -5,6 +5,15 @@ import { clean } from '../video/pick.ts';
 import { listing, matched, type Schedule } from './schedules.ts';
 
 export type EventLink = { channel?: string; hls?: boolean; url: string; name: string };
+
+// Directory matches and generic channel pages are useful viewing information,
+// but only an already matched, checked media feed belongs in the inline player.
+// Do not turn a whole webpage or the current programme on a channel into a match.
+export function inlineMatchLinks(candidates: EventLink[], checked: EventLink[] | undefined): EventLink[] {
+  return candidates.filter(link => link.hls === true && !link.channel &&
+    checked?.some(item => item.url === link.url && item.hls === true && !item.channel));
+}
+
 const events = /^https:\/\/(?:(?:en\.sportplus\.watch|in\.sportplus\.tv)\/(?:basketball|football|soccer)\/[a-z0-9-]+\/\d+\/|vipleague\.li\/now-playing\/(?:football|basketball)\/[a-z0-9-]+|livetv\.sx\/enx\/eventinfo\/\d+_[a-z0-9_-]+\/)$/;
 const names: Record<string,string> = {
   'en.sportplus.watch': 'Sportplus', 'in.sportplus.tv': 'Sportplus IN',
