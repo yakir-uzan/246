@@ -1,4 +1,4 @@
-name: Android live screen audit
+name: Android Tel Aviv derby screen audit
 on:
   push:
     branches: [qa/android-live-audit]
@@ -87,6 +87,15 @@ jobs:
           adb shell uiautomator dump /sdcard/qa.xml >/dev/null
           adb pull /sdcard/qa.xml /tmp/qa.xml >/dev/null
           python scripts/android-live-audit.py --home
-      - name: Inspect live match screens
+      - name: Inspect the actual derby match screen
         shell: bash
         run: python scripts/android-live-audit.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: derby-qa
+          path: |
+            derby-qa.png
+            derby-qa-sources.png
+          if-no-files-found: ignore
+          retention-days: 3
