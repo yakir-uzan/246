@@ -33,3 +33,8 @@ export function selectChannel(url:string, channel:string, observe:string) {
     },250)
   })();true;`;
 }
+
+// Fail over immediately within a round, then back off before repeating the list.
+export function retryDelay(count: number, round: number) {
+  return count > 0 ? Math.min(60000, 5000 * 2 ** Math.min(round, 4)) : null;
+}
