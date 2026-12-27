@@ -32,6 +32,17 @@ export const observePlayer = `(function(){
     }
     return best
   }
+  function play(v){
+    function rejected(error){
+      if(v!==target||started||!v.paused)return;
+      if(error&&error.name==='NotAllowedError'&&!v.muted){
+        v.muted=true;
+        v.controls=true;
+        play(v);
+      }else send('tap');
+    }
+    try{var result=v.play();if(result)result.catch(rejected)}catch(error){rejected(error)}
+  }
   function poll(){
     var v=find();
     if(!v)return;
@@ -43,7 +54,8 @@ export const observePlayer = `(function(){
     if(!v.paused)requested=true;
     if(!requested&&v.paused&&(v.currentSrc||v.src||v.srcObject)){
       requested=true;
-      try{var result=v.play();if(result)result.catch(function(){send('tap')})}catch(e){send('tap')}
+      v.playsInline=true;
+      play(v);
     }
     if(v.paused||document.hidden||v.seeking){stall=0;return}
     if(v.readyState>=2&&previous>=0&&v.currentTime>previous){
