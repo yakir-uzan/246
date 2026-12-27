@@ -33,12 +33,12 @@ function want(answer: unknown): void {
 }
 const again = new Set<string>();
 let drawing: Promise<void> | null = null;
-/** Brings the waiting pictures to the phone, a few at a time. What failed stays for the next round. */
+/** Brings the waiting pictures to the phone, two at a time: the phone opens five calls to one address, and the pictures on the screen need the rest. What failed stays for the next round. */
 function draw(go: () => boolean): Promise<void> {
   drawing ??= (async () => {
     const tried = new Set<string>(), seen = got();
     const next = () => { for (const u of waiting) if (!tried.has(u)) { tried.add(u); return u; } return undefined; };
-    await Promise.all(Array.from({ length: 10 }, async () => {
+    await Promise.all(Array.from({ length: 2 }, async () => {
       for (let u = next(); u && go(); u = next()) {
         const ok = await Promise.race([Image.prefetch(u, 'disk').catch(() => false), rest(15_000).then(() => false)]);
         if (ok) seen.add(short(u)); else if (isOnline() && again.has(u)) none.add(u); else { again.add(u); continue; }
