@@ -108,3 +108,19 @@ test('pre-frame pause does not incorrectly stop the loading watchdog; fatal fail
   assert.equal(step(failed, {e:'first-frame'}).state.s, 'failed');
   assert.equal(step(failed, {e:'resume'}).state.s, 'failed');
 });
+
+test('existing resolver result becomes an inline HLS source in the new engine, without inventing a provider URL', () => {
+  const link = {name:'existing',url:'https://example.test/verified.m3u8',hls:true};
+  const p = matchPlan(GAME,null,undefined,[link]);
+  assert.deepEqual(p.sources,[{kind:'stream',provider:'existing',content:GAME,format:'hls',url:link.url,live:true}]);
+  assert.equal(p.empty,undefined);
+});
+test('legacy compatibility does not admit webpages, generic channel or HTTP inputs', () => {
+  const p=matchPlan(GAME,null,undefined,[
+    {name:'site',url:'https://example.test/match'},
+    {name:'station',url:'https://example.test/live.m3u8',channel:'1',hls:true},
+    {name:'bad',url:'https://example.test/page',hls:true},
+    {name:'insecure',url:'http://example.test/a.m3u8',hls:true}
+  ]);
+  assert.equal(p.sources.length,0);assert.equal(p.empty,'no-source');
+});
