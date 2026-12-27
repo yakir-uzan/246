@@ -22,12 +22,14 @@ export function selectChannel(url:string, channel:string, observe:string) {
     if(window.__selected246)return;
     window.__selected246=true;
     var old=document.querySelector('video'), source=old&&old.currentSrc;
+    var frames=[].slice.call(document.querySelectorAll('iframe')).map(function(x){return [x,x.getAttribute('src')]});
     function start(){if(window.__matchView)return; ${observe}}
     if(old) old.addEventListener('loadstart',start,{once:true});
     tile.click();
     var timer=setInterval(function(){
       var video=document.querySelector('video');
-      if(window.__matchView||video&&(video!==old||video.currentSrc!==source)){
+      var changedFrame=[].some.call(document.querySelectorAll('iframe'),function(f){return !frames.some(function(old){return old[0]===f&&old[1]===f.getAttribute('src')})});
+      if(window.__matchView||changedFrame||video&&(video!==old||video.currentSrc!==source)){
         clearInterval(timer);start()
       }
     },250)

@@ -5,9 +5,9 @@ import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { navigation, observePlayer } from './session';
 
-export function ProviderView({ url, channel, fill, paused, muted, onPicture, onFailure }: LiveMediaProps) {
+export function ProviderView({ url, channel, fill, paused, muted, onPicture, onSurface, onFailure }: LiveMediaProps) {
   const web = useRef<ComponentRef<typeof WebView>>(null);
-  const [status, setStatus] = useState<'loading' | 'waiting' | 'playing'>('loading');
+  const [status, setStatus] = useState<'loading' | 'waiting' | 'surface' | 'playing'>('loading');
   const failed = useRef(false), callback = useRef(onFailure);
   callback.current = onFailure;
   const fail = (permanent: boolean) => {
@@ -44,6 +44,9 @@ export function ProviderView({ url, channel, fill, paused, muted, onPicture, onF
       onMessage={e => {
         if (!navigation(url, e.nativeEvent.url)) return;
         switch (e.nativeEvent.data) {
+          case 'surface':
+            if (status !== 'playing') { onSurface?.(); setStatus('surface'); }
+            break;
           case 'playing': case 'playing-muted':
             onPicture(e.nativeEvent.data === 'playing-muted');
             setStatus('playing'); break;
