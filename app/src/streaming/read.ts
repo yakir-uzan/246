@@ -32,5 +32,5 @@ async function read(url: string) {
 }
 
 export const readNextbet = async () => parseSchedule(pages[0], await read('https://' + pages[0]));
-export const readSchedules = (primary: () => Promise<Schedule>) => scan(page => read('https://' + page), primary);
+export const readSchedules = (primary: () => Promise<Schedule>) => scan(page => read('https://' + (page === 'liveball.to' ? 'liveball.to/he/' : page)), primary);
 export const readEvents = (game: Game, data: Schedule[]) => checkEvents(game, data, read);

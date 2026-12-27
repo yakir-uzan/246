@@ -149,3 +149,27 @@ test('directory reuses primary schedule and survives primary failure', async () 
   assert.equal(failed.find(s=>s.page==='nextbet7.tv')?.state,'list');
   assert.ok(!calls.includes('1nextbet7.tv'));
 });
+
+test('Liveball numeric routes require the correct sport, both teams and matching event metadata', async () => {
+  const {checkEvents} = await import('../src/streaming/events.ts');
+  const route = '/he/basketball/match/12345';
+  const anchor = (path:string) => '<a href="'+path+'"><span>Utah Jazz</span> - <span>Indiana Pacers</span></a>';
+  const title = '<title>Utah Jazz - Indiana Pacers LIVE</title>';
+  const check = (path:string, html=title) => checkEvents(game,[parseSchedule('liveball.to',anchor(path))],async()=>html);
+  assert.deepEqual(await check(route),[{name:'liveball.to',url:'https://liveball.to'+route}]);
+  for (const path of ['/match/12345','//foo.example'+route,route+'?redirect=x',route+'#x','https://liveball.to.evil'+route])
+    assert.deepEqual(await check(path),[]);
+  for (const html of [title.replace('Pacers','Fever'),title.replace('LIVE','Finished'),title+'{"startDate":"2025-01-01T00:00:00Z"}'])
+    assert.deepEqual(await check(route,html),[]);
+});
+
+test('only one unambiguous Liveball URL from a recent matching post reaches title validation',async()=>{
+  const {checkEvents}=await import('../src/streaming/events.ts');
+  const url='https://liveball.sx/basketball/match/1234';
+  const link='<a href="'+url+'">לצפייה</a>';
+  const post='<div data-post="basketballdell/55"><div class="tgme_widget_message_text">שידור יוטה נגד אינדיאנה '+link+'</div><time datetime="2026-12-27T03:35:00Z"></time>';
+  const calls:string[]=[];
+  for(const body of [post,post.replace('12-27','12-25'),post.replace(link,link+link.replace('1234','1235'))])
+    await checkEvents(game,[parseSchedule('t.me/s/basketballdell',body)],async u=>{calls.push(u);return '<title>יוטה אינדיאנה</title>';});
+  assert.deepEqual(calls,[url]);
+});

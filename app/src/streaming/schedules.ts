@@ -1,3 +1,4 @@
+import { liveballLinks, liveballSport } from './liveball.ts';
 import { allowedFeed } from './hls.ts';
 import type { Game } from '../api/types';
 import { clean, names } from '../video/pick.ts';
@@ -11,7 +12,7 @@ export const pages = [
   't.me/s/deellsport', 't.me/s/UltrasTVIL', 'site06.superabbit77.my', '912acsss8af382.siiir.online',
 ] as const;
 export type Page = typeof pages[number];
-type Listing = { feed?: string; sport: number; home: string; away: string; day?: string; at?: number; post?: string; path?: string };
+type Listing = { liveball?: string; feed?: string; sport: number; home: string; away: string; day?: string; at?: number; post?: string; path?: string };
 export type Schedule = { page: Page; entries: Listing[]; state: 'list' | 'channels' | 'unknown' | 'offline' | 'mirror' };
 const plain = (text = '') => text.replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '״').replace(/&#(?:39|8217);/g, "'").trim().slice(0, 220);
 const wrong = /women|youth|feminin|נערות|נערים|נוער|נשים|kadın|bayan|\bu[- ]?\d\d\b|e-sport|espor|virtual|simulated/i;
@@ -19,7 +20,14 @@ const wrong = /women|youth|feminin|נערות|נערים|נוער|נשים|kadı
 export function parseSchedule(page: Page, html: string): Schedule {
   const entries: Listing[] = [];
   let recognized = false;
-  if (['1nextbet7.tv', 'nextbet7.tv', 'fivebet777.tv', 'hamalsport.tv'].includes(page)) {
+  if (page === 'liveball.to' || page === 'liveball.sx') {
+    for (const [url, body] of liveballLinks(html, page)) {
+      recognized = true;
+      const text = plain(body);
+      if (text && !wrong.test(text) && !/highlights|replay|תקציר|סיום|finished/i.test(text))
+        entries.push({sport:liveballSport(url),home:text,away:text,liveball:url});
+    }
+  } else if (['1nextbet7.tv', 'nextbet7.tv', 'fivebet777.tv', 'hamalsport.tv'].includes(page)) {
     const rows = html.split('class="single-match ', 1801).slice(1);
     recognized = rows.length > 0;
     for (const row of rows) {
@@ -67,9 +75,12 @@ export function parseSchedule(page: Page, html: string): Schedule {
     for (const row of posts) {
       const post = row.match(/^(\d+)"/)?.[1];
       const at = Date.parse(row.match(/datetime="([^"]+)"/)?.[1] ?? '');
-      const text = plain(row.match(/class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]{1,6000}?)<\/div>/)?.[1]);
+      const body = row.match(/class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]{1,6000}?)<\/div>/)?.[1] ?? '';
+      const text = plain(body);
+      const urls = liveballLinks(body);
+      const liveball = urls.size === 1 ? [...urls.keys()][0] : undefined;
       if (post && Number.isFinite(at) && /שידור|נשדר|לצפייה|\blive\b/i.test(text) && !wrong.test(text) && !/תקציר|סיכום|תוצאה/.test(text))
-        entries.push({ sport: channel === 'basketballdell' || /כדורסל|NBA|יורוליג/i.test(text) ? 2 : /כדורגל|ליגת האלופות/i.test(text) ? 1 : 0, home: text, away: text, at, post });
+        entries.push({ sport: channel === 'basketballdell' || /כדורסל|NBA|יורוליג/i.test(text) ? 2 : /כדורגל|ליגת האלופות/i.test(text) ? 1 : 0, home: text, away: text, at, post, liveball });
     }
   } else if ((page === 'famelack.com' && html.includes('Famelack')) ||
     (page === 'tv.alfajertv.com' && html.includes('channel-btn'))) {
@@ -124,7 +135,7 @@ export function matched(game: Game, schedule: Schedule): Listing | undefined {
     if ((e.sport !== game.sportId && !(e.post && e.sport === 0)) || (e.day && !days.includes(e.day))) return false;
     const normalize = (team: string) => clean(e.sport === 1 ? team.replace(/\bF\.\s*C\.(?=\s|$)/gi, 'FC') : team);
     const h = normalize(e.home), a = normalize(e.away);
-    if (e.post) return e.at !== undefined && Math.abs(e.at - start) <= 3 * 3600000 &&
+    if (e.post || e.liveball) return (!e.post || (e.at !== undefined && Math.abs(e.at - start) <= 3 * 3600000)) &&
       home.some(n => h.includes(n) && away.some(m => m !== n && h.replace(n, ' ').includes(m)));
     return h !== a && home.includes(h) && away.includes(a);
   });
@@ -139,6 +150,8 @@ export function listing(game: Game, schedule: Schedule): string | undefined {
   if (!pages.includes(page)) return;
   if (page.startsWith('t.me/s/') && match.post && /^\d+$/.test(match.post))
     return 'https://t.me/' + page.slice(7) + '/' + match.post;
+  if (match.liveball && match.liveball.startsWith('https://' + page + '/') && liveballSport(match.liveball) === game.sportId)
+    return match.liveball;
   if (match.path) {
     if (page === 'livetv.sx/enx/' && /^\/enx\/eventinfo\/\d+_[a-z0-9_-]+\/$/i.test(match.path))
       return 'https://livetv.sx' + match.path;
