@@ -1,4 +1,5 @@
-import { ProviderLinks } from '../streaming/ProviderLinks';
+import { useBroadcast } from '../streaming/useBroadcast';
+import { ScheduleButton } from '../streaming/ScheduleButton';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ask } from '../api/asks';
@@ -29,7 +30,7 @@ export function Glow({ home, away, x = '78%' }: { home: string; away: string; x?
     </Svg>
   );
 }
-/** One place for the picture: the broadcast while the game runs, the recap once it has ended. Official sources only. */
+/** One place for the picture: the broadcast while the game runs, the recap once it has ended. */
 export function Stage({ g }: { g: Game }) {
   const live = isLive(g), done = isDone(g), c = gameChannels(g)[0];
   const off = /נדחה|בוטל|הופסק/.test(g.statusText ?? '');
@@ -59,7 +60,7 @@ export function Stage({ g }: { g: Game }) {
     : video.data === undefined ? (video.failed ? <State compact down onRetry={() => void video.refresh()} /> : <State compact mood="search" title={done ? 'מחפשים את התקציר' : 'מחפשים את השידור'} />)
     : done ? (old ? <State compact mood="empty" title="אין תקציר למשחק הזה" /> : <State compact mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
     : site ? <State compact mood="live" title="השידור באתר של הערוץ" action={site} /> : <State compact mood="link" title="מחכים לשידור" note="כשייפתח שידור רשמי הוא יעלה כאן" />;
-  if (live && !off) return <ProviderLinks key={g.id} game={g} />;
+  if (live && !off) return <LiveStage key={g.id} g={g} />;
   return (<>
     <View style={[s.box, { height: size === 'in' ? (win.width * 9) / 16 : win.height }]}>
       {v ? (
@@ -75,6 +76,36 @@ export function Stage({ g }: { g: Game }) {
     </View>
     {live && v && films.length > 1 && size === 'in' ? <Pills items={films.map((f) => ({ k: f.page, t: f.owner }))} value={v.page} onChange={(k) => { const f = films.find((x) => x.page === k); if (f) play(f); }} /> : null}
   </>);
+}
+function LiveStage({ g }: { g: Game }) {
+  const live = useBroadcast(g);
+  const { current, session, choices } = live;
+  const size = useSize(), win = useWindowDimensions(), c = gameChannels(g)[0];
+  return <>
+    <View style={[s.box, { height: size === 'in' ? win.width * 9 / 16 : win.height }]}>
+      {current ? <>
+        <Press label="שידור חי" onPress={live.open} style={s.play}><Play size={30} color="#000" /></Press>
+        <View style={s.low}>
+          <T size={12}>{live.error ? 'ההפעלה נכשלה, נסו שוב' : 'שידור חי'}</T>
+          <T size={10.5} color="#ffffffb0" numberOfLines={1}>{current.name}</T>
+        </View>
+      </> : live.busy ? <State compact mood="search" title="מחפשים את השידור" />
+        : <State compact mood="link" title="מחכים לשידור" note="כשייפתח שידור הוא יעלה כאן"
+            action={{label:'בדיקה חוזרת',onPress:live.refresh}} />}
+      <View pointerEvents="none" style={s.top}>
+        {c ? <ChannelChip c={c} h={26} /> : <View />}
+        <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View>
+      </View>
+      {session && (live.waiting || live.retrying ?
+        <View style={[StyleSheet.absoluteFill, {backgroundColor:'#000',justifyContent:'center'}]}>
+          <State compact mood="search" title={live.waiting ? 'מחפשים מקור חלופי' : 'מתחברים מחדש'} />
+        </View> :
+        <Player key={session.source.url} src={{live:session.source, close:live.stop}} onError={live.fail} />)}
+    </View>
+    {size === 'in' && current && choices.length > 1 ?
+      <Pills items={choices.map(f => ({k:f.url,t:f.name}))} value={current.url} onChange={live.switchTo} /> : null}
+    {size === 'in' ? <ScheduleButton game={g} data={live.data} failed={live.failed} /> : null}
+  </>;
 }
 const s = StyleSheet.create({
   box: { width: '100%', backgroundColor: '#05080a', overflow: 'hidden' },

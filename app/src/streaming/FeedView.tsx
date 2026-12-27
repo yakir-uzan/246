@@ -1,11 +1,21 @@
+import type { LiveMediaProps } from './media';
 import { useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 
-export function FeedView({ url, onFailure }: { url: string; onFailure: (permanent: boolean) => void }) {
+export function FeedView({ url, fill, paused, muted, onPicture, onFailure }: LiveMediaProps) {
+  const picture = useRef(onPicture);
+  picture.current = onPicture;
+  const held = useRef(paused);
+  held.current = paused;
   const failure = useRef(onFailure);
   failure.current = onFailure;
   const player = useVideoPlayer({ uri: url, contentType: 'hls' });
+  useEffect(() => { player.muted = muted; }, [player, muted]);
+  useEffect(() => {
+    if (paused) player.pause();
+    else player.play();
+  }, [player, paused]);
   useEffect(() => {
     let done = false, started = false, last = player.currentTime, changed = Date.now();
     function fail() {
@@ -17,13 +27,15 @@ export function FeedView({ url, onFailure }: { url: string; onFailure: (permanen
     const timer = setInterval(() => {
       if (player.status === 'error') return fail();
       const now = Date.now(), time = player.currentTime;
-      if (player.playing && time > last) started = true;
-      if (time !== last || (started && !player.playing && player.status === 'readyToPlay')) changed = now;
+      if (!started && player.playing && time > last) {
+        started = true;
+        picture.current(player.muted);
+      }
+      if (time !== last || held.current) changed = now;
       last = time;
       if (now - changed >= (started ? 20000 : 12000)) fail();
     }, 500);
-    player.play();
     return () => { done = true; clearInterval(timer); ended.remove(); };
   }, [player]);
-  return <VideoView style={StyleSheet.absoluteFill} player={player} nativeControls contentFit="contain" />;
+  return <VideoView style={StyleSheet.absoluteFill} player={player} nativeControls={false} contentFit={fill ? 'cover' : 'contain'} />;
 }

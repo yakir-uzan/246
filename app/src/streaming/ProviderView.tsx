@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import type { LiveMediaProps } from './media';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { T } from '../ui/T';
 import { navigation, observePlayer } from './session';
 
-export function ProviderView({ url, onFailure }: { url: string; onFailure: (permanent: boolean) => void }) {
+export function ProviderView({ url, fill, paused, muted, onPicture, onFailure }: LiveMediaProps) {
+  const web = useRef<ComponentRef<typeof WebView>>(null);
   const [status, setStatus] = useState<'loading' | 'waiting' | 'playing'>('loading');
   const failed = useRef(false), callback = useRef(onFailure);
   callback.current = onFailure;
@@ -22,8 +23,12 @@ export function ProviderView({ url, onFailure }: { url: string; onFailure: (perm
     return () => clearTimeout(timer);
   }, [status]);
 
+  useEffect(() => {
+    if (status === 'playing') web.current?.injectJavaScript(
+      `window.control246?.(${paused},${muted},${fill});true;`);
+  }, [status, paused, muted, fill]);
   return <View style={StyleSheet.absoluteFill}>
-    <WebView source={{ uri: url }} style={{flex: 1, backgroundColor: '#000'}}
+    <WebView ref={web} source={{ uri: url }} style={{flex: 1, backgroundColor: '#000'}}
       incognito sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false} cacheEnabled={false}
       allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
       geolocationEnabled={false} mediaCapturePermissionGrantType="deny" mixedContentMode="never"
@@ -38,16 +43,12 @@ export function ProviderView({ url, onFailure }: { url: string; onFailure: (perm
       onMessage={e => {
         if (!navigation(url, e.nativeEvent.url)) return;
         switch (e.nativeEvent.data) {
-          case 'playing': setStatus('playing'); break;
+          case 'playing': case 'playing-muted':
+            onPicture(e.nativeEvent.data === 'playing-muted');
+            setStatus('playing'); break;
           case 'tap': if (status !== 'playing') fail(true); break;
           case 'media-error': case 'stalled': fail(false); break;
         }
       }} />
-    {status === 'playing' ? null : <View pointerEvents="none" style={styles.notice}>
-      <T center size={11}>מנסים להפעיל את השידור…</T>
-    </View>}
   </View>;
 }
-const styles = StyleSheet.create({
-  notice: { position: 'absolute', top: 0, width: '100%', padding: 5, backgroundColor: '#000b' },
-});

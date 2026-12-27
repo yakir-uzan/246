@@ -43,6 +43,14 @@ export const observePlayer = `(function(){
     }
     try{var result=v.play();if(result)result.catch(rejected)}catch(error){rejected(error)}
   }
+  window.control246=function(paused,muted,fill){
+    if(!target)return;
+    target.controls=false;
+    target.muted=muted;
+    target.style.objectFit=fill?'cover':'contain';
+    if(paused&&!target.paused)target.pause();
+    if(!paused&&target.paused)play(target);
+  };
   function poll(){
     var v=find();
     if(!v)return;
@@ -59,7 +67,7 @@ export const observePlayer = `(function(){
     }
     if(v.paused||document.hidden||v.seeking){stall=0;return}
     if(v.readyState>=2&&previous>=0&&v.currentTime>previous){
-      if(!started)send('playing');
+      if(!started)send(v.muted?'playing-muted':'playing');
       started=true;stall=0;
     }else if(++stall>=40){clearInterval(timer);send('stalled')}
     previous=v.currentTime
