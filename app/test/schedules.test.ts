@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { listing, pages, parseSchedule, scan } from '../src/streaming/schedules.ts';
+
+const game = {
+  id: 1, sportId: 2, competitionId: 3, statusGroup: 3, statusText: 'LIVE', startTime: '2026-12-27T03:30:00Z',
+  homeCompetitor: { id: 1, name: 'יוטה', nameForURL: 'utah-jazz' },
+  awayCompetitor: { id: 2, name: 'אינדיאנה', nameForURL: 'indiana-pacers' },
+};
+const row = '<a class="single-match show " data-matchtype="Basketbol" data-seolink="nba-2026-12-27" data-stream="https://invalid.example"><div class="event">NBA</div><div class="home">Utah Jazz</div><div class="away">Indiana Pacers</div></a>';
+
+test('all 13 checks are bounded and one failure cannot suppress another result', async () => {
+  let running = 0, peak = 0;
+  const results = await scan(async page => {
+    peak = Math.max(peak, ++running);
+    await Promise.resolve();
+    running--;
+    if (page === 'dlhd.sx') throw new Error('offline');
+    return row;
+  });
+  assert.equal(peak, 3);
+  assert.equal(new Set(results.map(r => r.page)).size, 13);
+  assert.deepEqual(results.map(r => r.page), pages);
+  assert.equal(results.find(r => r.page === 'dlhd.sx')?.state, 'offline');
+  assert.equal(listing(game, results[0]!), 'https://1nextbet7.tv');
+  assert.ok(!JSON.stringify(results).includes('invalid.example'));
+});
+test('no crossover of events, age groups, dates or sports', () => {
+  const find = (html: string) => listing(game, parseSchedule('hamalsport.tv', html));
+  for (const bad of [row + row, row.replace('NBA', 'NBA Women'), row.replace('Basketbol', 'Futbol'),
+    row.replace('12-27', '12-25'), row.replace('Pacers', 'Fever'), row.replace('NBA', 'U19')])
+    assert.equal(find(bad), undefined);
+  assert.equal(listing({...game, statusGroup:4}, parseSchedule('fivebet777.tv', row)), undefined);
+});
+test('Sportplus links remain on the trusted schedule host', () => {
+  const html = '<div class="translation__match"><a href="/basketball/nba/123/"></a><span class="wrd-ell">Utah Jazz</span><span class="wrd-ell">Indiana Pacers</span></div>';
+  const find = (text: string) => listing(game, parseSchedule('en.sportplus.watch', text));
+  assert.equal(find(html), 'https://en.sportplus.watch/basketball/nba/123/');
+  assert.equal(find(html.replace('/basketball', '//other/basketball')), undefined);
+});
+test('only dated public Telegram posts with both names, never embedded links', () => {
+  const html = '<div data-post="basketballdell/345"><div class="tgme_widget_message_text">שידור יוטה נגד אינדיאנה <a href="javascript:void(0)">כאן</a></div><time datetime="2026-12-27T05:35:00+02:00"></time>';
+  const find = (text: string) => listing(game, parseSchedule('t.me/s/basketballdell', text));
+  assert.equal(find(html), 'https://t.me/basketballdell/345');
+  assert.equal(find(html.replace('12-27','12-26')), undefined);
+  assert.equal(find(html.replace('יוטה','מיאמי')), undefined);
+});
