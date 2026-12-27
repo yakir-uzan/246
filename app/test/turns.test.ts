@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { after, begin } from '../src/video/turns.ts';
+import { after, autoTurn, begin } from '../src/video/turns.ts';
 import { heard, youtubePage } from '../src/video/bridge.ts';
 
 const a = { page: 'a' }, b = { page: 'b' };
@@ -26,4 +26,13 @@ test('the broadcast page tells of a long wait, an end and a refusal, and not of 
   on.onStateChange({ data: 3 }); timer!();
   on.onStateChange({ data: 0 }); on.onError({ data: 150 });
   assert.deepEqual(said, [{ k: 'error', gone: false }, { k: 'error', gone: true }, { k: 'error', gone: true }]);
+});
+
+
+test('official live auto-start is one-shot and respects failure, focus and current playback', () => {
+  assert.deepEqual(autoTurn(a,true,false,false),begin(a));
+  assert.equal(autoTurn(undefined,true,false,false),null);
+  assert.equal(autoTurn(a,false,false,false),null);
+  assert.equal(autoTurn(a,true,true,false),null);
+  assert.equal(autoTurn(a,true,false,true),null);
 });

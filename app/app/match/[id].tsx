@@ -55,7 +55,7 @@ export default function MatchScreen() {
             <PageHead onTitle={() => openLeague(g.competitionId)} title={(g.competitionDisplayName ?? '').replace(` - ${g.stageName}`, '')} sub={g.stageName ?? (g.roundNum ? `${g.roundName ?? 'מחזור'} ${g.roundNum}` : ' ')} right={acts} />
             <View style={s.head}><Side c={g.homeCompetitor} /><View style={s.mid}>{isLive(g) ? <LiveClock g={g} at={ask.game(n).key} /> : <T size={11.5} lh={16} color={C.dim}>{ltr(shortDay(g.startTime))}</T>}<Score g={g} size={27} w={600} />{isLive(g) ? null : <T size={11} color={C.dim}>{stateText(g) || 'טרם החל'}</T>}</View><Side c={g.awayCompetitor} /></View>
             {pages}
-          </View>} bar={<><Stage g={g} onPlaying={setPlaying} />{big || tips ? null : <Pills items={tabs} value={now} onChange={setTab} />}</>}>
+          </View>} bar={<><Stage key={g.id} g={g} onPlaying={setPlaying} />{big || tips ? null : <Pills items={tabs} value={now} onChange={setTab} />}</>}>
         {tips ? <Tips /> : now === 'info' ? <Details go={setTab} /> : now === 'line' ? <Lineups /> : now === 'box' ? <BoxScore /> : now === 'stats' ? <Stats /> : now === 'h2h' ? <Meetings />
               : <Box><Press onPress={() => openLeague(g.competitionId)} style={s.toLeague}><T w={500}>{g.competitionDisplayName}</T><T size={11} color={C.blue}>לדף הליגה</T></Press><LeagueTable id={g.competitionId} sport={g.sportId} mark={[g.homeCompetitor.id, g.awayCompetitor.id]} /></Box>}
       </TabScroll>

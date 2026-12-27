@@ -19,7 +19,7 @@ export function openSchedule(page: string, url: string) {
   ]);
 }
 
-export function ScheduleButton({ game, data, failed }: { game: Game; data?: Schedule[]; failed: boolean }) {
+export function ScheduleButton({ game, data, failed, busy, onRetry }: { game: Game; data?: Schedule[]; failed: boolean; busy: boolean; onRetry: () => void }) {
   const [visible, show] = useState(false);
   const rows = useMemo(() => pages.map(page => {
     const schedule: Schedule | undefined = data?.find(s => s.page === page);
@@ -29,13 +29,14 @@ export function ScheduleButton({ game, data, failed }: { game: Game; data?: Sche
   const count = rows.filter(r => r.url).length;
   return <>
     <Press onPress={() => show(true)} label="בדיקת לוחות חיצוניים" style={{ padding: 12, minHeight: 44 }}>
-      <T size={13} color={C.blue}>{count ? `התאמות בלוחות · ${count}` : `לוחות חיצוניים · ${pages.length}`}</T>
+      <T size={13} color={C.blue}>{busy ? `בודקים לוחות · ${count} התאמות` : `התאמות בלוחות · ${count}`}</T>
     </Press>
     <Modal transparent visible={visible} animationType="fade" onRequestClose={() => show(false)}>
       <View style={{ flex: 1, backgroundColor: '#000a', justifyContent: 'center', padding: 20 }}>
         <View style={{ backgroundColor: C.card, borderRadius: 16, padding: 16, maxHeight: '85%' }}>
           <T size={17} w={700}>לוחות חיצוניים</T>
-          <T color={C.dim}>הופעה בלוח אינה אישור לשידור. ייתכנו לוחות כפולים.</T>
+          <T color={C.dim}>{count ? 'הופעה בלוח אינה אישור לשידור. רק התאמות מוצגות כקישור.' : busy ? 'הבדיקה עדיין מתבצעת.' : 'לא נמצאה כתובת שמשויכת למשחק. שורות אפורות הן מידע בלבד, לא קישורים.'}</T>
+          <Press label="בדיקה חוזרת של מקורות" onPress={onRetry} style={{ paddingVertical: 12 }}><T color={C.blue} w={600}>בדיקה חוזרת של מקורות</T></Press>
           <ScrollView>
             {rows.map(({page, url, label}) => {
               const info = <View style={{ paddingVertical: 9 }}><T size={14}>{page}</T><T color={url ? C.blue : C.dim}>{label}</T></View>;
