@@ -5,7 +5,8 @@ import { useDay } from '../../src/api/useDay';
 import type { GamesAnswer } from '../../src/api/types';
 import { groups, keep, mySections, type Group, type Section } from '../../src/data/home';
 import { hasLegion } from '../../src/data/legion';
-import { isLive } from '../../src/lib/game';
+import { isLive, sameDay } from '../../src/lib/game';
+import type { Game } from '../../src/api/types';
 import { usePicks } from '../../src/store/picks';
 import { BigGame, GameRow } from '../../src/ui/games';
 import { Card, IconButton, Press, Tabs } from '../../src/ui/kit';
@@ -38,19 +39,22 @@ export default function Results() {
   const [text, setText] = useState('');
   const order = useMemo(() => mine.leagues.map((l) => l.id), [mine.leagues]);
 
+  /** The games under the chosen sport: the list and the count of live ones say the same. */
+  const ofSport = useCallback((games: Game[]) => (sport === 'il' ? games.filter(hasLegion) : games.filter((g) => String(g.sportId) === sport)), [sport]);
+
   const build = useCallback((a: GamesAnswer): { items: Item[]; total: number } => {
     if (tab === 'my') {
       const list = mySections(a, mine, { live, text });
       return { items: list.flatMap((s): Item[] => [{ k: s.title, el: 'title', s }, ...s.groups.map((g): Item => ({ k: `${s.title}${g.k}`, el: 'mine', g, s }))]), total: list.reduce((n, s) => n + s.groups.reduce((m, g) => m + g.games.length, 0), 0) };
     }
     const games = (a.games ?? []).filter((g) => keep(g, { live, text }));
-    const chosen = sport === 'il' ? games.filter(hasLegion) : games.filter((g) => String(g.sportId) === sport);
+    const chosen = ofSport(games);
     return { items: groups(a, chosen, order).map((g): Item => ({ k: `${sport}${g.k}`, el: 'league', g, il: sport === 'il' })), total: chosen.length };
-  }, [tab, sport, mine, live, text, order]);
+  }, [tab, sport, ofSport, mine, live, text, order]);
 
   const open = (d: Date) => { setDay(d); setFrom((f) => ({ day: d, n: f.n + 1 })); };
   const today = useDay(new Date()).data;
-  const playing = useMemo(() => (today ? (tab === 'my' ? mySections(today, mine, { live: true, text: '' }).reduce((n, s) => n + s.groups.reduce((m, g) => m + g.games.length, 0), 0) : (today.games ?? []).filter(isLive).length) : 0), [today, tab, mine]);
+  const playing = useMemo(() => (today ? (tab === 'my' ? mySections(today, mine, { live: true, text: '' }).reduce((n, s) => n + s.groups.reduce((m, g) => m + g.games.length, 0), 0) : ofSport(today.games ?? []).filter(isLive).length) : 0), [today, tab, mine, ofSport]);
   const closeFind = () => { setFind(false); setText(''); };
   const none = text ? 'לא נמצאו משחקים' : live ? 'אין משחקים חיים עכשיו' : tab === 'my' ? 'אין משחקים מהבחירות שלך' : 'אין משחקים ביום הזה';
   return (
@@ -58,7 +62,7 @@ export default function Results() {
       <TopBar actions={<>
         <IconButton label="חיפוש" selected={find} onPress={() => (find ? closeFind() : setFind(true))}><Search size={22} color={find ? C.blue : '#fff'} sw={2.3} /></IconButton>
         <DayButton day={day} onPress={() => setCal(true)} />
-        <LiveSwitch count={playing} on={live} onChange={setLive} />
+        <LiveSwitch count={playing} on={live} onChange={(v) => { if (v && !sameDay(from.day, new Date())) open(new Date()); setLive(v); }} />
       </>}>
         <Fold open={find}><View style={s.find}><TextInput autoFocus value={text} onChangeText={setText} placeholder="קבוצה או ליגה" placeholderTextColor={C.dim} accessibilityLabel="חיפוש קבוצה או ליגה" returnKeyType="search" onSubmitEditing={() => { const q = text; closeFind(); router.push({ pathname: '/search', params: { q } }); }} style={s.input} /></View></Fold>
         <Tabs items={[{ k: 'my', t: 'התוצאות שלי' }, { k: 'all', t: 'כל התוצאות' }]} value={tab} onChange={setTab} />
