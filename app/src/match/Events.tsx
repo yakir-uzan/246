@@ -4,6 +4,7 @@ import type { GameEvent } from '../api/types';
 import { EV, FOOTBALL, inOrder, isDone, minute, points } from '../lib/game';
 import { Box, Press, Tabs } from '../ui/kit';
 import { Swap, Watch, Woodwork } from '../ui/Icon';
+import { Fold, Swap as Change } from '../ui/motion';
 import { T } from '../ui/T';
 import { C, END, START } from '../ui/theme';
 import { isOwn, Mark, short, useMatch } from './shared';
@@ -26,14 +27,14 @@ export function Events() {
   return (
     <Box title="אירועי המשחק">
       <Tabs size={12.5} items={[{ k: 'top', t: 'מרכזיים' }, { k: 'all', t: 'הצג הכל' }]} value={top} onChange={setTop} />
-      <View style={s.all}>
+      <Fold now={top}><Change view={top} at={top === 'top' ? 0 : 1} style={s.all}>
         <View style={s.line} />
         {isDone(g) ? <Break t={/פנדל|הארכה/.test(g.statusText) ? 'סיום' : 'סוף 90 דקות'} h={g.homeCompetitor.score} a={g.awayCompetitor.score} /> : null}
         {late.map((r) => <One key={`${r.e.order}-${r.e.gameTime}-${r.e.playerId}`} {...r} />)}
         {half && (late.length || isDone(g)) ? <Break t="מחצית" h={half.homeCompetitorScore} a={half.awayCompetitorScore} /> : null}
         {early.map((r) => <One key={`${r.e.order}-${r.e.gameTime}-${r.e.playerId}`} {...r} />)}
         <View style={s.watch}><Watch /></View>
-      </View>
+      </Change></Fold>
     </Box>
   );
 }

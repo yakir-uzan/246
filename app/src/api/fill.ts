@@ -70,7 +70,7 @@ async function each(jobs: (Job | null)[], go: () => boolean): Promise<void> {
 const settled = (g: Game, key: string) => isDone(g) && savedAt(key) > Date.parse(g.startTime) + 5 * HOUR;
 const gameJobs = (g: Game): Job[] => {
   const pre = isPre(g), of = <A,>(q: Ask<A>, age: number) => job(q, settled(g, q.key) ? Infinity : age), film = ask.film(g);
-  return [of(ask.game(g.id), 5 * MIN), job(ask.h2h(g.id), 24 * HOUR), ...(pre ? [] : [of(ask.gameStats(g), 5 * MIN), isDone(g) ? job(film, peek(film.key) ? Infinity : 15 * MIN) : job(ask.streams(g), 15 * MIN)]), ...(g.hasStandings ? [job(ask.standings(g.competitionId), 30 * MIN)] : []), ...(isDone(g) ? [job(ask.nextGames(g), 6 * HOUR)] : [])];
+  return [of(ask.game(g.id), 5 * MIN), job(ask.h2h(g.id), 24 * HOUR), ...(pre ? [] : [of(ask.gameStats(g), 5 * MIN), job(film, peek(film.key) ? Infinity : 15 * MIN)]), ...(g.hasStandings ? [job(ask.standings(g.competitionId), 30 * MIN)] : []), ...(isDone(g) ? [job(ask.nextGames(g), 6 * HOUR)] : [])];
 };
 const teamJobs = (id: number): Job[] => [job(ask.team(id), 12 * HOUR), job(ask.results('competitors', id), 15 * MIN), job(ask.fixtures('competitors', id), 15 * MIN), job(ask.squad(id), 12 * HOUR), job(ask.teamStats(id), 6 * HOUR), job(ask.moves(id), 12 * HOUR)];
 const tableOf = (team: number): Job[] => { const c = peek<{ mainCompetitionId?: number } | null>(ask.team(team).key)?.mainCompetitionId; return c ? [job(ask.standings(c), 30 * MIN)] : []; };

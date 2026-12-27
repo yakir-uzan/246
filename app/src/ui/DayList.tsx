@@ -8,6 +8,8 @@ import { reach } from '../lib/reach';
 import { DayBar, DayBreak, TodayButton } from './DayTools';
 import { Press } from './kit';
 import { State } from './State';
+import Animated from 'react-native-reanimated';
+import { COME } from './motion';
 import { T } from './T';
 import { C } from './theme';
 
@@ -81,7 +83,7 @@ export function DayList<I extends { k: string }>({ day, single, tv, build, rende
     <View style={{ flex: 1 }}>
       {Array.from({ length: span.back + span.on + 1 }, (_, i) => i - span.back).map((n) => <Feed key={dayKey(addDays(start, n))} n={n} day={addDays(start, n)} put={put} />)}
       <DayBar day={now?.d ?? start} total={now?.total ?? 0} />
-      <View style={{ flex: 1 }}>
+      <Animated.View entering={COME} style={{ flex: 1 }}>
       <FlatList
         data={rows} keyExtractor={(r) => r.k} contentContainerStyle={{ paddingTop: pad, paddingBottom: 20, flexGrow: 1 }} initialNumToRender={8} windowSize={9} keyboardShouldPersistTaps="handled"
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
@@ -96,7 +98,7 @@ export function DayList<I extends { k: string }>({ day, single, tv, build, rende
       {held ? <View pointerEvents="none" style={s.held}>{held}</View> : null}
       {main && now && !sameDay(now.d, new Date()) ? <TodayButton day={now.d} onPress={onToday} /> : null}
       {above && bad(from - 1) ? <View style={s.top}><Retry onPress={() => void again()} /></View> : null}
-      </View>
+      </Animated.View>
     </View>
   );
 }

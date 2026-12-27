@@ -14,9 +14,16 @@ export const Down = line('m5 9 7 7 7-7');
 export const Up = line('m5 15 7-7 7 7');
 export const Full = line('M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4');
 export const Small = line('M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4');
-/* The phone lying down, with the arrow that turns it. */
-export const Rotate = line('M4 13.500h15A1.500 1.500 0 0 1 20.500 15v4a1.500 1.500 0 0 1-1.500 1.500H4A1.500 1.500 0 0 1 2.500 19v-4A1.500 1.500 0 0 1 4 13.500zM5 9.500a7 7 0 0 1 12.500-3.700M18 2.500v3.800h-3.800');
-export const Levels = line('M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5M8 14.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5');
+/** The phone, tilted, between the two arrows that turn it. */
+export const Rotate = ({ size = 26, color = '#fff', sw = 1.9 }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">
+    <G transform="rotate(-45 12 12)"><Rect x={8} y={5} width={8} height={14} rx={2} /></G><Path d="M14.500 2.200a10 10 0 0 1 7.300 7.300M22.600 6.200l-.8 3.300-3.200-1M9.500 21.800a10 10 0 0 1-7.300-7.300M1.400 17.800l.8-3.300 3.200 1" />
+  </Svg>
+);
+/** The sign of picture quality. */
+export const Hd = ({ size = 26, color = '#fff', sw = 1.9 }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><Rect x={2} y={5} width={20} height={14} rx={3.500} /><Path d="M6.500 9.300v5.400M10.500 9.300v5.400M6.500 12h4M14 9.300v5.400h1.100a2.700 2.700 0 0 0 0-5.400z" /></Svg>
+);
 export const Pause = line('M7 5h3.500v14H7zM13.500 5H17v14h-3.500z', true);
 export const Sound = line('M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11');
 export const SoundOff = line('M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5');

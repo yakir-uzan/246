@@ -4,10 +4,10 @@ import type { Game } from '../api/types';
 import { BASKETBALL, isDone } from '../lib/game';
 import type { Source } from './Player';
 import { findRecap, type Clip, type Team } from './recap';
-import { officialLive } from './youtube';
+import { officialLives } from './youtube';
 
 /** What the picture's place shows. */
-export type Film = { owner: string; image?: string; play: Source; page: string };
+export type Film = { owner: string; image?: string; play: Source; page: string; /** Other official broadcasts of the same game. */ more?: Film[] };
 
 /* The sites' lists are shared by all the games: one request for each, kept for a few minutes. */
 const kept = new Map<string, { at: number; text: Promise<string> }>();
@@ -26,12 +26,16 @@ const toFilm = (c: Clip): Film => ({ owner: c.site, image: c.image, page: c.page
 /** The Hebrew recap of a finished game, or the official broadcast of a running one. */
 export async function filmOf(g: Game): Promise<Film | null> {
   if (!isDone(g)) {
-    const v = await officialLive(g);
-    return v ? { owner: v.owner, image: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, play: { youtube: v.id }, page: `https://m.youtube.com/watch?v=${v.id}` } : null;
+    return liveFilm(g);
   }
   const key = `takzir-${g.id}`, had = readDisk<Clip>(key);
   if (had) return toFilm(had.data);
   const c = await findRecap({ home: team(g.homeCompetitor), away: team(g.awayCompetitor), start: Date.parse(g.startTime), basket: g.sportId === BASKETBALL }, get);
   if (c) writeDisk(key, c);
   return c ? toFilm(c) : null;
+}
+
+export async function liveFilm(g: Game, query?: string): Promise<Film | null> {
+  const [first, ...more] = (await officialLives(g, query)).map((v): Film => ({ owner: v.owner, image: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, play: { youtube: v.id }, page: `https://m.youtube.com/watch?v=${v.id}` }));
+  return first ? { ...first, more } : null;
 }

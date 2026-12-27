@@ -1,9 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Alert, Linking, Modal, ScrollView, View } from 'react-native';
-import { ask } from '../api/asks';
-import { ageOf } from '../api/store';
 import type { Game } from '../api/types';
-import { useLive } from '../api/useLive';
 import { Press } from '../ui/kit';
 import { T } from '../ui/T';
 import { C } from '../ui/theme';
@@ -17,16 +14,13 @@ function open(page: string, url: string) {
   ]);
 }
 
-export function ScheduleButton({ game }: { game: Game }) {
+export function ScheduleButton({ game, data, failed }: { game: Game; data?: Schedule[]; failed: boolean }) {
   const [visible, show] = useState(false);
-  const q = ask.schedules();
-  const { data, failed } = useLive(q);
-  const fresh = ageOf(q.key) < q.fresh;
   const rows = useMemo(() => pages.map(page => {
-    const schedule: Schedule | undefined = fresh ? data?.find(s => s.page === page) : undefined;
+    const schedule: Schedule | undefined = data?.find(s => s.page === page);
     const url = schedule && listing(game, schedule);
     return { page, url, label: url ? 'התאמה אפשרית · פתיחה חיצונית' : schedule ? labels[schedule.state] : failed ? 'הבדיקה נכשלה' : 'בודקים…' };
-  }).sort((a,b) => Number(!!b.url) - Number(!!a.url)), [data, game, fresh, failed]);
+  }).sort((a,b) => Number(!!b.url) - Number(!!a.url)), [data, game, failed]);
   const count = rows.filter(r => r.url).length;
   return <>
     <Press onPress={() => show(true)} label="בדיקת לוחות חיצוניים" style={{ padding: 12, minHeight: 44 }}>

@@ -1,10 +1,8 @@
 import { readSchedules } from '../streaming/read';
-import { providers } from '../streaming/registry';
-import { discover, type Source } from '../streaming/core';
 import { dayEvery, dayKey, isOld } from '../lib/day';
 import { isDone, isLive, isPre } from '../lib/game';
 import { loadNews, type NewsItem } from '../news/news';
-import { filmOf, type Film } from '../video/film';
+import { filmOf, liveFilm, type Film } from '../video/film';
 import { api } from './client';
 import type { AthleteAnswer, Competition, Competitor, Game, GamesAnswer, SquadAnswer, Standing, StatsAnswer, TeamStat, TransferAnswer, TvNetwork } from './types';
 import { have, peek, type Ask } from './store';
@@ -15,14 +13,12 @@ const MIN = 60_000, HOUR = 60 * MIN;
 /** Every question the app asks. The screens and the loading ahead use the same ones, so what was loaded ahead is what a screen finds. */
 export const ask = {
   schedules: () => ({ key: 'public-schedules-v2', get: readSchedules, every: 10 * MIN, fresh: 10 * MIN }),
+  scheduledFilm: (g: Game, query: string): Ask<Film | null> => ({
+    key: `schedule-film-${g.id}-${Date.parse(g.startTime)}-${g.homeCompetitor.id}-${g.awayCompetitor.id}-${query}`,
+    get: () => liveFilm(g, query), fresh: MIN, every: 3 * MIN, honest: true,
+  }),
   day: (d: Date): Ask<GamesAnswer> => ({ key: dayKey(d), get: () => api.day(d), every: dayEvery, fresh: isOld(d) ? HOUR / 2 : 15_000 }),
   game: (id: number): Ask<Game | null> => ({ key: `game-${id}`, get: () => api.game(id), fresh: 15_000, every: (g) => (g && isLive(g) ? 15_000 : g && isPre(g) ? MIN : 0) }),
-  streams: (g: Game): Ask<Source[]> => {
-    const active = providers.filter(p => p.enabled && p.sports.includes(g.sportId));
-    const every = active.length ? Math.max(...active.map(p => p.interval)) : 0;
-    return { key: ['streams', g.id, g.startTime, g.sportId, g.competitionId, g.homeCompetitor.id, g.awayCompetitor.id, ...active.map(p => p.id)].join('-'),
-      get: () => discover(g, active), honest: true, fresh: every, every };
-  },
   gameStats: (g: Game): Ask<TeamStat[]> => ({ key: `stats-${g.id}`, get: () => api.gameStats(g.id), fresh: 15_000, every: isLive(g) ? 30_000 : undefined }),
   h2h: (id: number): Ask<Game | null> => ({ key: `h2h-${id}`, get: () => api.h2h(id), fresh: HOUR }),
   /** The recap, or the broadcast of a running game. */
