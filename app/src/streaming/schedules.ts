@@ -84,6 +84,10 @@ function matched(game: Game, schedule: Schedule): Listing | undefined {
   const start = Date.parse(game.startTime);
   if (game.statusGroup !== 3 || !Number.isFinite(start) || schedule.state !== 'list') return;
   const home = aliases(game.homeCompetitor), away = aliases(game.awayCompetitor);
+  if (schedule.page === 'livetv.sx/enx/' && game.competitionId === 103 && game.sportId === 2) {
+    if (game.homeCompetitor.nameForURL === 'new-orleans-pelicans') home.push(clean('New Orleans'));
+    if (game.awayCompetitor.nameForURL === 'new-orleans-pelicans') away.push(clean('New Orleans'));
+  }
   const days = [-3, 0, 3].map(h => new Date(start + h * 3600000).toISOString().slice(0, 10));
   const matches = schedule.entries.filter(e => {
     if ((e.sport !== game.sportId && !(e.post && e.sport === 0)) || (e.day && !days.includes(e.day))) return false;
@@ -92,7 +96,8 @@ function matched(game: Game, schedule: Schedule): Listing | undefined {
       home.some(n => h.includes(n) && away.some(m => m !== n && h.replace(n, ' ').includes(m)));
     return h !== a && home.includes(h) && away.includes(a);
   });
-  return matches.length === 1 ? matches[0] : undefined;
+  const first = matches[0];
+  return first && (matches.length === 1 || (first.path && matches.every(m => m.path === first.path))) ? first : undefined;
 }
 
 // Reuse the spelling on the schedule, never its player, scripts or stream URLs.

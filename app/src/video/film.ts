@@ -7,7 +7,7 @@ import { findRecap, type Clip, type Team } from './recap';
 import { officialLives } from './youtube';
 
 /** What the picture's place shows. */
-export type Film = { owner: string; image?: string; play: Source; page: string; /** Other official broadcasts of the same game. */ more?: Film[] };
+export type Film = { owner: string; image?: string; play: Source; page: string; /** Other matching broadcasts of the same game. */ more?: Film[] };
 
 /* The sites' lists are shared by all the games: one request for each, kept for a few minutes. */
 const kept = new Map<string, { at: number; text: Promise<string> }>();
@@ -23,7 +23,7 @@ function get(url: string): Promise<string> {
 const team = (c: Game['homeCompetitor']): Team => ({ name: c.name, short: c.shortName, score: c.score });
 const toFilm = (c: Clip): Film => ({ owner: c.site, image: c.image, page: c.page, play: { site: c.player ?? c.page } });
 
-/** The Hebrew recap of a finished game, or the official broadcast of a running one. */
+/** The Hebrew recap of a finished game, or the live broadcast of a running one. */
 export async function filmOf(g: Game): Promise<Film | null> {
   if (!isDone(g)) {
     return liveFilm(g);

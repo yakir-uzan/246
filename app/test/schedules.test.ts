@@ -97,3 +97,10 @@ test('existing player receives deduplicated films and can switch to the addition
   assert.deepEqual(mergeFilms(null, { ...first, play: {site:'https://invalid.example'} }), []);
   assert.deepEqual(mergeFilms(first,null), [first]);
 });
+
+test('NBA schedule recognizes duplicate LiveTV entries for Brooklyn and New Orleans', () => {
+  const nets = {...game, competitionId:103,homeCompetitor:{id:1,name:'ברוקלין נטס',nameForURL:'brooklyn-nets'},awayCompetitor:{id:2,name:'ניו אורלינס פליקנס',nameForURL:'new-orleans-pelicans'}};
+  const row = '<img alt="Basketball. NBA"src="//cdn.example/logo"> </td><td> <a class="live" href="/enx/eventinfo/777962904_brooklyn_nets_new_orleans/">Brooklyn Nets &ndash;  New Orleans</a>';
+  assert.equal(listing(nets,parseSchedule('livetv.sx/enx/',row+row)), 'https://livetv.sx/enx/eventinfo/777962904_brooklyn_nets_new_orleans/');
+  assert.equal(listing(nets,parseSchedule('livetv.sx/enx/',row+row.replace('777962904','777962905'))),undefined);
+});

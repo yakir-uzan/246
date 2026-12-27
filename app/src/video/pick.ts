@@ -36,7 +36,7 @@ export function names(s: Side, basket: boolean): string[] {
   return [...he, ...en];
 }
 const says = (title: string, s: Side, basket: boolean) => { const t = clean(title); return names(s, basket).some((n) => t.includes(` ${n} `) || (/[א-ת]/.test(n) && t.includes(`${n} `))); };
-const NOT = /המשחק המלא|full (match|game)|preview|press conference|מסיבת עיתונאים|reaction|watchalong|highlights|replay|audio only|תקציר|שידור חוזר|נשים|נוער|women|femen|\bu1[79]\b|\bu2[13]\b/i;
+const NOT = /2k\d*\b|simulation|simulated|play.by.play|live score|scoreboard|commentary|watch[ -]along|radio|stream starting|המשחק המלא|full (match|game)|preview|press conference|מסיבת עיתונאים|reaction|watchalong|highlights|replay|audio only|תקציר|שידור חוזר|נשים|נוער|women|femen|\bu1[79]\b|\bu2[13]\b/i;
 
 /** Only an official channel, or a verified channel that carries the name of one of the two teams. */
 export function trusted(v: Video, m: Match): boolean {
@@ -47,8 +47,15 @@ const official = (v: Video) => Object.hasOwn(OFFICIAL, v.ownerId);
 /** Clubs have a team in each sport under one name: a title or a channel that speaks of the other sport is another game. */
 const other = (v: Video, m: Match) => (m.basket ? /כדורגל|football|soccer|premier league/i : /כדורסל|basketball|\bnba\b|euroleague/i).test(`${v.title} ${official(v) ? OFFICIAL[v.ownerId] : v.owner}`);
 
-/** All the official broadcasts of the game, each one once: the leagues' and broadcasters' own channels first. */
+// Unknown channels need both complete team names, not a shared city or abbreviation.
+function fullPair(v: Video, m: Match) {
+  if (!v.ownerId || !v.owner || !/^[\w-]{11}$/.test(v.id)) return false;
+  const full = (s: Side) => [s.name, s.url?.replace(/-/g, ' ')].filter((n): n is string => !!n).map(clean);
+  const title = clean(v.title);
+  return full(m.home).some(h => title.includes(h) && full(m.away).some(a => a !== h && title.replace(h, ' ').includes(a)));
+}
+
 export function pickLives(list: Video[], m: Match): Video[] {
-  const seen = new Set<string>(), fit = list.filter((v) => v.live && trusted(v, m) && both(v, m) && !NOT.test(v.title) && !other(v, m) && !seen.has(v.id) && seen.add(v.id));
-  return [...fit.filter(official), ...fit.filter((v) => !official(v))];
+  const seen = new Set<string>(), fit = list.filter((v) => v.live && (trusted(v, m) ? both(v, m) : fullPair(v, m)) && !NOT.test(v.title) && !other(v, m) && !seen.has(v.id) && seen.add(v.id));
+  return [...fit.filter(official), ...fit.filter(v => !official(v) && trusted(v, m)), ...fit.filter(v => !trusted(v, m))];
 }
