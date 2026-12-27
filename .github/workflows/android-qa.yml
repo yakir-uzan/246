@@ -43,7 +43,19 @@ jobs:
           yes | sdkmanager --licenses >/dev/null
           set -o pipefail
           sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
-          printf 'no\n' | avdmanager create avd --force -n audit -k "system-images;android-35;google_apis;x86_64"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          unset ANDROID_SDK_HOME
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd --force -n audit -k "system-images;android-35;google_apis;x86_64" -p "$ANDROID_AVD_HOME/audit.avd"
+          test -f "$ANDROID_AVD_HOME/audit.avd/config.ini"
+          if [[ ! -f "$ANDROID_AVD_HOME/audit.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/audit.avd" > "$ANDROID_AVD_HOME/audit.ini"
+          fi
+          cat "$ANDROID_AVD_HOME/audit.ini"
+          echo "AVD_CREATED"
+          emulator -list-avds | grep -x audit
           emulator -accel-check
           emulator -list-avds
           adb start-server
@@ -64,9 +76,11 @@ jobs:
           adb shell pm path com.uystudio.app246
           echo "APK_INSTALLED"
           adb shell am start -a android.intent.action.VIEW -d app246:// com.uystudio.app246
+          echo "FIRST_APP_LAUNCH"
           sleep 35
           adb shell am force-stop com.uystudio.app246
           adb shell am start -a android.intent.action.VIEW -d app246:// com.uystudio.app246
+          echo "SECOND_APP_LAUNCH"
           sleep 12
           adb shell uiautomator dump /sdcard/qa.xml >/dev/null
           adb pull /sdcard/qa.xml /tmp/qa.xml >/dev/null
