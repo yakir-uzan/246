@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { GameEvent } from '../api/types';
-import { EV, FOOTBALL, inOrder, isDone, minute, points } from '../lib/game';
+import { EV, FOOTBALL, inOrder, isDone, isLive, minute, points } from '../lib/game';
 import { Box, Press, Tabs } from '../ui/kit';
 import { Swap, Watch, Woodwork } from '../ui/Icon';
 import { Fold, Swap as Change } from '../ui/motion';
@@ -15,7 +15,8 @@ type Row = { e: GameEvent; h: number; a: number };
 /** Goals and sendings-off, or everything, newest at the top. */
 export function Events() {
   const { g } = useMatch();
-  const [top, setTop] = useState<'all' | 'top'>('top');
+  // A running game shows everything that happened, until the person chooses.
+  const [chosen, setTop] = useState<'all' | 'top' | null>(null), top = chosen ?? (isLive(g) ? 'all' : 'top');
   const { late, early } = useMemo(() => {
     let h = 0, a = 0;
     const rows = inOrder(g.events ?? []).map((e): Row => { if (e.eventType.id === EV.goal) { if (e.competitorId === g.homeCompetitor.id) h++; else a++; } return { e, h, a }; });
