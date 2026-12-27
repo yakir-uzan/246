@@ -29,6 +29,10 @@ export const ask = {
   game: (id: number): Ask<Game | null> => ({ key: `game-${id}`, get: () => api.game(id), fresh: 15_000, every: (g) => (g && isLive(g) ? 15_000 : g && isPre(g) ? MIN : 0) }),
   gameStats: (g: Game): Ask<TeamStat[]> => ({ key: `stats-${g.id}`, get: () => api.gameStats(g.id), fresh: 15_000, every: isLive(g) ? 30_000 : undefined }),
   trends: (id: number): Ask<{ id: number; text: string }[]> => ({ key: `trends-${id}`, get: () => api.trends(id), fresh: 10 * MIN }),
+  gameNews: (id: number): Ask<NewsItem[]> => ({ key: `game-news-${id}`, fresh: 5 * MIN, get: async () => {
+    const a = await api.gameNews(id), from = new Map((a.newsSources ?? []).map((x) => [x.id, x.name]));
+    return (a.news ?? []).map((n) => ({ source: from.get(n.sourceId ?? 0) ?? '', title: n.title, url: n.url, image: n.image ?? '', at: Date.parse(n.publishDate) }));
+  } }),
   h2h: (id: number): Ask<Game | null> => ({ key: `h2h-${id}`, get: () => api.h2h(id), fresh: HOUR }),
   /** The recap, or the broadcast of a running game. */
   film: (g: Game): Ask<Film | null> => { const done = isDone(g); return { key: `video-${g.id}-${done ? 'recap' : 'live'}`, get: () => filmOf(g), honest: !done, every: (v) => (v ? 0 : done ? 10 * MIN : 3 * MIN), fresh: done ? 2 * MIN : MIN }; },

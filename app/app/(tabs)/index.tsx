@@ -28,13 +28,13 @@ const SectionPill = ({ s: x }: { s: Section }) => <View style={s.pill}><T size={
 
 export default function Results() {
   const mine = usePicks();
-  const [tab, setTab] = useState<'my' | 'all'>('all');
+  const [tab, setTab] = useState<'my' | 'all'>('my');
   const [sport, setSport] = useState<Sport>('all');
   /** The day the list opens on, and the day now at the top. */
   const [from, setFrom] = useState(() => ({ day: new Date(), n: 0 }));
   const [day, setDay] = useState(from.day);
   const [cal, setCal] = useState(false);
-  const [live, setLive] = useState(true);
+  const [live, setLive] = useState(false);
   const [find, setFind] = useState(false);
   const [text, setText] = useState('');
   const order = useMemo(() => mine.leagues.map((l) => l.id), [mine.leagues]);

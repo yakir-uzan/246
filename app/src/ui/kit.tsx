@@ -74,7 +74,7 @@ export function Pills<K extends string>({ items, value, onChange }: Choice<K>) {
 }
 /** Home team / away team. */
 export const Segment = ({ items, value, onChange }: { items: string[]; value: number; onChange: (i: number) => void }) => (
-  <View style={s.seg}><Strip keys={items.map((_, i) => String(i))} value={String(value)} cell={{ flex: 1 }} mark={s.segOn} render={(k) => { const i = Number(k), on = i === value; return <Press role="tab" selected={on} onPress={() => onChange(i)} style={s.segB}><T w={on ? 500 : 400} color={on ? '#fff' : C.blue} numberOfLines={1}>{items[i]}</T></Press>; }} /></View>
+  <View style={s.seg}><Strip keys={items.map((_, i) => String(i))} value={String(value)} cell={{ flex: 1 }} mark={s.segOn} render={(k) => { const i = Number(k), on = i === value; return <Press role="tab" selected={on} onPress={() => onChange(i)} slop={8} style={s.segB}><T size={13} lh={17} color={on ? '#fff' : C.blue} numberOfLines={1}>{items[i]}</T></Press>; }} /></View>
 );
 
 /* ---------- heads ---------- */
@@ -101,8 +101,8 @@ export const s = StyleSheet.create({
   pillDot: { position: 'absolute', end: 6, top: 19, width: 6, height: 6, borderRadius: 3, backgroundColor: C.red },
   pillRow: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 8, gap: 4 }, pillHit: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16.5 },
   pill: { top: 10, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: C.blue }, down: { opacity: 0.55 }, sunk: { opacity: 0.55, transform: [{ scale: 0.92 }] },
-  seg: { marginTop: 12, marginBottom: 4, marginHorizontal: 30, backgroundColor: C.inset, borderRadius: 22, padding: 2 }, segOn: { top: 0, bottom: 0, borderRadius: 20, backgroundColor: C.blue },
-  segB: { minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  seg: { marginTop: 15, marginBottom: 4, alignSelf: 'center', width: 252, backgroundColor: C.card, borderRadius: 15, padding: 1 }, segOn: { top: 0, bottom: 0, borderRadius: 14, backgroundColor: C.blue },
+  segB: { minHeight: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   more: { minHeight: 44, justifyContent: 'center', borderTopWidth: 1, borderColor: C.line },
   ph: { flexDirection: 'row', alignItems: 'center', height: 56, paddingHorizontal: 4 },
 });
