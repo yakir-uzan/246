@@ -6,6 +6,7 @@ import { ask } from '../api/asks';
 import { fill } from '../api/fill';
 import { have } from '../api/store';
 import { picksReady } from '../store/picks';
+import { eventLinks } from '../streaming/events';
 import { filmOf } from '../video/film';
 import { due, mark } from './due';
 import { isDone, isLive } from './game';
@@ -28,12 +29,16 @@ async function look(): Promise<void> {
     const days = await Promise.all([new Date(now), new Date(now - 864e5)].map((d) => have(ask.day(d), true)));
     const told = JSON.parse((await AsyncStorage.getItem(TOLD)) ?? '[]') as string[];
     for (const { g, k } of due(days.flatMap((d) => d.games ?? []), mine.favs, mine.games, told, (x) => (isDone(x) ? 'recap' : isLive(x) ? 'live' : null), now)) {
-      const film = await filmOf(g).catch(() => null);
-      if (!film) continue;
+      if (k === 'live') {
+        const data = await have(ask.schedules()).catch(() => []);
+        if (!eventLinks(g, data).length) continue;
+        const matched = await have(ask.events(g, data)).catch(() => []);
+        if (!matched.length) continue;
+      } else if (!await filmOf(g).catch(() => null)) continue;
       told.push(mark(g.id, k));
       await AsyncStorage.setItem(TOLD, JSON.stringify(told.slice(-200)));
       await gamesChannel(N);
-      await N.scheduleNotificationAsync({ identifier: mark(g.id, k), content: { title: `${g.homeCompetitor.name} - ${g.awayCompetitor.name}`, body: k === 'live' ? 'המשחק זמין לצפייה ישירה' : 'התקציר עלה לאפליקציה', data: { game: g.id } }, trigger: Platform.OS === 'android' ? { channelId: 'games' } : null });
+      await N.scheduleNotificationAsync({ identifier: mark(g.id, k), content: { title: `${g.homeCompetitor.name} - ${g.awayCompetitor.name}`, body: k === 'live' ? 'נמצא עמוד שידור למשחק' : 'התקציר עלה לאפליקציה', data: { game: g.id } }, trigger: Platform.OS === 'android' ? { channelId: 'games' } : null });
     }
   } catch { /* the next look tries again */ } finally { busy = false; }
 }

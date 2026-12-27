@@ -1,6 +1,7 @@
 import { fetch } from 'expo/fetch';
 import type { Game } from '../api/types';
-import { embeddedVideos } from './embeds';
+import { checkEvents } from './events';
+import type { Schedule } from './schedules';
 import { scan } from './schedules';
 
 // Public metadata only. Do not send game ids, app cookies or account information.
@@ -30,4 +31,4 @@ async function read(url: string) {
 }
 
 export const readSchedules = () => scan(page => read('https://' + page));
-export const readEmbeds = (g: Game, urls: string[]) => embeddedVideos(g, urls, read);
+export const readEvents = (game: Game, data: Schedule[]) => checkEvents(game, data, read);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { broadcastQuery, listing, pages, parseSchedule, scan } from '../src/streaming/schedules.ts';
+import { listing, pages, parseSchedule, scan } from '../src/streaming/schedules.ts';
 
 const game = {
   id: 1, sportId: 2, competitionId: 3, statusGroup: 3, statusText: 'LIVE', startTime: '2026-12-27T03:30:00Z',
@@ -75,29 +75,6 @@ test('a known redirect does not generate another request', async () => {
   assert.equal(results.find(r => r.page === 'site06.superabbit77.my')?.state, 'mirror');
 });
 
-test('matching public pages yield a single sports search without third-party URLs', () => {
-  const lists = [parseSchedule('1nextbet7.tv',row), parseSchedule('hamalsport.tv',row)];
-  assert.equal(broadcastQuery(game, lists), 'utah jazz indiana pacers basketball live');
-  assert.equal(broadcastQuery({...game,statusGroup:4}, lists), undefined);
-  assert.equal(broadcastQuery(game,[parseSchedule('hamalsport.tv',row+row)]), undefined);
-  const post = '<div data-post="deellsport/9"><div class="tgme_widget_message_text">שידור יוטה נגד אינדיאנה https://invalid.example</div><time datetime="2026-12-27T03:35:00Z"></time>';
-  assert.equal(broadcastQuery(game,[parseSchedule('t.me/s/deellsport',post)]), 'יוטה אינדיאנה basketball live');
-});
-
-test('existing player receives deduplicated films and can switch to the additional broadcast', async () => {
-  const { mergeFilms } = await import('../src/streaming/mergeFilms.ts');
-  const { after, begin } = await import('../src/video/turns.ts');
-  const film = (youtube: string) => ({page: 'https://m.youtube.com/watch?v=' + youtube, play: {youtube}, owner: 'test'});
-  const first = film('abcdefghijk'), second = film('12345678901');
-  const primary = { ...first, more: [second] };
-  const extra = { ...second, more: [film('ABCDEFGHIJK'), film('bad'), { ...first, page:'https://invalid.example' }] };
-  const films = mergeFilms(primary, extra);
-  assert.deepEqual(films.map(f => f.page), [first.page, second.page, film('ABCDEFGHIJK').page]);
-  assert.equal(after(begin(first), mergeFilms(first, second), true)?.turn.film.page, second.page);
-  assert.deepEqual(mergeFilms(null, { ...first, play: {site:'https://invalid.example'} }), []);
-  assert.deepEqual(mergeFilms(first,null), [first]);
-});
-
 test('NBA schedule recognizes duplicate LiveTV entries for Brooklyn and New Orleans', () => {
   const nets = {...game, competitionId:103,homeCompetitor:{id:1,name:'ברוקלין נטס',nameForURL:'brooklyn-nets'},awayCompetitor:{id:2,name:'ניו אורלינס פליקנס',nameForURL:'new-orleans-pelicans'}};
   const row = '<img alt="Basketball. NBA"src="//cdn.example/logo"> </td><td> <a class="live" href="/enx/eventinfo/777962904_brooklyn_nets_new_orleans/">Brooklyn Nets &ndash;  New Orleans</a>';
@@ -105,12 +82,21 @@ test('NBA schedule recognizes duplicate LiveTV entries for Brooklyn and New Orle
   assert.equal(listing(nets,parseSchedule('livetv.sx/enx/',row+row.replace('777962904','777962905'))),undefined);
 });
 
-test('Play prefers a known source discovered later without dropping alternatives', async () => {
-  const { mergeFilms } = await import('../src/streaming/mergeFilms.ts');
-  const source = (youtube: string, priority: number) => ({
-    owner: 'test', priority, page: 'https://m.youtube.com/watch?v=' + youtube, play: { youtube },
+test('game button uses only matching provider pages and keeps the second language as fallback', async () => {
+  const {checkEvents} = await import('../src/streaming/events.ts');
+  const html = '<div class="translation__match"><a href="/basketball/nba/123/"></a><span class="wrd-ell">Utah Jazz</span><span class="wrd-ell">Indiana Pacers</span></div>';
+  const pages = [parseSchedule('en.sportplus.watch',html), parseSchedule('in.sportplus.tv',html), parseSchedule('hamalsport.tv',row)];
+  const ok = '<title>Utah Jazz vs Indiana Pacers Live</title>';
+  const called: string[] = [];
+  const matches = await checkEvents(game,pages,async url => { called.push(url); return ok; });
+  assert.deepEqual(called,['https://en.sportplus.watch/basketball/nba/123/','https://in.sportplus.tv/basketball/nba/123/']);
+  assert.deepEqual(matches.map(m=>m.name), ['Sportplus']);
+  const alternate = await checkEvents(game,pages,async url => {
+    if (url.startsWith('https://en.')) throw new Error('offline');
+    return ok;
   });
-  const first = source('aaaaaaaaaaa', 2), better = source('bbbbbbbbbbb', 0), club = source('ccccccccccc', 1);
-  const queue = mergeFilms(first, { ...better, more: [club, first] });
-  assert.deepEqual(queue.map(f => f.page), [better.page, club.page, first.page]);
+  assert.deepEqual(alternate.map(m=>m.name),['Sportplus IN']);
+  for (const content of ['<title>Utah Jazz vs Chicago Bulls</title>', ok.replace('Live','Replay'), '<title>Loading</title>'])
+    assert.deepEqual(await checkEvents(game,pages,async () => content),[]);
+  assert.deepEqual(await checkEvents({...game,statusText:'נדחה'},pages,async () => ok),[]);
 });

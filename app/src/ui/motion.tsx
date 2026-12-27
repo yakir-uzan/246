@@ -3,7 +3,7 @@ import { Modal, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } fr
 import Animated, { cubicBezier, Easing, FadeIn, FadeOut, Keyframe, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 /** How everything in the app moves: starts at once, lands softly, never bounces. The one place for times and curves. */
-export const MS = { press: 160, swap: 260, sheet: 320, out: 190, film: 320 } as const;
+export const MS = { press: 160, swap: 260, sheet: 320, out: 190, film: 120 } as const;
 const CURVE = [0.22, 1, 0.36, 1] as const;
 export const SOFT = Easing.bezier(...CURVE);
 /** For a style that changes with the state: names what moves, the rest is the same everywhere. */
