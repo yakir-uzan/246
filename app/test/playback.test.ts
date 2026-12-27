@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { START, step, type Machine } from '../src/playback/machine.ts';
+import { ProviderDenied, licensed, type Found, type Provider } from '../src/playback/providers.ts';
+import { choose, plan, resolveAll } from '../src/playback/select.ts';
+import { NO_SESSIONS, type Sessions } from '../src/playback/adapters.ts';
+import type { ContentId, EngineEvent } from '../src/playback/types.ts';
+
+const GAME: ContentId = { kind: 'game', id: '42' };
+const LIC = { holder: 'test', scope: ['game' as const] };
+const run = (evs: EngineEvent[], from: Machine = START) => evs.reduce(step, from);
+const prov = (id: string, kind: Provider['kind'], found: Found | null | Error, extra: Partial<Provider> = {}): Provider =>
+  ({ id, name: id, kind, licence: LIC, lookup: async () => { if (found instanceof Error) throw found; return found; }, ...extra });
+const hls = (id = '42', url = 'https://media.test/a.m3u8'): Found => ({ type: 'stream', content: { kind: 'game', id }, format: 'hls', url, live: true });
+
+test('sound or a playing flag without a first frame is still loading', () => {
+  assert.equal(run([{ e: 'load' }, { e: 'play' }]).state.s, 'loading');
+  assert.equal(run([{ e: 'load' }, { e: 'resume' }, { e: 'play' }]).state.s, 'loading');
+});
+test('the first real frame makes it playing; then pause, buffering and back', () => {
+  let m = run([{ e: 'load' }, { e: 'play' }, { e: 'first-frame' }]);
+  assert.equal(m.state.s, 'playing');
+  m = step(m, { e: 'pause' }); assert.equal(m.state.s, 'paused');
+  m = step(m, { e: 'play' }); assert.equal(m.state.s, 'playing');
+  m = step(m, { e: 'stall' }); assert.equal(m.state.s, 'buffering');
+  m = step(m, { e: 'resume' }); assert.equal(m.state.s, 'playing');
+});
+test('a passing error is buffering, a final one is failed', () => {
+  const on = run([{ e: 'load' }, { e: 'first-frame' }]);
+  assert.equal(step(on, { e: 'error', error: 'net', fatal: false }).state.s, 'buffering');
+  assert.equal(step(on, { e: 'error', error: 'gone', fatal: true }).state.s, 'failed');
+});
+
+test('only a real failure moves to the next source; interruptions never do', () => {
+  const srcs = plan(GAME, [{ status: 'playable', source: { kind: 'stream', provider: 'a', content: GAME, format: 'hls', url: 'https://a/x.m3u8', live: true } },
+    { status: 'playable', source: { kind: 'stream', provider: 'b', content: GAME, format: 'dash', url: 'https://b/x.mpd', live: true } }]).sources;
+  const paused = run([{ e: 'load' }, { e: 'first-frame' }, { e: 'pause' }]);
+  const failed = run([{ e: 'load' }, { e: 'error', error: 'x', fatal: true }]);
+  for (const i of ['pause', 'rotate', 'size', 'background'] as const) assert.equal(choose(srcs, 0, failed, i), 0);
+  assert.equal(choose(srcs, 0, paused), 0);
+  assert.equal(choose(srcs, 0, failed), 1);
+  assert.equal(choose(srcs, 1, failed), null);
+});
+
+test('without a licence a provider is never asked', async () => {
+  let asked = 0;
+  const p = prov('x', 'stream', hls(), { licence: undefined, lookup: async () => { asked++; return hls(); } });
+  assert.deepEqual(await resolveAll(GAME, [p], NO_SESSIONS), []);
+  assert.equal(asked, 0);
+  assert.equal(licensed({ ...p, licence: { holder: 'h', scope: ['game'], until: '2020-01-01' } }, GAME), false);
+  assert.equal(licensed({ ...p, licence: { holder: 'h', scope: ['clip'] } }, GAME), false);
+});
+test('a source for another content, or not over https, is not playable', async () => {
+  const r = await resolveAll(GAME, [prov('a', 'stream', hls('7')), prov('b', 'stream', hls('42', 'http://media.test/a.m3u8')), prov('c', 'stream', hls())], NO_SESSIONS);
+  const p = plan(GAME, r);
+  assert.deepEqual(p.sources.map((s) => s.provider), ['c']);
+});
+test('a details-only source returns metadata and never something to play', async () => {
+  const r = await resolveAll(GAME, [prov('i', 'info', { type: 'info', info: { title: 'משחק' } }), prov('j', 'info', hls())], NO_SESSIONS);
+  assert.equal(r[0]?.status, 'metadata');
+  assert.equal(r[1]?.status, 'unavailable');
+  const p = plan(GAME, r);
+  assert.equal(p.sources.length, 0); assert.equal(p.empty, 'no-source'); assert.equal(p.info.length, 1);
+});
+test('sign-in: no session asks to sign in; a token reaches the documented lookup; a refusal is unauthorized', async () => {
+  let got: string | undefined;
+  const p = prov('s', 'signin', null, { lookup: async (_c, t) => { got = t; return hls(); } });
+  const none = await resolveAll(GAME, [p], NO_SESSIONS);
+  assert.deepEqual(none[0], { status: 'unauthorized', provider: 's', signIn: true });
+  assert.equal(plan(GAME, none).empty, 'unauthorized');
+  const signed: Sessions = { token: async () => 'tok' };
+  assert.equal((await resolveAll(GAME, [p], signed))[0]?.status, 'playable'); assert.equal(got, 'tok');
+  const denied = await resolveAll(GAME, [prov('d', 'signin', new ProviderDenied('unauthorized'))], signed);
+  assert.equal(denied[0]?.status, 'unauthorized');
+});
+test('an embed provider gives only its own player, a stream provider never an embed of another', async () => {
+  const e: Found = { type: 'embed', content: GAME, player: 'youtube', id: 'abc' };
+  const r = await resolveAll(GAME, [prov('e', 'embed', e), prov('f', 'embed', hls()), prov('g', 'stream', new Error('down'))], NO_SESSIONS);
+  assert.equal(r[0]?.status, 'playable'); assert.equal(r[1]?.status, 'unavailable'); assert.equal(r[2]?.status, 'unavailable');
+});
+test('no providers: nothing to play', async () => {
+  const p = plan(GAME, await resolveAll(GAME, [], NO_SESSIONS));
+  assert.equal(p.empty, 'no-source');
+});
