@@ -130,7 +130,7 @@ export function Player({ src, image, onError, liveMatch = false }: { liveMatch?:
 }
 
 /** The time line. It runs from left to right, like the film. */
-function Seek({ at, all, onDrag, onDone }: { at: number; all: number; onDrag: (t: number) => void; onDone: (t: number) => void }) {
+export function Seek({ at, all, onDrag, onDone }: { at: number; all: number; onDrag: (t: number) => void; onDone: (t: number) => void }) {
   const wide = useRef(1), from = useRef(0), cb = useRef({ all, onDrag, onDone });
   cb.current = { all, onDrag, onDone };
   const time = (x: number) => (Math.min(wide.current, Math.max(0, x)) / wide.current) * cb.current.all;

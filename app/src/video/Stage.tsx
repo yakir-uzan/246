@@ -1,4 +1,8 @@
-import { useBroadcast } from '../streaming/useBroadcast';
+import { PlaybackView } from '../playback/engine/PlaybackView';
+import { useSources } from '../playback/useSources';
+import { matchPlan } from '../playback/matchPlan';
+import type { Plan } from '../playback/select';
+import { ageOf } from '../api/store';
 import { ScheduleButton } from '../streaming/ScheduleButton';
 import { officialSource } from '../streaming/official';
 import { useEffect, useRef, useState } from 'react';
@@ -20,8 +24,8 @@ import { C } from '../ui/theme';
 import type { Film } from './film';
 import { Player } from './Player';
 import { showVideoLogo } from './liveLogo';
-import { useSize } from './size';
-import { after, autoTurn, begin, type Turn } from './turns';
+import { setSize, useSize } from './size';
+import { after, begin, type Turn } from './turns';
 
 /** The two team colours meeting on black. */
 export function Glow({ home, away, x = '78%', strength = 0.62 }: { home: string; away: string; x?: string; strength?: number }) {
@@ -57,10 +61,6 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
       setBlocked(false);
     }
   }, [films[0]?.page]);
-  useEffect(() => {
-    const next = autoTurn(films[0], live && focused && !off && !broadcastActive && Platform.OS !== 'web', !!turn, blocked);
-    if (next) setTurn(next);
-  }, [films[0], live, focused, off, broadcastActive, turn, blocked]);
   useEffect(() => { onPlaying?.(playing); }, [playing, onPlaying]);
   const play = (f: Film) => { clearTimeout(later.current); setPause(false); setBlocked(false); setTurn(begin(f)); };
   const stopped = (gone: boolean) => {
@@ -80,8 +80,8 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
     : done ? (old ? <State compact showLogo={showVideoLogo(live)} mood="empty" title="אין תקציר למשחק הזה" /> : <State compact showLogo={showVideoLogo(live)} mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
     : <State compact showLogo={showVideoLogo(live)} mood="link" title={c ? `משודר ב${c.name}` : 'מחכים לשידור'} note={c ? 'אם ייפתח שידור חופשי הוא יעלה כאן' : 'כשייפתח שידור רשמי הוא יעלה כאן'} />;
   const retryOfficial = () => { setBlocked(false); void video.refresh(); };
-  if (live && !off && (!v || blocked || broadcastActive || Platform.OS === 'web')) return <LiveStage key={g.id} g={g} onPlaying={setBroadcastActive}
-    officialBusy={video.busy} officialFailed={video.failed || blocked} onRetryOfficial={retryOfficial} />;
+  if (live && !off) return <LiveStage key={g.id} g={g} onPlaying={setBroadcastActive}
+    film={video.data} officialBusy={video.busy} officialFailed={video.failed} onRetryOfficial={retryOfficial} />;
   return (<>
     <View style={[s.box, { height: size === 'in' ? (win.width * 9) / 16 : win.height }]}>
       {v ? (
@@ -98,44 +98,46 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
     {live && v && films.length > 1 && size === 'in' ? <Pills items={films.map((f) => ({ k: f.page, t: f.owner }))} value={v.page} onChange={(k) => { const f = films.find((x) => x.page === k); if (f) play(f); }} /> : null}
   </>);
 }
-function LiveStage({ g, onPlaying, officialBusy, officialFailed, onRetryOfficial }: { g: Game; onPlaying?: (on: boolean) => void; officialBusy: boolean; officialFailed: boolean; onRetryOfficial: () => void }) {
-  const live = useBroadcast(g);
-  const { current, session, choices } = live;
+function LiveStage({ g, film, onPlaying, officialBusy, officialFailed, onRetryOfficial }: { g: Game; film?: Film | null; onPlaying?: (on: boolean) => void; officialBusy: boolean; officialFailed: boolean; onRetryOfficial: () => void }) {
+  const content = {kind: 'game' as const, id: String(g.id)};
+  const [attempt, setAttempt] = useState(0);
+  const registered = useSources(content, undefined, undefined, attempt);
+  const plan = matchPlan(content, film, registered);
+  const [active, setActive] = useState<Plan | null>(null);
+  const [ended, setEnded] = useState(false);
+  const focused = useIsFocused();
+  const scheduleQuery = ask.schedules(), schedules = useLive(scheduleQuery);
+  const data = ageOf(scheduleQuery.key) < scheduleQuery.fresh * 2 ? schedules.data : undefined;
   const size = useSize(), win = useWindowDimensions(), c = gameChannels(g)[0];
-  const active = !!session;
-  useEffect(() => { onPlaying?.(active); }, [active, onPlaying]);
-  useEffect(() => () => onPlaying?.(false), [onPlaying]);
   const official = officialSource(g);
-  const busy = live.busy || officialBusy;
-  const retry = () => { onRetryOfficial(); live.refresh(); };
+  const busy = officialBusy || registered === undefined || film === undefined && !officialFailed;
+  const stop = () => { setActive(null); setSize('in'); };
+  useEffect(() => { onPlaying?.(!!active && focused); }, [active, focused, onPlaying]);
+  useEffect(() => { if (!focused) { setActive(null); setSize('in'); } }, [focused]);
+  useEffect(() => () => onPlaying?.(false), [onPlaying]);
+  const retry = () => { setEnded(false); setAttempt(n => n + 1); onRetryOfficial(); void schedules.refresh(); };
+  // Snapshot the selected plan for this play attempt; refreshes and score updates cannot replace it.
+  const open = () => { setEnded(false); setActive(plan); };
   return <>
     <View style={[s.box, { height: size === 'in' ? win.width * 9 / 16 : win.height }]}>
-      {current ? <>
-        <Press label="שידור חי" onPress={live.open} style={s.play}><Play size={30} color="#000" /></Press>
-        <View style={s.low}>
-          <T size={12}>{live.error ? 'ההפעלה נכשלה, נסו שוב' : 'שידור חי'}</T>
-          <T size={10.5} color="#ffffffb0" numberOfLines={1}>{current.name}</T>
-        </View>
-      </> : busy ? <State compact showLogo={showVideoLogo(true)} mood="search" title="מחפשים את השידור" />
-        : <State compact showLogo={showVideoLogo(true)} mood="link" title={officialFailed ? 'בדיקת השידור לא הצליחה' : 'לא נמצא שידור למשחק'} note={official ? 'אפשר לבדוק זמינות אצל המשדר הרשמי למטה' : 'כשיימצא נגן מוטמע מתאים למשחק הוא יעלה כאן'}
-            action={{label:'בדיקה חוזרת',onPress:retry}} />}
+      {plan.sources.length ? <>
+        <Press label="שידור חי" onPress={open} style={s.play}><Play size={30} color="#000" /></Press>
+        <View style={s.low}><T size={12}>{ended ? 'השידור לא זמין כרגע, נסו שוב' : 'שידור חי'}</T></View>
+      </> : busy ? <State compact showLogo={false} mood="search" title="מחפשים את השידור" />
+        : <State compact showLogo={false} mood="link" title={plan.empty === 'unauthorized' ? 'נדרשת התחברות לספק' : officialFailed ? 'בדיקת השידור לא הצליחה' : 'לא נמצא שידור למשחק'} note={official ? 'אפשר לבדוק זמינות אצל המשדר הרשמי למטה' : 'התאמה בלוח אינה אישור לווידאו'}
+            action={{ label: 'בדיקה חוזרת', onPress: retry }} />}
       <View pointerEvents="none" style={s.top}>
         {c ? <ChannelChip c={c} h={26} /> : <View />}
         <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View>
       </View>
-      {session && (live.waiting || live.retrying ?
-        <View style={[StyleSheet.absoluteFill, {backgroundColor:'#000',justifyContent:'center'}]}>
-          <State compact showLogo={showVideoLogo(true)} mood="search" title={live.waiting ? 'מחפשים מקור חלופי' : 'מתחברים מחדש'} action={{ label: 'עצירה', onPress: live.stop }} />
-        </View> :
-        <Player key={session.source.url} src={{live:session.source, close:live.stop}} liveMatch onError={live.fail} />)}
+      {focused && active ? <PlaybackView plan={active} onClose={stop} onState={m => {
+        if (m.state.s === 'unavailable') { setEnded(true); setActive(null); setSize('in'); }
+      }} /> : null}
     </View>
-    {session && !session.source.hls && size === 'in' ? <Press label="סגירת השידור" onPress={live.stop} style={s.official}><T size={12} color={C.blue}>סגירת השידור</T></Press> : null}
-    {size === 'in' && current && choices.length > 1 ?
-      <Pills items={choices.map(f => ({k:f.url,t:f.name}))} value={current.url} onChange={live.switchTo} /> : null}
     {size === 'in' && official ? <Press label={official.label} role="link" onPress={() => router.push({ pathname: '/web', params: { url: official.url, label: official.name } })} style={s.official}>
       <T size={14} color={C.blue} w={600}>{official.label}</T><T size={11} color={C.dim}>{official.note}</T>
     </Press> : null}
-    {size === 'in' ? <ScheduleButton game={g} data={live.data} failed={live.failed} busy={busy} onRetry={retry} /> : null}
+    {size === 'in' ? <ScheduleButton game={g} data={data} failed={schedules.failed} busy={schedules.busy} onRetry={retry} /> : null}
   </>;
 }
 const s = StyleSheet.create({
