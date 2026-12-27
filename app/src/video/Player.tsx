@@ -68,7 +68,7 @@ export function Player({ src, image, onError }: { src: Source; image?: string; /
       {covered || now.ad || !own ? (
         // YouTube brings its own buttons, without this one. An advertisement gets only the way out of the full screen.
         // In the very place it has in our own player: the bottom left of the picture.
-        !own || (big && !covered) ? <View style={[s.corner, LTR, { bottom: edge.bottom, left: edge.side }]}>{grow}</View> : null /* rtl-ok: the picture's own left, like the time line */
+        !own || (big && !covered) ? <View style={[s.corner, { bottom: edge.bottom, end: edge.side }]}>{grow}</View> : null
       ) : (
         // While the buttons are shown a screen reader meets them one by one, not as a single surface.
         <Pressable accessible={!shown} accessibilityRole="button" accessibilityLabel="הצגת הכפתורים" onPress={() => { if (menu) setMenu(null); else setShown(!shown); }} style={StyleSheet.absoluteFill}>
