@@ -15,11 +15,6 @@ export const Up = line('m5 15 7-7 7 7');
 export const Full = line('M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4');
 export const Small = line('M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4');
 /** The phone, tilted, between the two arrows that turn it. */
-export const Rotate = ({ size = 26, color = '#fff', sw = 1.9 }: P) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">
-    <G transform="rotate(-45 12 12)"><Rect x={8} y={5} width={8} height={14} rx={2} /></G><Path d="M14.500 2.200a10 10 0 0 1 7.300 7.300M22.600 6.200l-.8 3.300-3.200-1M9.500 21.800a10 10 0 0 1-7.300-7.300M1.400 17.800l.8-3.300 3.200 1" />
-  </Svg>
-);
 /** The sign of picture quality. */
 export const Hd = ({ size = 26, color = '#fff', sw = 1.9 }: P) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"><Rect x={2} y={5} width={20} height={14} rx={3.500} /><Path d="M6.500 9.300v5.400M10.500 9.300v5.400M6.500 12h4M14 9.300v5.400h1.100a2.700 2.700 0 0 0 0-5.400z" /></Svg>
@@ -57,8 +52,13 @@ export const Cup = line('M7 3.500h10v6a5 5 0 0 1-10 0zM7 5.500H3.500c0 3.200 1.3
 /* Match events */
 export const Woodwork = ({ size = 17 }: P) => (<Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M3 20V5h18v15" fill="none" stroke="#fff" strokeWidth={2} /><Circle cx="16" cy="10" r="3" fill={C.blue} /></Svg>);
 export const Watch = ({ size = 18 }: P) => (<Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#7b93a3" strokeWidth={1.900} strokeLinecap="round"><Circle cx="12" cy="14" r="8.500" /><Path d="M12 14.500V10M12 5.500V2.500M10 2h4M19.500 6l1.300 1.300M4.500 6 3.200 7.300" /></Svg>);
-export const Swap = ({ size = 17 }: P) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M4 11a8 8 0 0 1 13.500-4.500" fill="none" stroke={C.green} strokeWidth={2.6} /><Path d="m20 3-.4 6-5.600-2.300z" fill={C.green} /><Path d="M20 13a8 8 0 0 1-13.500 4.500" fill="none" stroke={C.red} strokeWidth={2.6} /><Path d="m4 21 .4-6 5.600 2.300z" fill={C.red} /></Svg>
+/** A substitution: the one who came on over the one who left, each arrow beside its name. */
+export const Swap = () => (
+  <Svg width={12} height={32} viewBox="0 0 12 32"><Path d="M6 2 11.500 8H8v7H4V8H.500z" fill={C.green} /><Path d="M6 30 .500 24H4v-7h4v7h3.500z" fill={C.red} /></Svg>
+);
+/** A goal the video referee took back. */
+export const NoGoal = ({ size = 17 }: P) => (
+  <Svg width={size * 1.15} height={size * 1.15} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.700} strokeLinecap="round"><Path d="M7 17H4.500A2.500 2.500 0 0 1 2 14.500v-10A2.500 2.500 0 0 1 4.500 2h15A2.500 2.500 0 0 1 22 4.500v10a2.500 2.500 0 0 1-2.500 2.500H17" /><Circle cx="12" cy="9.500" r="4" /><Path d="M7.500 5l9 9" /><Path d="m5.500 18.500 1.700 4 1.700-4M10.200 22.500l1.800-4 1.800 4M15.500 22.500v-4h1.500a1.100 1.100 0 0 1 0 2.200h-1.500l2.600 1.800" strokeWidth={1.400} /></Svg>
 );
 export const CardMark = ({ color, size = 16, ring }: { color: string; size?: number; ring?: boolean }) => (
   <Svg width={size * 0.78} height={size} viewBox="0 0 12 16"><Rect x="0.500" y="0.500" width="11" height="15" rx="2.500" fill={color} stroke={ring ? '#fff' : 'none'} /></Svg>

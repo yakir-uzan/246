@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { COME, GO, MS, RISE, SOFT, soft } from '../ui/motion';
 import { Pic } from '../ui/Pic';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { Back10, Full, Hd, Next10, Pause, Play, Rotate, Small, Sound, SoundOff } from '../ui/Icon';
+import { Back10, Full, Hd, Next10, Pause, Play, Small, Sound, SoundOff } from '../ui/Icon';
 import { IconButton, Press } from '../ui/kit';
 import { Morph } from '../ui/Morph';
 import { T } from '../ui/T';
@@ -22,10 +22,10 @@ const host = (u: string) => /^https:\/\/([^/?#]+)/.exec(u)?.[1];
 const FIRST: Tick = { k: 'tick', t: 0, d: 0, on: false, ad: false, wait: true, pic: false };
 
 export function Player({ src, image, onError }: { src: Source; image?: string; /** gone: no use in trying the same film again. */ onError: (gone: boolean) => void }) {
-  const web = useRef<ComponentRef<typeof WebView>>(null), size = useSize(), pad = useSafeAreaInsets();
+  const web = useRef<ComponentRef<typeof WebView>>(null), size = useSize(), pad = useSafeAreaInsets(), win = useWindowDimensions();
   const [now, setNow] = useState<Tick>(FIRST), [shown, setShown] = useState(false), [rate, setRate] = useState(1), [mute, setMute] = useState(false), [drag, setDrag] = useState<number | null>(null);
   const [touch, setTouch] = useState(0), own = 'site' in src;
-  const [quality, setQuality] = useState<Quality | null>(null), [menu, setMenu] = useState<'rate' | 'quality' | null>(null), [wide, setWide] = useState(true);
+  const [quality, setQuality] = useState<Quality | null>(null), [menu, setMenu] = useState<'rate' | 'quality' | null>(null);
   // The site's page builds itself behind our picture, and is seen only when a film or an advertisement is already moving.
   const [seen, setSeen] = useState(!own), [covered, setCovered] = useState(own), veil = useSharedValue(1);
   // Never kept behind the picture for good, whatever the site does.
@@ -43,22 +43,21 @@ export function Player({ src, image, onError }: { src: Source; image?: string; /
   useEffect(() => { if (still) setShown(true); }, [still]);
   useSizeGuard();
   const tell = useCallback((c: string, x: number | boolean = 0) => { web.current?.injectJavaScript(`window.app246&&window.app246('${c}',${x});true;`); setTouch((n) => n + 1); }, []);
-  // Lying down, the picture fills the whole screen; the button beside the time line shows all of it.
-  const fill = size === 'side' && wide;
+  // Lying down, the picture fills the whole screen.
+  const fill = size === 'full' && win.width > win.height;
   useEffect(() => { if (own) web.current?.injectJavaScript(`window.app246&&window.app246('wide',${fill});true;`); }, [fill, own, seen]);
   // The buttons leave by themselves while the picture runs.
   useEffect(() => { if (!shown || !now.on || drag !== null || menu) return; const t = setTimeout(() => setShown(false), 3200); return () => clearTimeout(t); }, [shown, now.on, touch, drag, menu]);
   const at = drag ?? now.t, edge = size === 'in' ? { top: 0, bottom: 0, side: 0 } : { top: pad.top, bottom: pad.bottom, side: Math.max(pad.left, pad.right) };
   const site = own ? host(src.site) : undefined;
-  const turn = <IconButton label={size === 'side' ? 'החזרה לאורך' : 'סיבוב לרוחב'} onPress={() => { setWide(true); setSize(size === 'side' ? 'in' : 'side'); setTouch((n) => n + 1); }}><Rotate size={24} /></IconButton>;
-  const small = size === 'side' ? own && wide : size === 'full';
-  const grow = <Press label={size === 'side' ? (wide ? 'הצגת כל התמונה' : 'מילוי המסך') : small ? 'הקטנה' : 'הגדלה למסך מלא'} onPress={() => { if (size === 'side') { if (own) setWide(!wide); else setSize('in'); } else setSize(size === 'in' ? 'full' : 'in'); setTouch((n) => n + 1); }} style={s.tool}>{small ? <Small size={22} /> : <Full size={22} />}</Press>;
+  const big = size === 'full';
+  const grow = <Press label={big ? 'הקטנה' : 'הגדלה למסך מלא'} onPress={() => { setSize(big ? 'in' : 'full'); setTouch((n) => n + 1); }} style={s.tool}>{big ? <Small size={22} /> : <Full size={22} />}</Press>;
   const options = menu === 'rate' ? RATES.map((r) => ({ t: `${r}x`, on: r === rate, go: () => { tell('rate', r); setRate(r); } })) : menu === 'quality' ? (quality?.list ?? []).map((t, i) => ({ t, on: i === quality?.at, go: () => tell('quality', i) })) : [];
   return (
     <Animated.View entering={COME} style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]}>
       <StatusBar style="light" hidden={size !== 'in'} />
       <WebView ref={web} source={own ? { uri: src.site } : { html: youtubePage(src.youtube), baseUrl: ME }} originWhitelist={['https://*', 'about:*']} style={{ flex: 1, backgroundColor: '#000' }}
-        allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} javaScriptEnabled domStorageEnabled setSupportMultipleWindows={false} scrollEnabled={false}
+        allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} androidLayerType="hardware" javaScriptEnabled domStorageEnabled setSupportMultipleWindows={false} scrollEnabled={false}
         injectedJavaScriptBeforeContentLoaded={own ? SITE_JS : undefined} injectedJavaScript={own ? SITE_JS : undefined}
         // The script silences the page, so it has to be there before the site starts anything. A second time it does nothing.
         onLoadProgress={() => { if (own && !seen) web.current?.injectJavaScript(SITE_JS); }} onError={() => onError(own)}
@@ -67,15 +66,15 @@ export function Player({ src, image, onError }: { src: Source; image?: string; /
         onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(own || !!m.gone); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); if (m.pic) setSeen(true); } }} />
       {covered ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} /><Morph width={92} /></Animated.View> : null}
       {covered || now.ad || !own ? (
-        // YouTube brings its own buttons, without these two. An advertisement gets only the way out of the full screen.
-        !own || (size !== 'in' && !covered) ? <View style={[s.corner, { top: edge.top, end: edge.side }]}>{own ? null : turn}{grow}</View> : null
+        // YouTube brings its own buttons, without this one. An advertisement gets only the way out of the full screen.
+        // It waits in the middle of the side, clear of the score at the top of the picture.
+        !own || (big && !covered) ? <View pointerEvents="box-none" style={[s.side, { end: edge.side }]}><View style={s.corner}>{grow}</View></View> : null
       ) : (
         // While the buttons are shown a screen reader meets them one by one, not as a single surface.
         <Pressable accessible={!shown} accessibilityRole="button" accessibilityLabel="הצגת הכפתורים" onPress={() => { if (menu) setMenu(null); else setShown(!shown); }} style={StyleSheet.absoluteFill}>
           <Animated.View pointerEvents={shown ? 'box-none' : 'none'} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'} style={[s.over, { opacity: shown ? 1 : 0 }, soft(['opacity']), { paddingTop: edge.top, paddingBottom: edge.bottom, paddingHorizontal: edge.side }]}>
             <View style={s.row}>
               <IconButton label={mute ? 'הפעלת הקול' : 'השתקה'} onPress={() => { tell('mute', !mute); setMute(!mute); }}>{mute ? <SoundOff size={23} /> : <Sound size={23} />}</IconButton>
-              <View style={{ flex: 1 }} />{turn}
             </View>
             <View style={[s.mid, LTR]}>
               <IconButton label="עשר שניות אחורה" onPress={() => tell('seek', now.t - 10)}><Back10 size={32} /></IconButton>
@@ -123,7 +122,7 @@ function Seek({ at, all, onDrag, onDone }: { at: number; all: number; onDrag: (t
 const s = StyleSheet.create({
   veil: { backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }, tools: { flexDirection: 'row', marginStart: -3 }, tool: { minWidth: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   menu: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 8 }, pick: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3 }, pill: { borderRadius: 15, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: '#000000b3' },
-  corner: { position: 'absolute', flexDirection: 'row', backgroundColor: '#00000099', borderBottomStartRadius: 12 },
+  side: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' }, corner: { backgroundColor: '#00000099', borderTopStartRadius: 12, borderBottomStartRadius: 12 },
   over: { flex: 1, backgroundColor: '#00000080', justifyContent: 'space-between' }, row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
   mid: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 26 },
   big: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' }, white: { backgroundColor: '#fff' },

@@ -24,7 +24,7 @@ export type Shot = { competitorNum: number; time: string; playerId: number; line
 export type KeyPlayer = { athleteId: number; name: string; shortName?: string; stats?: Stat[] };
 export type Game = {
   id: number; sportId: number; competitionId: number; competitionDisplayName?: string; startTime: string; statusGroup: number; statusText: string;
-  gameTime?: number; gameTimeDisplay?: string; roundNum?: number; roundName?: string; stageName?: string; homeCompetitor: Competitor; awayCompetitor: Competitor;
+  gameTime?: number; gameTimeDisplay?: string; preciseGameTime?: { minutes: number; seconds: number; autoProgress?: boolean }; roundNum?: number; roundName?: string; stageName?: string; homeCompetitor: Competitor; awayCompetitor: Competitor;
   hasTVNetworks?: boolean; tvNetworks?: TvNetwork[]; events?: GameEvent[]; stages?: Stage[]; members?: Member[]; hasStandings?: boolean; hasStats?: boolean; hasLineups?: boolean;
   venue?: { name?: string; attendance?: number; capacity?: number }; officials?: Named[];
   topPerformers?: { categories?: { name: string; homePlayer?: KeyPlayer; awayPlayer?: KeyPlayer }[] };
