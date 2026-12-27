@@ -72,7 +72,7 @@ export function ProviderLinks({ game }: { game: Game }) {
         </Press>
         <View style={s.caption}>
           <T center w={600}>צפייה דרך {current.name}</T>
-          <T center color={C.dim} size={11}>{error ? 'הפתיחה נכשלה. נסו שוב או בחרו אתר אחר' : 'אתר חיצוני · ייתכנו פרסומות והפניות'}</T>
+          <T center color={C.dim} size={11}>{error ? 'לא הצלחנו להפעיל אוטומטית את השידור' : 'אתר חיצוני · ייתכנו פרסומות והפניות'}</T>
         </View>
       </> : busy ? <State compact mood="search" title="מחפשים את המשחק באתרי השידור" />
         : <State compact mood="link" title={links.length ? 'לא ניתן לאמת את עמוד המשחק' : 'לא נמצא עמוד שידור ישיר'}

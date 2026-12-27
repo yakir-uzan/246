@@ -5,7 +5,7 @@ import { T } from '../ui/T';
 import { navigation, observePlayer } from './session';
 
 export function ProviderView({ url, onFailure }: { url: string; onFailure: (permanent: boolean) => void }) {
-  const [status, setStatus] = useState<'loading' | 'waiting' | 'tap' | 'playing'>('loading');
+  const [status, setStatus] = useState<'loading' | 'waiting' | 'playing'>('loading');
   const failed = useRef(false), callback = useRef(onFailure);
   callback.current = onFailure;
   const fail = (permanent: boolean) => {
@@ -17,8 +17,8 @@ export function ProviderView({ url, onFailure }: { url: string; onFailure: (perm
     if (status !== 'loading' && status !== 'waiting') return;
     const timer = setTimeout(() => {
       if (status === 'loading') fail(false);
-      else setStatus('tap');
-    }, status === 'loading' ? 18000 : 6000);
+      else fail(true);
+    }, status === 'loading' ? 18000 : 12000);
     return () => clearTimeout(timer);
   }, [status]);
 
@@ -39,12 +39,12 @@ export function ProviderView({ url, onFailure }: { url: string; onFailure: (perm
         if (!navigation(url, e.nativeEvent.url)) return;
         switch (e.nativeEvent.data) {
           case 'playing': setStatus('playing'); break;
-          case 'tap': setStatus('tap'); break;
+          case 'tap': if (status !== 'playing') fail(true); break;
           case 'media-error': case 'stalled': fail(false); break;
         }
       }} />
     {status === 'playing' ? null : <View pointerEvents="none" style={styles.notice}>
-      <T center size={11}>{status === 'tap' ? 'אם השידור לא התחיל, לחצו על הפעלה באתר או בחרו מקור אחר' : 'מתחברים לאתר השידור…'}</T>
+      <T center size={11}>מנסים להפעיל את השידור…</T>
     </View>}
   </View>;
 }

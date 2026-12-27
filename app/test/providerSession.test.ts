@@ -43,3 +43,29 @@ for (const paused of [true, false]) test('require progress and respect pause, in
   for(let i=0;i<40;i++) tick();
   assert.deepEqual(messages,['playing','stalled']);
 });
+
+test('one play request retries muted only when autoplay is denied', async () => {
+  for (const allowMuted of [true, false]) {
+    const messages: string[] = [], attempts: boolean[] = [];
+    let tick = () => {};
+    const video = {
+      paused:true, muted:false, controls:false, src:'test', readyState:3, currentTime:0,
+      getBoundingClientRect:()=>({width:480,height:270}), scrollIntoView(){},
+      async play(){
+        attempts.push(this.muted);
+        if (!this.muted || !allowMuted) throw new DOMException('blocked','NotAllowedError');
+        this.paused=false;
+      },
+    };
+    new Function('window','document','setInterval','clearInterval',observePlayer)(
+      {ReactNativeWebView:{postMessage:(m:string)=>messages.push(m)}},
+      {hidden:false,querySelectorAll:()=>[video]}, (fn:()=>void)=>{tick=fn;return 1},()=>{});
+    await new Promise(resolve=>setTimeout(resolve,0));
+    tick();
+    video.currentTime++;
+    tick();
+    assert.deepEqual(attempts,[false,true]);
+    assert.equal(video.controls,true);
+    assert.deepEqual(messages,allowMuted ? ['playing'] : ['tap']);
+  }
+});
