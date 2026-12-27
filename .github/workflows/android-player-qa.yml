@@ -1,0 +1,79 @@
+name: Android player QA (isolated)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['qa/player-fixture']
+jobs:
+  player:
+    # Deliberately single runner and candidate checkout; never deploys.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build QA APK with test-only route, without EAS
+        working-directory: app
+        run: |
+          set -euxo pipefail
+          cp ../qa/qa-player.tsx app/qa-player.tsx
+          # Runner-only: prevent normal background discovery from contacting third-party sources.
+          sed -i '/useEffect(() => startAlerts(), \[\]);/d; /useEffect(() => startAccount(), \[\]);/d; /useEffect(() => startFill(), \[\]);/d' app/_layout.tsx
+          node -e "const fs=require('fs');const p='app.json';const j=JSON.parse(fs.readFileSync(p));j.expo.updates.enabled=false;fs.writeFileSync(p,JSON.stringify(j,null,2))"
+          npm ci --no-audit --no-fund
+          npx expo prebuild --platform android --clean --no-install
+          python3 -c 'import pathlib,re;p=pathlib.Path("android/app/src/main/AndroidManifest.xml");s=p.read_text();s=re.sub(r" android:usesCleartextTraffic=\"[^\"]*\"", "",s);p.write_text(s.replace("<application ", "<application android:usesCleartextTraffic=\"true\" ",1))'
+          cd android
+          ./gradlew assembleRelease --no-daemon
+      - name: Install emulator and test dependencies
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg pulseaudio pulseaudio-utils python3-pil python3-numpy
+          printf 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"\n' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SM" ]; then SM="$(find "$SDK/cmdline-tools" -name sdkmanager | head -1)"; fi
+          "$SM" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          AM="$(dirname "$SM")/avdmanager"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$AM" create avd -n playerqa -k "system-images;android-35;google_apis;x86_64" --force
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK/emulator" >> "$GITHUB_PATH"
+      - name: Boot one emulator, observe real audio and video
+        run: |
+          set -euxo pipefail
+          mkdir -p qa-results fixture
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=qasink
+          pactl set-default-sink qasink
+          PULSE_SINK=qasink emulator -avd playerqa -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect >qa-results/emulator.log 2>&1 &
+          trap 'adb logcat -d >qa-results/logcat.txt || true; adb emu kill || true' EXIT
+          timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+          adb install -r -g "$(find app/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
+          # Original moving colour test pattern and 1000 Hz diagnostic tone, no third-party content.
+          ffmpeg -hide_banner -loglevel warning -re -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=1000:sample_rate=48000 -t 240 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 128k -hls_time 2 -hls_list_size 8 -hls_flags delete_segments+omit_endlist fixture/live.m3u8 >qa-results/fixture.log 2>&1 &
+          python3 -m http.server 8765 --directory fixture >qa-results/http.log 2>&1 &
+          sleep 10
+          ffmpeg -hide_banner -loglevel warning -f pulse -i qasink.monitor -t 95 qa-results/audio.wav >qa-results/audio.log 2>&1 &
+          CAPTURE=$!
+          /usr/bin/python3 qa/player-check.py
+          wait "$CAPTURE"
+          # Verify known tone really reached host audio sink, not just a selected track.
+          /usr/bin/python3 -c "import wave,numpy as np;f=wave.open('qa-results/audio.wav');r=f.getframerate();x=np.frombuffer(f.readframes(f.getnframes()),dtype=np.int16).reshape(-1,f.getnchannels())[:,0].astype(float); chunks=[x[i:i+r] for i in range(0,len(x)-r,r)];good=sum(np.sqrt(np.mean(z*z))>100 and abs(np.argmax(abs(np.fft.rfft(z)))-1000)<5 for z in chunks); print('one-second blocks with actual 1kHz audio:',good);assert good>=20,good"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: player-qa-evidence
+          path: qa-results/
+          retention-days: 3
