@@ -1,0 +1,56 @@
+import type { EventLink } from './events';
+
+export type Viewing = { source: EventLink; tried: string[]; attempt: number };
+export const watch = (source: EventLink): Viewing => ({ source, tried: [], attempt: 0 });
+
+export function advance(current: Viewing, options: EventLink[], permanent: boolean): Viewing | null {
+  if (!permanent && current.attempt === 0) return { ...current, attempt: 1 };
+  const tried = [...current.tried, current.source.url];
+  const source = options.find(o => !tried.includes(o.url));
+  return source ? { source, tried, attempt: 0 } : null;
+}
+
+// Only the selected event can become the top-level document. Keep provider frames isolated.
+export function navigation(event: string, url: string, top = true) {
+  if (!top) return url === 'about:blank' || url.startsWith('https://');
+  return url === event || url.startsWith(event + '#');
+}
+
+// The provider owns the page and the media. Only request play on a visible video,
+// never extract a stream, click links, dismiss overlays or inspect other frames.
+export const observePlayer = `(function(){
+  if(window.__matchView)return;
+  window.__matchView=true;
+  var target=null,started=false,requested=false,previous=-1,stall=0;
+  function send(status){window.ReactNativeWebView.postMessage(status)}
+  function find(){
+    var best=null,area=0,items=document.querySelectorAll('video');
+    for(var i=0;i<items.length;i++){
+      var v=items[i],r=v.getBoundingClientRect();
+      if(r.width<150||r.height<80||v.ended||v.hidden)continue;
+      if(r.width*r.height>area){best=v;area=r.width*r.height}
+    }
+    return best
+  }
+  function poll(){
+    var v=find();
+    if(!v)return;
+    if(target!==v){
+      target=v;started=false;previous=-1;stall=0;requested=false;
+      v.scrollIntoView({block:'center',inline:'nearest'});
+    }
+    if(v.error){clearInterval(timer);send('media-error');return}
+    if(!v.paused)requested=true;
+    if(!requested&&v.paused&&(v.currentSrc||v.src||v.srcObject)){
+      requested=true;
+      try{var result=v.play();if(result)result.catch(function(){send('tap')})}catch(e){send('tap')}
+    }
+    if(v.paused||document.hidden||v.seeking){stall=0;return}
+    if(v.readyState>=2&&previous>=0&&v.currentTime>previous){
+      if(!started)send('playing');
+      started=true;stall=0;
+    }else if(++stall>=40){clearInterval(timer);send('stalled')}
+    previous=v.currentTime
+  }
+  var timer=setInterval(poll,500);poll()
+})();true;`;
