@@ -67,8 +67,8 @@ export function Player({ src, image, onError }: { src: Source; image?: string; /
       {covered ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} /><Morph width={92} /></Animated.View> : null}
       {covered || now.ad || !own ? (
         // YouTube brings its own buttons, without this one. An advertisement gets only the way out of the full screen.
-        // It waits at the bottom left, clear of the score at the top of the picture and above YouTube's own bar.
-        !own || (big && !covered) ? <View style={[s.corner, { bottom: edge.bottom + 48, end: edge.side }]}>{grow}</View> : null
+        // In the very place it has in our own player: the bottom left of the picture.
+        !own || (big && !covered) ? <View style={[s.corner, LTR, { bottom: edge.bottom, left: edge.side }]}>{grow}</View> : null /* rtl-ok: the picture's own left, like the time line */
       ) : (
         // While the buttons are shown a screen reader meets them one by one, not as a single surface.
         <Pressable accessible={!shown} accessibilityRole="button" accessibilityLabel="הצגת הכפתורים" onPress={() => { if (menu) setMenu(null); else setShown(!shown); }} style={StyleSheet.absoluteFill}>
@@ -121,7 +121,7 @@ function Seek({ at, all, onDrag, onDone }: { at: number; all: number; onDrag: (t
 const s = StyleSheet.create({
   veil: { backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }, tools: { flexDirection: 'row', marginStart: -3 }, tool: { minWidth: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   menu: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 8 }, pick: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3 }, pill: { borderRadius: 15, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: '#000000b3' },
-  corner: { position: 'absolute', backgroundColor: '#00000099', borderTopStartRadius: 12, borderBottomStartRadius: 12 },
+  corner: { position: 'absolute', paddingHorizontal: 4 },
   over: { flex: 1, backgroundColor: '#00000080', justifyContent: 'space-between' }, row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
   mid: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 26 },
   big: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' }, white: { backgroundColor: '#fff' },
