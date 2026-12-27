@@ -104,3 +104,13 @@ test('NBA schedule recognizes duplicate LiveTV entries for Brooklyn and New Orle
   assert.equal(listing(nets,parseSchedule('livetv.sx/enx/',row+row)), 'https://livetv.sx/enx/eventinfo/777962904_brooklyn_nets_new_orleans/');
   assert.equal(listing(nets,parseSchedule('livetv.sx/enx/',row+row.replace('777962904','777962905'))),undefined);
 });
+
+test('Play prefers a known source discovered later without dropping alternatives', async () => {
+  const { mergeFilms } = await import('../src/streaming/mergeFilms.ts');
+  const source = (youtube: string, priority: number) => ({
+    owner: 'test', priority, page: 'https://m.youtube.com/watch?v=' + youtube, play: { youtube },
+  });
+  const first = source('aaaaaaaaaaa', 2), better = source('bbbbbbbbbbb', 0), club = source('ccccccccccc', 1);
+  const queue = mergeFilms(first, { ...better, more: [club, first] });
+  assert.deepEqual(queue.map(f => f.page), [better.page, club.page, first.page]);
+});

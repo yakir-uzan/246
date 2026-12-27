@@ -4,10 +4,11 @@ import type { Game } from '../api/types';
 import { BASKETBALL, isDone } from '../lib/game';
 import type { Source } from './Player';
 import { findRecap, type Clip, type Team } from './recap';
+import { OFFICIAL } from './pick';
 import { officialLives } from './youtube';
 
 /** What the picture's place shows. */
-export type Film = { owner: string; image?: string; play: Source; page: string; /** Other matching broadcasts of the same game. */ more?: Film[] };
+export type Film = { priority?: number; owner: string; image?: string; play: Source; page: string; /** Other matching broadcasts of the same game. */ more?: Film[] };
 
 /* The sites' lists are shared by all the games: one request for each, kept for a few minutes. */
 const kept = new Map<string, { at: number; text: Promise<string> }>();
@@ -36,6 +37,6 @@ export async function filmOf(g: Game): Promise<Film | null> {
 }
 
 export async function liveFilm(g: Game, query?: string): Promise<Film | null> {
-  const [first, ...more] = (await officialLives(g, query)).map((v): Film => ({ owner: v.owner, image: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, play: { youtube: v.id }, page: `https://m.youtube.com/watch?v=${v.id}` }));
+  const [first, ...more] = (await officialLives(g, query)).map((v): Film => ({ priority: Object.hasOwn(OFFICIAL, v.ownerId) ? 0 : v.verified ? 1 : 2, owner: v.owner, image: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, play: { youtube: v.id }, page: `https://m.youtube.com/watch?v=${v.id}` }));
   return first ? { ...first, more } : null;
 }

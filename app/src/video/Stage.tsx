@@ -6,7 +6,7 @@ import { mergeFilms } from '../streaming/mergeFilms';
 import { ageOf } from '../api/store';
 import { ask } from '../api/asks';
 import { Pic } from '../ui/Pic';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Game } from '../api/types';
 import { useLive } from '../api/useLive';
@@ -19,6 +19,7 @@ import { Play } from '../ui/Icon';
 import { T } from '../ui/T';
 import { C } from '../ui/theme';
 import type { Film } from './film';
+import { LiveWeb } from '../streaming/LiveWeb';
 import { Player } from './Player';
 import { useSize } from './size';
 import { after, begin, type Turn } from './turns';
@@ -46,41 +47,81 @@ export function Stage({ g }: { g: Game }) {
   const extra = useLive(query ? ask.scheduledFilm(g, query) : null);
   // The film that plays stays, also when a newer answer no longer has it.
   const [turn, setTurn] = useState<Turn<Film> | null>(null), [pause, setPause] = useState(false), [blocked, setBlocked] = useState(false), later = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const films = mergeFilms(video.data, query ? extra.data : null), v = turn?.film ?? films[0];
+  const focused = useIsFocused();
+  const [request, setRequest] = useState<{ game: number; skip: string[] } | null>(null);
+  const films = mergeFilms(video.data, query ? extra.data : null);
+  const v = turn?.film ?? films[0];
+  const searching = check && (video.busy || schedules.busy || extra.busy || (!!query && extra.data === undefined && !extra.failed));
+  const pending = request?.game === g.id && check && focused;
+  const candidate = pending && films.find(f => !request.skip.includes(f.page));
+  useEffect(() => {
+    if (!pending) { setRequest(null); return; }
+    const timeout = setTimeout(() => { setRequest(null); setBlocked(true); }, 30000);
+    return () => clearTimeout(timeout);
+  }, [pending]);
+  useEffect(() => {
+    if (!pending) return;
+    if (candidate) {
+      setTurn({ ...begin(candidate), tried: request.skip });
+      setBlocked(false);
+      setRequest(null);
+    } else if (!searching) {
+      setRequest(null);
+      setBlocked(true);
+    }
+  }, [pending, request, candidate, searching]);
   const size = useSize(), win = useWindowDimensions();
   const [, tick] = useState(0), pre = isPre(g);
   useEffect(() => { if (!pre) return; const t = setInterval(() => tick((n) => n + 1), 20_000); return () => clearInterval(t); }, [pre]);
-  useEffect(() => { setTurn(null); setPause(false); setBlocked(false); return () => clearTimeout(later.current); }, [g.id, done]);
-  const play = (f: Film) => { clearTimeout(later.current); setPause(false); setBlocked(false); setTurn(begin(f)); };
+  useEffect(() => { setTurn(null); setPause(false); setBlocked(false); return () => clearTimeout(later.current); }, [g.id, done, check]);
+  const play = (f: Film) => { setRequest(null); clearTimeout(later.current); setPause(false); setBlocked(false); setTurn(begin(f)); };
   const stopped = (gone: boolean) => {
     const next = turn && after(turn, films, gone);
-    if (!next) { setTurn(null); setBlocked(true); return; }
+    if (!next) {
+      setTurn(null);
+      if (check && turn && searching) setRequest({ game: g.id, skip: [...turn.tried, turn.film.page] });
+      else setBlocked(true);
+      return;
+    }
     setTurn(next.turn); setPause(next.wait > 0);
     if (next.wait) later.current = setTimeout(() => setPause(false), next.wait);
   };
   const start = () => {
+    if (check) {
+      if (v) play(v);
+      else {
+        setRequest({ game: g.id, skip: [] });
+        if (!video.busy) void video.refresh();
+        if (query && !extra.busy) void extra.refresh();
+      }
+      return;
+    }
     if (v) { if (blocked || Platform.OS === 'web') router.push({ pathname: '/web', params: { url: v.page, label: v.owner } }); else play(v); }
     else if (live && c) router.push({ pathname: '/web', params: { url: c.site, label: c.name } });
   };
-  const site = live && c ? { label: `לאתר של ${c.name}`, onPress: start } : undefined;
+  const site = live && c ? { label: `לאתר של ${c.name}`, onPress: () => router.push({ pathname: '/web', params: { url: c.site, label: c.name } }) } : undefined;
   const old = Date.now() - new Date(g.startTime).getTime() > 2 * 864e5;
   const wait = off ? <State compact mood="empty" title={g.statusText} />
     : isPre(g) ? <State compact mood="soon" title={until(g.startTime)} note={c ? `ב${c.name}` : undefined} />
+    : pending ? <State compact mood="search" title="מחפשים שידור להפעלה" action={{ label: 'ביטול', onPress: () => setRequest(null) }} />
     : event ? <State compact mood="link" title="נמצא עמוד למשחק" note="הצפייה באתר חיצוני" action={{ label: 'פתיחה ב־' + event.split('/')[2], onPress: () => openSchedule(event.split('/')[2]!, event) }} />
+    : check && (blocked || !searching) ? <State compact mood="link" title={blocked ? 'לא הצלחנו להפעיל שידור' : 'עדיין אין שידור זמין'} action={site ?? { label: 'חיפוש והפעלה', onPress: start }} />
     : video.data === undefined ? (video.failed ? <State compact down onRetry={() => void video.refresh()} /> : <State compact mood="search" title={done ? 'מחפשים את התקציר' : 'מחפשים את השידור'} />)
     : done ? (old ? <State compact mood="empty" title="אין תקציר למשחק הזה" /> : <State compact mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
     : site ? <State compact mood="live" title="השידור באתר של הערוץ" action={site} /> : <State compact mood="link" title="מחכים לשידור" note="נמשיך לחפש בזמן המשחק" />;
   return (<>
     <View style={[s.box, { height: size === 'in' ? (win.width * 9) / 16 : win.height }]}>
-      {v ? (
+      {check && !turn && (pending || blocked) ? wait : v || (searching && !event) ? (
         <>
-          <Pic url={v.image} style={StyleSheet.absoluteFill} fit="cover" fade={200} /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000059' }]} />
+          {v ? <Pic url={v.image} style={StyleSheet.absoluteFill} fit="cover" fade={200} /> : null}<View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000059' }]} />
           <Press label={done ? 'תקציר המשחק' : 'שידור חי'} onPress={start} style={s.play}><Play size={30} color="#000" /></Press>
-          <View style={s.low}><T size={12}>{blocked ? 'הווידאו נפתח בדף שלו' : done ? 'תקציר המשחק' : 'שידור חי'}</T><T size={10.5} color="#ffffffb0" numberOfLines={1} style={{ flexShrink: 1 }}>{v.owner}</T></View>
+          <View style={s.low}><T size={12}>{blocked ? 'הווידאו נפתח בדף שלו' : done ? 'תקציר המשחק' : 'שידור חי'}</T><T size={10.5} color="#ffffffb0" numberOfLines={1} style={{ flexShrink: 1 }}>{v?.owner ?? 'חיפוש והפעלה'}</T></View>
         </>
       ) : wait}
       <View pointerEvents="none" style={s.top}>{c ? <ChannelChip c={c} h={26} /> : <View />}{live ? <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View> : null}</View>
       {!turn ? null : pause ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', justifyContent: 'center' }]}><State compact mood="search" title="מתחברים מחדש" /></View>
+        : check && Platform.OS === 'web' && 'youtube' in turn.film.play
+          ? <LiveWeb key={turn.film.page + turn.tries} id={turn.film.play.youtube} onError={stopped} />
         : <Player key={`${turn.film.page} ${turn.tries}`} src={turn.film.play} image={turn.film.image} onError={stopped} />}
     </View>
     {live && v && films.length > 1 && size === 'in' ? <Pills items={films.map((f) => ({ k: f.page, t: f.owner }))} value={v.page} onChange={(k) => { const f = films.find((x) => x.page === k); if (f) play(f); }} /> : null}
