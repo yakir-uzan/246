@@ -1,10 +1,11 @@
+import { selectChannel } from './channels';
 import type { LiveMediaProps } from './media';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { navigation, observePlayer } from './session';
 
-export function ProviderView({ url, fill, paused, muted, onPicture, onFailure }: LiveMediaProps) {
+export function ProviderView({ url, channel, fill, paused, muted, onPicture, onFailure }: LiveMediaProps) {
   const web = useRef<ComponentRef<typeof WebView>>(null);
   const [status, setStatus] = useState<'loading' | 'waiting' | 'playing'>('loading');
   const failed = useRef(false), callback = useRef(onFailure);
@@ -39,7 +40,7 @@ export function ProviderView({ url, fill, paused, muted, onPicture, onFailure }:
       onLoad={() => setStatus(old => old === 'loading' ? 'waiting' : old)}
       onError={() => fail(false)} onRenderProcessGone={() => fail(false)} onContentProcessDidTerminate={() => fail(false)}
       onHttpError={e => { if (e.nativeEvent.url === url) fail(e.nativeEvent.statusCode < 500); }}
-      injectedJavaScript={observePlayer} injectedJavaScriptForMainFrameOnly
+      injectedJavaScript={channel ? selectChannel(url, channel, observePlayer) : observePlayer} injectedJavaScriptForMainFrameOnly
       onMessage={e => {
         if (!navigation(url, e.nativeEvent.url)) return;
         switch (e.nativeEvent.data) {

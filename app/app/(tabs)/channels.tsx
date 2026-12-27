@@ -6,7 +6,7 @@ import { CHANNELS, gameChannels } from '../../src/data/channels';
 import { arranged } from '../../src/lib/order';
 import { isDone, isLive } from '../../src/lib/game';
 import { picks, usePicks } from '../../src/store/picks';
-import { GameRow, openGame } from '../../src/ui/games';
+import { GameRow } from '../../src/ui/games';
 import { Card, ChannelLogo, Press } from '../../src/ui/kit';
 import { Calendar } from '../../src/ui/Calendar';
 import { DayButton, LiveSwitch } from '../../src/ui/DayTools';
@@ -17,6 +17,8 @@ import { T } from '../../src/ui/T';
 import { C } from '../../src/ui/theme';
 
 /** Every Israeli sports channel and what it shows on the chosen day. */
+const watchChannel = (id: string) => router.push({ pathname: '/channel', params: { id } });
+
 export default function Channels() {
   /** The day the list opens on, and the day now at the top. */
   const [from, setFrom] = useState(() => ({ day: new Date(), n: 0 }));
@@ -37,7 +39,7 @@ export default function Channels() {
       <TopBar actions={<><DayButton day={day} onPress={() => setCal(true)} /><LiveSwitch on={live} onChange={setLive} /></>} />
       <Strip scroll keys={['', ...channels.map((c) => c.id)]} value={one} gap={4} row={s.row} mark={s.ring} pin={1} onOrder={(l) => picks.order({ channels: l.slice(1) })} render={(k) => {
         const c = channels.find((x) => x.id === k);
-        return <Press label={c?.name ?? 'כל הערוצים'} selected={one === k} onPress={() => setOne(one === k ? '' : k)} style={s.hit}><View style={[s.channel, { backgroundColor: c?.bg ?? C.card }]}>{c ? <ChannelLogo c={c} w={72} /> : <T size={15} w={600}>הכל</T>}</View></Press>;
+        return <Press label={c?.name ?? 'כל הערוצים'} selected={one === k} onPress={() => { setOne(k); if (c) watchChannel(c.id); }} style={s.hit}><View style={[s.channel, { backgroundColor: c?.bg ?? C.card }]}>{c ? <ChannelLogo c={c} w={72} /> : <T size={15} w={600}>הכל</T>}</View></Press>;
       }} />
       <DayList pad={12}
         key={`${live}${one}${from.n}`} day={from.day} single={live} tv build={build} none={none} onDay={setDay} onToday={() => open(new Date())}
@@ -45,7 +47,7 @@ export default function Channels() {
           const on = games.find(isLive);
           return (
             <Card style={s.card}>
-              <Press label={on ? `${c.name}, למשחק שמשודר עכשיו` : `${c.name}, לוח השידורים`} onPress={() => (on ? openGame(on.id) : router.push({ pathname: '/web', params: { url: c.site, label: c.name } }))} style={[s.head, { backgroundColor: c.bg }]}>
+              <Press label={`צפייה בשידור חי של ${c.name}`} onPress={() => watchChannel(c.id)} style={[s.head, { backgroundColor: c.bg }]}>
                 <ChannelLogo c={c} w={86} />{on ? <View style={s.on}><T size={10.5} w={600} lh={17}>חי</T></View> : null}
               </Press>
               {games.map((g, n) => <GameRow key={g.id} g={g} first={!n} plain />)}

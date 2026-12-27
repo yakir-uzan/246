@@ -4,7 +4,7 @@ import type { Game } from '../api/types';
 import { clean } from '../video/pick.ts';
 import { listing, matched, type Schedule } from './schedules.ts';
 
-export type EventLink = { hls?: boolean; url: string; name: string };
+export type EventLink = { channel?: string; hls?: boolean; url: string; name: string };
 const events = /^https:\/\/(?:(?:en\.sportplus\.watch|in\.sportplus\.tv)\/(?:basketball|football|soccer)\/[a-z0-9-]+\/\d+\/|vipleague\.li\/now-playing\/(?:football|basketball)\/[a-z0-9-]+|livetv\.sx\/enx\/eventinfo\/\d+_[a-z0-9_-]+\/)$/;
 const names: Record<string,string> = {
   'en.sportplus.watch': 'Sportplus', 'in.sportplus.tv': 'Sportplus IN',
