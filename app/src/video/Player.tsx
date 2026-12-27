@@ -59,7 +59,9 @@ export function Player({ src, image, onError }: { src: Source; image?: string; /
       <StatusBar style="light" hidden={size !== 'in'} />
       <WebView ref={web} source={own ? { uri: src.site } : { html: youtubePage(src.youtube), baseUrl: ME }} originWhitelist={['https://*', 'about:*']} style={{ flex: 1, backgroundColor: '#000' }}
         allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} javaScriptEnabled domStorageEnabled setSupportMultipleWindows={false} scrollEnabled={false}
-        injectedJavaScript={own ? SITE_JS : undefined} onError={() => onError(own)}
+        injectedJavaScriptBeforeContentLoaded={own ? SITE_JS : undefined} injectedJavaScript={own ? SITE_JS : undefined}
+        // The script silences the page, so it has to be there before the site starts anything. A second time it does nothing.
+        onLoadProgress={() => { if (own && !seen) web.current?.injectJavaScript(SITE_JS); }} onError={() => onError(own)}
         // The page may not take the picture's place to another address; frames inside it are the player's own.
         onShouldStartLoadWithRequest={(r) => r.isTopFrame === false || r.url.startsWith('about:') || (own ? host(r.url) === site : r.url.startsWith(ME))}
         onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(own || !!m.gone); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); if (m.pic) setSeen(true); } }} />
