@@ -19,6 +19,7 @@ import { T } from '../ui/T';
 import { C } from '../ui/theme';
 import type { Film } from './film';
 import { Player } from './Player';
+import { showVideoLogo } from './liveLogo';
 import { useSize } from './size';
 import { after, autoTurn, begin, type Turn } from './turns';
 
@@ -73,11 +74,11 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
     if (v) { if (blocked || Platform.OS === 'web') router.push({ pathname: '/web', params: { url: v.page, label: v.owner } }); else play(v); }
   };
   const old = Date.now() - new Date(g.startTime).getTime() > 2 * 864e5;
-  const wait = off ? <State compact mood="empty" title={g.statusText} />
-    : isPre(g) ? <State compact mood="soon" title={until(g.startTime)} note={c ? `ב${c.name}` : undefined} />
-    : video.data === undefined ? (video.failed ? <State compact down onRetry={() => void video.refresh()} /> : <State compact mood="search" title={done ? 'מחפשים את התקציר' : 'מחפשים את השידור'} />)
-    : done ? (old ? <State compact mood="empty" title="אין תקציר למשחק הזה" /> : <State compact mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
-    : <State compact mood="link" title={c ? `משודר ב${c.name}` : 'מחכים לשידור'} note={c ? 'אם ייפתח שידור חופשי הוא יעלה כאן' : 'כשייפתח שידור רשמי הוא יעלה כאן'} />;
+  const wait = off ? <State compact showLogo={showVideoLogo(live)} mood="empty" title={g.statusText} />
+    : isPre(g) ? <State compact showLogo={showVideoLogo(live)} mood="soon" title={until(g.startTime)} note={c ? `ב${c.name}` : undefined} />
+    : video.data === undefined ? (video.failed ? <State compact showLogo={showVideoLogo(live)} down onRetry={() => void video.refresh()} /> : <State compact showLogo={showVideoLogo(live)} mood="search" title={done ? 'מחפשים את התקציר' : 'מחפשים את השידור'} />)
+    : done ? (old ? <State compact showLogo={showVideoLogo(live)} mood="empty" title="אין תקציר למשחק הזה" /> : <State compact showLogo={showVideoLogo(live)} mood="recap" title="התקציר בדרך" note="הוא יופיע כאן כשיעלה" />)
+    : <State compact showLogo={showVideoLogo(live)} mood="link" title={c ? `משודר ב${c.name}` : 'מחכים לשידור'} note={c ? 'אם ייפתח שידור חופשי הוא יעלה כאן' : 'כשייפתח שידור רשמי הוא יעלה כאן'} />;
   const retryOfficial = () => { setBlocked(false); void video.refresh(); };
   if (live && !off && (!v || blocked || broadcastActive || Platform.OS === 'web')) return <LiveStage key={g.id} g={g} onPlaying={setBroadcastActive}
     officialBusy={video.busy} officialFailed={video.failed || blocked} onRetryOfficial={retryOfficial} />;
@@ -91,8 +92,8 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
         </>
       ) : wait}
       <View pointerEvents="none" style={s.top}>{c ? <ChannelChip c={c} h={26} /> : <View />}{live ? <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View> : null}</View>
-      {!playing || !turn ? null : pause ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', justifyContent: 'center' }]}><State compact mood="search" title="מתחברים מחדש" /></View>
-        : <Player key={`${turn.film.page} ${turn.tries}`} src={turn.film.play} image={turn.film.image} onError={stopped} />}
+      {!playing || !turn ? null : pause ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', justifyContent: 'center' }]}><State compact showLogo={showVideoLogo(live)} mood="search" title="מתחברים מחדש" /></View>
+        : <Player key={`${turn.film.page} ${turn.tries}`} src={turn.film.play} liveMatch={live} image={turn.film.image} onError={stopped} />}
     </View>
     {live && v && films.length > 1 && size === 'in' ? <Pills items={films.map((f) => ({ k: f.page, t: f.owner }))} value={v.page} onChange={(k) => { const f = films.find((x) => x.page === k); if (f) play(f); }} /> : null}
   </>);
@@ -115,8 +116,8 @@ function LiveStage({ g, onPlaying, officialBusy, officialFailed, onRetryOfficial
           <T size={12}>{live.error ? 'ההפעלה נכשלה, נסו שוב' : 'שידור חי'}</T>
           <T size={10.5} color="#ffffffb0" numberOfLines={1}>{current.name}</T>
         </View>
-      </> : busy ? <State compact mood="search" title="מחפשים את השידור" />
-        : <State compact mood="link" title={officialFailed ? 'בדיקת השידור לא הצליחה' : 'לא נמצא שידור למשחק'} note={official ? 'אפשר לבדוק זמינות אצל המשדר הרשמי למטה' : 'כשיימצא נגן מוטמע מתאים למשחק הוא יעלה כאן'}
+      </> : busy ? <State compact showLogo={showVideoLogo(true)} mood="search" title="מחפשים את השידור" />
+        : <State compact showLogo={showVideoLogo(true)} mood="link" title={officialFailed ? 'בדיקת השידור לא הצליחה' : 'לא נמצא שידור למשחק'} note={official ? 'אפשר לבדוק זמינות אצל המשדר הרשמי למטה' : 'כשיימצא נגן מוטמע מתאים למשחק הוא יעלה כאן'}
             action={{label:'בדיקה חוזרת',onPress:retry}} />}
       <View pointerEvents="none" style={s.top}>
         {c ? <ChannelChip c={c} h={26} /> : <View />}
@@ -124,9 +125,9 @@ function LiveStage({ g, onPlaying, officialBusy, officialFailed, onRetryOfficial
       </View>
       {session && (live.waiting || live.retrying ?
         <View style={[StyleSheet.absoluteFill, {backgroundColor:'#000',justifyContent:'center'}]}>
-          <State compact mood="search" title={live.waiting ? 'מחפשים מקור חלופי' : 'מתחברים מחדש'} action={{ label: 'עצירה', onPress: live.stop }} />
+          <State compact showLogo={showVideoLogo(true)} mood="search" title={live.waiting ? 'מחפשים מקור חלופי' : 'מתחברים מחדש'} action={{ label: 'עצירה', onPress: live.stop }} />
         </View> :
-        <Player key={session.source.url} src={{live:session.source, close:live.stop}} onError={live.fail} />)}
+        <Player key={session.source.url} src={{live:session.source, close:live.stop}} liveMatch onError={live.fail} />)}
     </View>
     {session && !session.source.hls && size === 'in' ? <Press label="סגירת השידור" onPress={live.stop} style={s.official}><T size={12} color={C.blue}>סגירת השידור</T></Press> : null}
     {size === 'in' && current && choices.length > 1 ?
