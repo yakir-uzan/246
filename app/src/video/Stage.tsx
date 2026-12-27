@@ -29,7 +29,7 @@ export function Glow({ home, away, x = '78%', strength = 0.62 }: { home: string;
   );
 }
 /** One place for the picture: the broadcast while the game runs, the recap once it has ended. Official sources only. */
-export function Stage({ g }: { g: Game }) {
+export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => void }) {
   const live = isLive(g), done = isDone(g), c = gameChannels(g)[0];
   const off = /נדחה|בוטל|הופסק/.test(g.statusText ?? '');
   const video = useLive(isPre(g) || off ? null : ask.film(g));
@@ -40,6 +40,8 @@ export function Stage({ g }: { g: Game }) {
   const [, tick] = useState(0), pre = isPre(g);
   useEffect(() => { if (!pre) return; const t = setInterval(() => tick((n) => n + 1), 20_000); return () => clearInterval(t); }, [pre]);
   useEffect(() => { setTurn(null); setPause(false); setBlocked(false); return () => clearTimeout(later.current); }, [g.id, done]);
+  const playing = !!turn;
+  useEffect(() => { onPlaying?.(playing); }, [playing, onPlaying]);
   const play = (f: Film) => { clearTimeout(later.current); setPause(false); setBlocked(false); setTurn(begin(f)); };
   const stopped = (gone: boolean) => {
     const next = turn && after(turn, films, gone);

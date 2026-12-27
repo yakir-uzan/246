@@ -26,3 +26,5 @@ export function dayName(d: Date, today = new Date()): string {
   if (diff === -1) return 'אתמול';
   return `יום ${DAYS[d.getDay()]}, ${d.getDate()} ב${MONTHS[d.getMonth()]}`;
 }
+/** The full date of a game: the day, the date and the year. */
+export const dateLine = (iso: string) => { const d = new Date(iso); return `יום ${'אבגדהוש'[d.getDay()]}', ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };

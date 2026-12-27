@@ -3,31 +3,21 @@ import { StyleSheet, View } from 'react-native';
 import { ask } from '../api/asks';
 import type { Game } from '../api/types';
 import { useLive } from '../api/useLive';
-import { gameChannels } from '../data/channels';
-import { BASKETBALL, clock, FOOTBALL, isDone, isPre, points, shortDay } from '../lib/game';
-import { Box, Face, Line, Press, Tabs } from '../ui/kit';
-import { State } from '../ui/State';
+import { BASKETBALL, isDone, points } from '../lib/game';
+import { Box, Face, Press, Tabs } from '../ui/kit';
 import { GameRow, openPlayer, openTeam } from '../ui/games';
 import { Fold, Swap } from '../ui/motion';
 import { T } from '../ui/T';
 import { C, ltr } from '../ui/theme';
 import { Events } from './Events';
+import { Info, Referee, TablePeek, Votes } from './Cards';
+import { StatsPeek } from './Stats';
 import { useMatch } from './shared';
 
-export function Details() {
-  const { g } = useMatch();
-  const venue = g.venue, ref = g.officials?.[0], ch = gameChannels(g);
+export function Details({ go }: { go: (tab: 'stats' | 'table') => void }) {
   return (
     <>
-      <Quarters /><Events /><KeyPlayers /><NextGames /><NetTime />
-      <Box title="פרטי המשחק">
-        <Line label="מועד" value={ltr(`${shortDay(g.startTime)}, ${clock(g.startTime)}`)} />
-        {ch.length ? <Line label="ערוץ" value={ch.map((c) => c.name).join(', ')} /> : null}
-        {venue?.name ? <Line label={g.sportId === FOOTBALL ? 'אצטדיון' : 'אולם'} value={venue.name} /> : null}
-        {ref ? <Line label="שופט" value={ref.name} /> : null}
-        {venue?.attendance && !isPre(g) ? <Line label="קהל" value={ltr(venue.attendance.toLocaleString('en'))} /> : null}
-      </Box>
-      {isPre(g) && !ch.length && !venue?.name ? <State mood="soon" title="פרטים נוספים יופיעו לקראת המשחק" /> : null}
+      <Quarters /><Events /><KeyPlayers /><StatsPeek more={() => go('stats')} /><TablePeek more={() => go('table')} /><Votes /><NextGames /><NetTime /><Referee /><Info />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ask } from '../api/asks';
 import { useLive } from '../api/useLive';
@@ -13,17 +13,18 @@ import { C, ltr } from './theme';
 
 export const useStandings = (id: number | null) => useLive(id ? ask.standings(id) : null);
 
-function Rows({ rows, basket, mark, dest }: { rows: StandingRow[]; basket: boolean; mark: number[]; dest: Map<number, string> }) {
-  const cols = basket ? ['מש׳', 'נצ׳', 'הפ׳', '%'] : ['מש׳', 'שערים', 'הפרש', 'נק׳'];
+/** score: the running score beside each of the two teams of a game. */
+export function Rows({ rows, basket, mark = [], dest, score }: { rows: StandingRow[]; basket: boolean; mark?: number[]; dest?: Map<number, string>; score?: (team: number) => ReactNode }) {
+  const cols = basket ? ['מש׳', 'נצ׳', 'הפ׳', '%'] : ['מש׳', 'ז:ח', 'יחס', 'נק׳'];
   return (
     <View>
       <View style={[s.tr, { minHeight: 32, borderTopWidth: 0 }]}><T size={10.5} color={C.dim} style={s.name}>קבוצה</T>{cols.map((c, i) => <T key={c} size={10.5} color={C.dim} center style={i === 1 ? s.wide : s.num}>{c}</T>)}</View>
-      {rows.map((r, i) => (
-        <Press key={r.competitor.id} onPress={() => openTeam(r.competitor.id)} label={`${i + 1}, ${r.competitor.name}`} style={[s.tr, mark.includes(r.competitor.id) && { backgroundColor: C.mark }]}>
-          <View style={[s.bar, { backgroundColor: dest.get(r.destinationNum ?? -1) ?? 'transparent' }]} />
-          <T size={11} color={C.dim} center style={{ width: 24 }}>{i + 1}</T><Crest id={r.competitor.id} size={22} />
-          <T size={12} lh={14} style={{ flex: 1 }}>{r.competitor.name}</T>
-          {(basket ? [r.gamePlayed, r.gamesWon, r.gamesLost, Math.round(Number(r.pct ?? 0) * 100)] : [r.gamePlayed, `${r.for}-${r.against}`, r.ratio, r.points]).map((v, j) => (
+      {rows.map((r) => (
+        <Press key={r.competitor.id} onPress={() => openTeam(r.competitor.id)} label={`${r.position}, ${r.competitor.name}`} style={[s.tr, mark.includes(r.competitor.id) && { backgroundColor: C.mark }]}>
+          <View style={[s.bar, { backgroundColor: dest?.get(r.destinationNum ?? -1) ?? 'transparent' }]} />
+          <View style={{ width: 24, alignItems: 'center' }}>{r.trend ? <View style={[s.trend, r.trend > 0 ? s.rose : s.fell]} /> : null}<T size={11} color={C.dim} center>{r.position}</T></View><Crest id={r.competitor.id} size={22} />
+          <T size={12} lh={14} style={{ flex: 1 }}>{r.competitor.name}</T>{score?.(r.competitor.id)}
+          {(basket ? [r.gamePlayed, r.gamesWon, r.gamesLost, Math.round(Number(r.pct ?? 0) * 100)] : [r.gamePlayed, `${r.against}:${r.for}`, r.ratio, r.points]).map((v, j) => (
             <T key={j} size={12} w={j === 3 ? 700 : 400} center style={j === 1 ? s.wide : s.num}>{ltr(v)}</T>
           ))}
         </Press>
@@ -56,6 +57,7 @@ export function LeagueTable({ id, sport, mark }: { id: number; sport: number; ma
 const s = StyleSheet.create({
   tr: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingEnd: 8, borderTopWidth: 1, borderColor: C.line },
   name: { flex: 1, paddingStart: 34 }, num: { width: 34 }, wide: { width: 48 },
+  trend: { width: 0, height: 0, borderStartWidth: 4, borderEndWidth: 4, borderStartColor: 'transparent', borderEndColor: 'transparent' }, rose: { borderBottomWidth: 6, borderBottomColor: C.green }, fell: { borderTopWidth: 6, borderTopColor: C.red },
   bar: { width: 3, alignSelf: 'stretch' }, keys: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, padding: 12, borderTopWidth: 1, borderColor: C.line },
   key: { flexDirection: 'row', alignItems: 'center', gap: 6 }, dot: { width: 9, height: 9, borderRadius: 5 },
   stages: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 8 }, stage: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },

@@ -37,6 +37,8 @@ export function Box({ title, dim, children, style }: { title?: string; /** A qui
 export const Line = ({ label, value, onPress, plain }: { label: string; /** A bright label. */ plain?: boolean; value: ReactNode; onPress?: () => void }) => (
   <Press onPress={onPress} style={s.kv}><T color={plain ? C.text : C.dim}>{label}</T>{typeof value === 'string' ? <T style={{ flexShrink: 1 }}>{value}</T> : value}</Press>
 );
+/** The bottom of a card that shows only the start of something. */
+export const More = ({ t = 'עוד', onPress }: { t?: string; onPress: () => void }) => <Press onPress={onPress} label={t} style={s.more}><T size={12} color={C.dim} center>{t}</T></Press>;
 /** A thin line between things that stand side by side. */
 export const Cut = () => <View style={s.cut} />;
 /** Up to three numbers side by side, each with its name and a small line under it. */
@@ -76,13 +78,13 @@ export const Segment = ({ items, value, onChange }: { items: string[]; value: nu
 );
 
 /* ---------- heads ---------- */
-export function PageHead({ title, sub, right, onTitle }: { title: string; sub?: string; right?: ReactNode; onTitle?: () => void }) {
+export function PageHead({ title, sub, right, onTitle, center }: { title: string; sub?: string; right?: ReactNode; onTitle?: () => void; /** Stands where the title would. */ center?: ReactNode }) {
   // Both sides take the width of the wider one, so the title stands in the middle of the screen.
   const [side, setSide] = useState(48);
   return (
     <View style={s.ph}>
       <View style={{ width: side, alignItems: 'flex-start' }}><View onLayout={(e) => setSide(Math.max(48, Math.ceil(e.nativeEvent.layout.width)))} style={{ minWidth: 48, alignItems: 'center' }}>{right}</View></View>
-      <Press onPress={onTitle} role="link" label={onTitle ? title : undefined} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T size={sub ? 12.5 : 15} lh={sub ? 16 : 20} w={sub ? 400 : 500} center numberOfLines={1}>{title}</T>{sub ? <T size={11} lh={15} color={C.dim} center numberOfLines={1}>{sub}</T> : null}</Press>
+      {center ? <View style={{ flex: 1, alignItems: 'center' }}>{center}</View> : <Press onPress={onTitle} role="link" label={onTitle ? title : undefined} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><T size={sub ? 12.5 : 15} lh={sub ? 16 : 20} w={sub ? 400 : 500} center numberOfLines={1}>{title}</T>{sub ? <T size={11} lh={15} color={C.dim} center numberOfLines={1}>{sub}</T> : null}</Press>}
       <View style={{ width: side, alignItems: 'flex-end' }}><IconButton label="חזרה" onPress={goBack}><Back size={24} sw={2.2} /></IconButton></View>
     </View>
   );
@@ -101,5 +103,6 @@ export const s = StyleSheet.create({
   pill: { top: 10, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: C.blue }, down: { opacity: 0.55 }, sunk: { opacity: 0.55, transform: [{ scale: 0.92 }] },
   seg: { marginTop: 12, marginBottom: 4, marginHorizontal: 30, backgroundColor: C.inset, borderRadius: 22, padding: 2 }, segOn: { top: 0, bottom: 0, borderRadius: 20, backgroundColor: C.blue },
   segB: { minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  more: { minHeight: 44, justifyContent: 'center', borderTopWidth: 1, borderColor: C.line },
   ph: { flexDirection: 'row', alignItems: 'center', height: 56, paddingHorizontal: 4 },
 });
