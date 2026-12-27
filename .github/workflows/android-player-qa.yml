@@ -1,0 +1,118 @@
+name: Generic playback engine QA (isolated)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['qa/playback-engine-smoke']
+jobs:
+  player:
+    # Deliberately single runner and candidate checkout; never deploys.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: qa-gradle-${{ runner.os }}-${{ hashFiles('app/package-lock.json', 'app/app.json') }}
+          restore-keys: qa-gradle-${{ runner.os }}-
+      - name: Build QA APK with test-only route, without EAS
+        working-directory: app
+        run: |
+          set -euxo pipefail
+          cp ../qa/qa-player.tsx app/qa-player.tsx
+          # Runner-only root: no deep-link routing, splash overlay or external discovery.
+          cp ../qa/qa-layout.tsx app/_layout.tsx
+          # QA never reads private Firebase config or contacts Expo's production update service.
+          mv app.config.js app.config.js.qa-disabled
+          node -e "const fs=require('fs');const p='app.json';const j=JSON.parse(fs.readFileSync(p));j.expo.updates.enabled=false;j.expo.plugins=j.expo.plugins.filter(p=>p!=='@react-native-google-signin/google-signin');fs.writeFileSync(p,JSON.stringify(j,null,2))"
+          npm ci --no-audit --no-fund
+          npx expo prebuild --platform android --clean --no-install
+          python3 -c 'import pathlib,re;p=pathlib.Path("android/app/src/main/AndroidManifest.xml");s=p.read_text();s=re.sub(r" android:usesCleartextTraffic=\"[^\"]*\"", "",s);p.write_text(s.replace("<application ", "<application android:usesCleartextTraffic=\"true\" ",1))'
+          cd android
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --build-cache --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qa-player-apk
+          path: app/android/app/build/outputs/apk/release/*.apk
+          retention-days: 3
+          if-no-files-found: error
+      - name: Install emulator and test dependencies
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg python3-pil python3-numpy
+          printf 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"\n' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SM" ]; then SM="$(find "$SDK/cmdline-tools" -name sdkmanager | head -1)"; fi
+          "$SM" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          AM="$(dirname "$SM")/avdmanager"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$AM" create avd -n playerqa -k "system-images;android-35;google_apis;x86_64" --force
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK/emulator" >> "$GITHUB_PATH"
+      - name: Boot one emulator, observe real audio and video
+        run: |
+          set -euxo pipefail
+          mkdir -p qa-results fixture
+          # AEMU QEMU WAV renderer records mixed guest output directly, bypassing PA.
+          # https://android.googlesource.com/platform/external/qemu/+/refs/heads/emu-prebuilts/audio/audio.c
+          # Silent microphone fixture is separate from output; it cannot create a 1kHz pass.
+          ffmpeg -hide_banner -loglevel error -f lavfi -i anullsrc=r=44100:cl=stereo -t 1 -c:a pcm_s16le /tmp/qa-input-silence.wav
+          export QEMU_AUDIO_DRV=wav QEMU_WAV_PATH="$PWD/qa-results/audio.wav" QEMU_WAV_IN_PATH=/tmp/qa-input-silence.wav
+          emulator -avd playerqa -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect >qa-results/emulator.log 2>&1 &
+          EMULATOR_PID=$!
+          trap 'adb logcat -d >qa-results/logcat.txt || true; adb exec-out screencap -p >qa-results/final-screen.png || true; adb shell uiautomator dump /sdcard/qa-failure.xml || true; adb pull /sdcard/qa-failure.xml qa-results/final-ui.xml || true; adb shell dumpsys activity activities >qa-results/activities.txt || true; adb shell dumpsys audio >qa-results/android-audio.txt || true; adb shell dumpsys media.audio_flinger >qa-results/audio-flinger.txt || true; adb emu kill || true' EXIT
+          timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+          adb shell cmd media_session volume --stream 3 --set 10 || true
+          adb install -r -g "$(find app/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
+          # Original moving colour test pattern and 1000 Hz diagnostic tone, no third-party content.
+          ffmpeg -hide_banner -loglevel warning -re -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=1000:sample_rate=48000 -t 240 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 128k -hls_time 2 -hls_list_size 8 -hls_flags delete_segments+omit_endlist fixture/live.m3u8 >qa-results/fixture.log 2>&1 &
+          python3 -m http.server 8765 --directory fixture >qa-results/http.log 2>&1 &
+          sleep 10
+          set +e
+          /usr/bin/python3 qa/player-check.py
+          PLAYER=$?
+          set -e
+          # Capture diagnostics while device is alive, then stop normally so WAV renderer
+          # finalizes RIFF lengths and flushes mixed PCM (AOSP wav_fini_out).
+          adb logcat -d >qa-results/logcat.txt || true
+          adb exec-out screencap -p >qa-results/final-screen.png || true
+          adb shell uiautomator dump /sdcard/qa-failure.xml || true
+          adb pull /sdcard/qa-failure.xml qa-results/final-ui.xml || true
+          adb shell dumpsys activity activities >qa-results/activities.txt || true
+          adb shell dumpsys audio >qa-results/android-audio.txt || true
+          adb shell dumpsys media.audio_flinger >qa-results/audio-flinger.txt || true
+          adb emu kill || true
+          wait "$EMULATOR_PID" || true
+          sleep 2
+          trap - EXIT
+          if grep -Ei "Could not init .wav. audio driver|Unknown audio driver .wav.|Using timer based audio emulation|Failed to open wave file" qa-results/emulator.log; then echo "::error::QEMU direct WAV backend failed"; exit 1; fi
+          test -s qa-results/audio.wav || { echo "::error::QEMU WAV backend produced no capture"; exit 1; }
+          ls -l qa-results/audio.wav
+          ffprobe -v error -show_streams -show_format qa-results/audio.wav >qa-results/audio-format.txt
+          # Verify known tone really reached host audio sink, not just a selected track.
+          /usr/bin/python3 -c "import wave,numpy as np;f=wave.open('qa-results/audio.wav');assert f.getsampwidth()==2; r=f.getframerate();x=np.frombuffer(f.readframes(f.getnframes()),dtype=np.int16).reshape(-1,f.getnchannels())[:,0].astype(float); chunks=[x[i:i+r] for i in range(0,len(x)-r,r)];good=sum(np.sqrt(np.mean(z*z))>100 and abs(np.argmax(abs(np.fft.rfft(z)))-1000)<5 for z in chunks); print('one-second blocks with actual 1kHz audio:',good);assert good>=20,good"
+          test "$PLAYER" -eq 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: player-qa-evidence
+          path: qa-results/
+          retention-days: 3
