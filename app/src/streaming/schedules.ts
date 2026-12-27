@@ -1,3 +1,4 @@
+import { allowedFeed } from './hls.ts';
 import type { Game } from '../api/types';
 import { clean, names } from '../video/pick.ts';
 
@@ -10,7 +11,7 @@ export const pages = [
   't.me/s/deellsport', 't.me/s/UltrasTVIL', 'site06.superabbit77.my', '912acsss8af382.siiir.online',
 ] as const;
 export type Page = typeof pages[number];
-type Listing = { sport: number; home: string; away: string; day?: string; at?: number; post?: string; path?: string };
+type Listing = { feed?: string; sport: number; home: string; away: string; day?: string; at?: number; post?: string; path?: string };
 export type Schedule = { page: Page; entries: Listing[]; state: 'list' | 'channels' | 'unknown' | 'offline' | 'mirror' };
 const plain = (text = '') => text.replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '״').replace(/&#(?:39|8217);/g, "'").trim().slice(0, 220);
 const wrong = /women|youth|feminin|נערות|נערים|נוער|נשים|kadın|bayan|\bu[- ]?\d\d\b|e-sport|espor|virtual|simulated/i;
@@ -22,13 +23,15 @@ export function parseSchedule(page: Page, html: string): Schedule {
     const rows = html.split('class="single-match ', 1801).slice(1);
     recognized = rows.length > 0;
     for (const row of rows) {
+      const tag = row.split('>', 1)[0] ?? '';
+      const feed = tag.match(/\sdata-stream="([^"]{1,180})"/)?.[1];
       const kind = row.match(/data-matchtype="(Futbol|Basketbol)"/)?.[1];
       const day = row.match(/data-seolink="[^"]*-(\d{4}-\d\d-\d\d)"/)?.[1];
       const home = plain(row.match(/class="home">([^<]+)/)?.[1]);
       const away = plain(row.match(/class="away">([^<]+)/)?.[1]);
       const event = row.match(/class="event">([^<]+)/)?.[1] ?? '';
       if (kind && day && home && away && !wrong.test([home, away, event].join(' ')))
-        entries.push({ sport: kind === 'Futbol' ? 1 : 2, home, away, day });
+        entries.push({ sport: kind === 'Futbol' ? 1 : 2, home, away, day, feed: feed && allowedFeed(page,feed) ? feed : undefined });
     }
   } else if (page === 'livetv.sx/enx/') {
     for (const m of html.matchAll(/alt="(Basketball|Football)(?:\. ([^"]{1,100}))?"[^>]{0,300}>\s*<\/td>\s*<td>\s*<a class="live" href="(\/enx\/eventinfo\/\d+_[a-z0-9_-]+\/)">([^<]{1,150}) &ndash;\s*([^<]{1,150})<\/a>/gi)) {
@@ -76,11 +79,11 @@ export function parseSchedule(page: Page, html: string): Schedule {
 }
 
 const aliases = (c: Game['homeCompetitor']) =>
-  names({ name: c.name, short: c.shortName, url: c.nameForURL }, false).map(clean)
+  [...names({ name: c.name, short: c.shortName, url: c.nameForURL }, false), c.nameForURL ?? ''].map(clean)
     .filter(n => n.trim().length >= 3 && (!c.nameForURL || !c.nameForURL.startsWith(n.trim() + '-')));
 
 // A listing is only a hint. It cannot enter the playback queue.
-function matched(game: Game, schedule: Schedule): Listing | undefined {
+export function matched(game: Game, schedule: Schedule): Listing | undefined {
   const start = Date.parse(game.startTime);
   if (/נדחה|בוטל|הופסק|postponed|cancelled|abandoned/i.test(game.statusText) ||
       wrong.test([game.competitionDisplayName, game.homeCompetitor.name, game.awayCompetitor.name].join(' ')) ||

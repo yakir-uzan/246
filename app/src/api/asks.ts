@@ -6,16 +6,17 @@ import { loadNews, type NewsItem } from '../news/news';
 import { filmOf, type Film } from '../video/film';
 import { api } from './client';
 import type { AthleteAnswer, Competition, Competitor, Game, GamesAnswer, SquadAnswer, Standing, StatsAnswer, TeamStat, TransferAnswer, TvNetwork } from './types';
-import { have, peek, type Ask } from './store';
+import { have, peek, savedAt, type Ask } from './store';
 
 export type By = 'competitors' | 'competitions';
 const MIN = 60_000, HOUR = 60 * MIN;
+const scheduleKey = 'public-schedules-v4';
 
 /** Every question the app asks. The screens and the loading ahead use the same ones, so what was loaded ahead is what a screen finds. */
 export const ask = {
-  schedules: () => ({ key: 'public-schedules-v3', get: readSchedules, every: 5 * MIN, fresh: 5 * MIN }),
+  schedules: () => ({ key: scheduleKey, get: readSchedules, every: 5 * MIN, fresh: 5 * MIN }),
   events: (g: Game, data: Schedule[]) => ({
-    key: `event-pages-${g.id}-${Date.parse(g.startTime)}-${g.homeCompetitor.id}-${g.awayCompetitor.id}`,
+    key: `event-pages-v4-${g.id}-${Date.parse(g.startTime)}-${g.homeCompetitor.id}-${g.awayCompetitor.id}-${savedAt(scheduleKey)}`,
     get: () => readEvents(g, data), every: 2 * MIN, fresh: MIN, honest: true,
   }),
   day: (d: Date): Ask<GamesAnswer> => ({ key: dayKey(d), get: () => api.day(d), every: dayEvery, fresh: isOld(d) ? HOUR / 2 : 15_000 }),
