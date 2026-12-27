@@ -67,9 +67,9 @@ export function Strip<K extends string>({ keys, value, render, mark, inset = 0, 
   });
   const inner = (
     <>
-      {base.current.map((k) => <Cell key={k} k={k} m={m} gap={gap} style={cell} spot={spot} drag={onOrder && base.current.indexOf(k) >= pin ? drag : undefined}>{render(k)}</Cell>)}
-      {/* rtl-ok: the mark is placed by measured, physical places */}
+      {/* First, so it lies under the words. rtl-ok: placed by measured, physical places */}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, LTR]}><Animated.View style={[s.mark, mark, sign]} /></View>
+      {base.current.map((k) => <Cell key={k} k={k} m={m} gap={gap} style={cell} spot={spot} drag={onOrder && base.current.indexOf(k) >= pin ? drag : undefined}>{render(k)}</Cell>)}
     </>
   );
   if (!scroll) return <View style={[s.row, row]}>{inner}</View>;

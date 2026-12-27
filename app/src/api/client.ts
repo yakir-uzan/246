@@ -1,4 +1,4 @@
-import type { AthleteAnswer, Competition, Competitor, Game, GamesAnswer, SearchAnswer, SquadAnswer, Standing, StatsAnswer, TeamStat, TransferAnswer } from './types';
+import type { AthleteAnswer, Competition, Competitor, Game, GamesAnswer, NewsAnswer, SearchAnswer, SquadAnswer, Standing, StatsAnswer, TeamStat, TransferAnswer } from './types';
 import { inHebrew } from './words';
 
 const HOST = 'https://webws.365scores.com';
@@ -34,6 +34,7 @@ export const api = {
   game: async (id: number) => (await get<{ game?: Game }>('game', `gameId=${id}`)).game ?? null,
   gameStats: async (id: number) => (await get<{ statistics?: TeamStat[] }>('game/stats', `games=${id}`)).statistics ?? [],
   trends: async (id: number) => (await get<{ trends?: { id: number; text: string }[] }>('trends', `games=${id}&topTrends=true`)).trends ?? [],
+  gameNews: (id: number) => get<NewsAnswer>('news', `games=${id}`),
   h2h: async (id: number) => (await get<{ game?: Game }>('games/h2h', `gameId=${id}`)).game ?? null,
   standings: async (id: number) => (await get<{ standings?: Standing[] }>('standings', `competitions=${id}`)).standings ?? [],
   athlete: (id: number) => get<AthleteAnswer>('athletes', `athletes=${id}&fullDetails=true`),
@@ -58,4 +59,5 @@ export const teamPic = (id: number) => `${IMG}/${MARK},d_Competitors:default.png
 export const leaguePic = (id: number, land?: number) => `${IMG}/${MARK}${land ? `,d_Countries:Round:${land}.png` : ''}/v5/Competitions/${id}`;
 /** A country's round flag. */
 export const flagPic = (id: number) => `${IMG}/${MARK}/v5/Countries/round/${id}`;
-export const facePic = (id: number) => `${IMG}/f_webp,w_200,h_200,c_thumb,g_face,q_auto:eco,d_Athletes:default.png/v5/Athletes/${id}`;
+/** Head and shoulders, so the shirt is seen. */
+export const facePic = (id: number) => `${IMG}/f_webp,w_200,h_200,c_thumb,g_face,z_0.65,q_auto:eco,d_Athletes:default.png/v5/Athletes/${id}`;

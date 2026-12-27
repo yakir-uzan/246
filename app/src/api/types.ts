@@ -26,13 +26,14 @@ export type Game = {
   id: number; sportId: number; competitionId: number; competitionDisplayName?: string; startTime: string; statusGroup: number; statusText: string;
   gameTime?: number; gameTimeDisplay?: string; preciseGameTime?: { minutes: number; seconds: number; autoProgress?: boolean }; roundNum?: number; roundName?: string; stageName?: string; homeCompetitor: Competitor; awayCompetitor: Competitor;
   hasTVNetworks?: boolean; tvNetworks?: TvNetwork[]; events?: GameEvent[]; stages?: Stage[]; members?: Member[]; hasStandings?: boolean; hasStats?: boolean; hasLineups?: boolean;
-  venue?: { name?: string; attendance?: number; capacity?: number }; officials?: (Named & { athleteId?: number })[]; hasTopTrends?: boolean; hasTrends?: boolean;
+  venue?: { name?: string; attendance?: number; capacity?: number }; officials?: (Named & { athleteId?: number })[]; hasTopTrends?: boolean; hasTrends?: boolean; hasNews?: boolean;
   promotedPredictions?: { predictions?: { title: string; totalVotes?: number; odds?: { options?: { num: number; vote?: { percentage?: number } }[] } ; options?: { num: number; vote?: { percentage?: number } }[] }[] };
   topPerformers?: { categories?: { name: string; homePlayer?: KeyPlayer; awayPlayer?: KeyPlayer }[] };
   chartEvents?: { events?: Shot[] }; actualPlayTime?: { actualTime?: { name: string; progress: number }; totalTime?: { name: string; progress: number } };
   h2hGames?: Game[]; aggregateText?: string; shortAggregateText?: string; winDescription?: string;
 };
 export type GamesAnswer = { games?: Game[]; competitions?: Competition[]; countries?: Country[]; paging?: { previousPage?: string; nextPage?: string } };
+export type NewsAnswer = { news?: { title: string; url: string; image?: string; publishDate: string; sourceId?: number }[]; newsSources?: Named[] };
 export type TeamStat = { id: number; name: string; categoryName?: string; categoryOrder?: number; order?: number; competitorId: number; value: string; markedTeam?: number; /** One of the few numbers shown first. */ isMajor?: boolean };
 export type StandingRow = {
   competitor: Competitor; gamePlayed: number; gamesWon: number; gamesLost: number; gamesEven: number; for: number; against: number; ratio: number; points: number;

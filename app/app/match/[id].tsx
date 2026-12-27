@@ -26,6 +26,7 @@ import { TabScroll } from '../../src/ui/TabScroll';
 import { T } from '../../src/ui/T';
 import { C, ltr } from '../../src/ui/theme';
 import { useSize } from '../../src/video/size';
+import { GameNews } from '../../src/match/GameNews';
 import { Tips } from '../../src/match/Cards';
 import { Glow, Stage } from '../../src/video/Stage';
 
@@ -36,27 +37,28 @@ export default function MatchScreen() {
   const n = Number(id), { top } = useSafeAreaInsets(), mine = usePicks(), big = useSize() !== 'in';
   const live = useLive(Number.isInteger(n) && n > 0 ? ask.game(n) : null);
   const [tab, setTab] = useState<Tab>('info'), [who, setWho] = useState<number | null>(null);
-  const [main, setMain] = useState<'game' | 'tips'>('game'), [playing, setPlaying] = useState(false);
+  const [main, setMain] = useState<'game' | 'news' | 'tips'>('game'), [playing, setPlaying] = useState(false);
   const g = live.data;
   useEffect(() => { if (g) void near.game(g); }, [g?.id]);
   const ctx = useMemo(() => (g ? makeCtx(g, pairColors(g.homeCompetitor.color, g.awayCompetitor.color), (p) => setWho(p ?? null)) : null), [g]);
   if (!g || !ctx) return <View style={{ flex: 1, paddingTop: top }}><PageHead title="משחק" />{live.failed || g === null ? <State down onRetry={() => void live.refresh()} /> : <State busy />}</View>;
   const ft = g.sportId === FOOTBALL, has = (g.homeCompetitor.lineups?.members?.length ?? 0) > 0, starred = mine.games.includes(g.id);
-  const tabs: { k: Tab; t: string; dot?: boolean }[] = [{ k: 'info', t: 'פרטים' }, ...(has ? [ft ? { k: 'line' as const, t: 'הרכבים' } : { k: 'box' as const, t: 'בוקס סקור' }] : []), ...(isPre(g) ? [] : [{ k: 'stats' as const, t: 'סטטיסטיקה' }]), ...(g.hasStandings ? [{ k: 'table' as const, t: 'טבלה', dot: isLive(g) }] : []), { k: 'h2h', t: 'מפגשים' }];
-  const now = tabs.some((t) => t.k === tab) ? tab : 'info', tips = main === 'tips' && !!(g.hasTopTrends || g.hasTrends);
-  const pages = (g.hasTopTrends || g.hasTrends) ? <Tabs size={13.5} onColor items={[{ k: 'game' as const, t: 'משחק' }, { k: 'tips' as const, t: 'המלצות' }]} value={main} onChange={setMain} /> : null;
-  const acts = <View style={{ flexDirection: 'row' }}><IconButton label="שיתוף" onPress={() => { void Share.share({ message: said(g) }).catch(() => {}); }}><ShareIcon size={23} sw={1.9} /></IconButton><IconButton label={starred ? 'הסרה מהמשחקים שלי' : 'הוספה למשחקים שלי'} selected={starred} onPress={() => { picks.game(g.id); void remind(g, !starred); }}>{starred ? <BellFull size={24} color={C.blue} /> : <Bell size={24} sw={1.9} />}</IconButton></View>;
+  const tabs: { k: Tab; t: string; dot?: boolean }[] = [{ k: 'info', t: 'פרטים' }, ...(has ? [ft ? { k: 'line' as const, t: 'הרכבים' } : { k: 'box' as const, t: 'בוקס סקור' }] : []), ...(isPre(g) ? [] : [{ k: 'stats' as const, t: 'סטטיסטיקה' }]), ...(g.hasStandings ? [{ k: 'table' as const, t: 'טבלה', dot: isLive(g) }] : []), { k: 'h2h', t: 'ראש בראש' }];
+  const now = tabs.some((t) => t.k === tab) ? tab : 'info', mains = [{ k: 'game' as const, t: 'משחק' }, ...(g.hasNews ? [{ k: 'news' as const, t: 'חדשות' }] : []), ...(g.hasTopTrends || g.hasTrends ? [{ k: 'tips' as const, t: 'המלצות' }] : [])];
+  const page = mains.some((x) => x.k === main) ? main : 'game', other = page !== 'game';
+  const pages = mains.length > 1 ? <Tabs size={15.5} items={mains} value={page} onChange={setMain} /> : null;
+  const acts = <View style={{ flexDirection: 'row' }}><IconButton label="שיתוף" onPress={() => { void Share.share({ message: said(g) }).catch(() => {}); }}><ShareIcon size={23} sw={1.9} /></IconButton><IconButton label={starred ? 'הסרה מהמשחקים שלי' : 'הוספה למשחקים שלי'} selected={starred} onPress={() => { picks.game(g.id); void remind(g, !starred); }}>{starred ? <BellFull size={24} /> : <Bell size={24} sw={1.9} />}</IconButton></View>;
   return (
     <MatchCtx.Provider value={ctx}>
-      <TabScroll full={big} stick={playing} tab={tips ? 'tips' : now} at={tips ? tabs.length : tabs.findIndex((x) => x.k === now)}
+      <TabScroll full={big} stick={playing} tab={other ? page : now} at={other ? tabs.length + mains.findIndex((x) => x.k === page) : tabs.findIndex((x) => x.k === now)}
           mini={playing ? undefined : <View><Glow home={teamHex(g.homeCompetitor.color)} away={teamHex(g.awayCompetitor.color)} x="42%" strength={0.4} />
             <PageHead title="" right={acts} center={<View style={s.mini}><Crest id={g.homeCompetitor.id} size={24} /><Score g={g} size={17} w={600} /><Crest id={g.awayCompetitor.id} size={24} /></View>} />{pages}</View>}
           head={<View><Glow home={teamHex(g.homeCompetitor.color)} away={teamHex(g.awayCompetitor.color)} x="42%" strength={0.4} />
             <PageHead onTitle={() => openLeague(g.competitionId)} title={(g.competitionDisplayName ?? '').replace(` - ${g.stageName}`, '')} sub={g.stageName ?? (g.roundNum ? `${g.roundName ?? 'מחזור'} ${g.roundNum}` : ' ')} right={acts} />
             <View style={s.head}><Side c={g.homeCompetitor} /><View style={s.mid}>{isLive(g) ? <LiveClock g={g} at={ask.game(n).key} /> : <T size={11.5} lh={16} color={C.dim}>{ltr(shortDay(g.startTime))}</T>}<Score g={g} size={27} w={600} />{isLive(g) ? null : <T size={11} color={C.dim}>{stateText(g) || 'טרם החל'}</T>}</View><Side c={g.awayCompetitor} /></View>
             {pages}
-          </View>} bar={<><Stage key={g.id} g={g} onPlaying={setPlaying} />{big || tips ? null : <Pills items={tabs} value={now} onChange={setTab} />}</>}>
-        {tips ? <Tips /> : now === 'info' ? <Details go={setTab} /> : now === 'line' ? <Lineups /> : now === 'box' ? <BoxScore /> : now === 'stats' ? <Stats /> : now === 'h2h' ? <Meetings />
+          </View>} bar={<><Stage key={g.id} g={g} onPlaying={setPlaying} />{big || other ? null : <Pills items={tabs} value={now} onChange={setTab} />}</>}>
+        {page === 'tips' ? <Tips /> : page === 'news' ? <GameNews /> : now === 'info' ? <Details go={setTab} /> : now === 'line' ? <Lineups /> : now === 'box' ? <BoxScore /> : now === 'stats' ? <Stats /> : now === 'h2h' ? <Meetings />
               : <Box><Press onPress={() => openLeague(g.competitionId)} style={s.toLeague}><T w={500}>{g.competitionDisplayName}</T><T size={11} color={C.blue}>לדף הליגה</T></Press><LeagueTable id={g.competitionId} sport={g.sportId} mark={[g.homeCompetitor.id, g.awayCompetitor.id]} /></Box>}
       </TabScroll>
       <PlayerSheet id={who} onClose={() => setWho(null)} />

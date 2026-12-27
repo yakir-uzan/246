@@ -18,7 +18,7 @@ export function found(answer: unknown): Found {
     if (!isObj(x)) return;
     for (const [k, v] of Object.entries(x)) {
       if (k === 'athleteId' && num(v)) out.faces.add(v);
-      else if (k === 'nationalityId' && num(v)) out.flags.add(v);
+      else if ((k === 'nationalityId' || k === 'nationalId') && num(v)) out.flags.add(v);
       else if ((k === 'image' || k === 'heatMap') && typeof v === 'string' && v.startsWith('https://')) out.urls.add(v);
       else if (typeof v === 'object' && v !== null) { for (const y of Array.isArray(v) ? v : [v]) one(k, y, leaders); walk(v, leaders || k === 'athletesStats'); }
     }

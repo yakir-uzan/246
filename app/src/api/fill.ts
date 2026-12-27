@@ -20,7 +20,7 @@ const job = <A,>(q: Ask<A>, age: number): Job => ({ q: q as Ask<unknown>, age })
 const rest = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /* ---------- pictures ---------- */
-const PICS = 'pics';
+const PICS = 'pics-2';
 let had: Set<string> | null = null;
 const waiting = new Set<string>();
 /** Pictures the service does not have; not asked for again until the next start. */
