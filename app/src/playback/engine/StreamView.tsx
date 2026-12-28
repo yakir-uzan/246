@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -10,6 +10,8 @@ import { Seek } from '../../video/Player';
 import { setSize, useSize } from '../../video/size';
 import type { EngineEvent, PlayerState, StreamSource } from '../types';
 
+export type Look = { at: number; wanted: boolean; waiting: boolean };
+export type Audio = { status: 'TRACK_PRESENT' | 'AUDIO_MISSING' | 'UNVERIFIABLE'; muted: boolean };
 /** How long a source may load without a first frame before it counts as failed. */
 export const FIRST_FRAME_MS = 20_000;
 const clock = (t: number) => { const s = Math.max(0, Math.floor(t)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -18,29 +20,65 @@ const clock = (t: number) => { const s = Math.max(0, Math.floor(t)); return `${M
  * The app's own engine for a licensed direct stream. One media session from the first frame to the last:
  * turning the phone or going full screen only changes the size of the view around it.
  */
-export function StreamView({ source, state, onEvent }: { source: StreamSource; state: PlayerState; onEvent: (e: EngineEvent) => void }) {
+export function StreamView({ source, state, onEvent, onLook, onAudio }: {
+  source: StreamSource; state: PlayerState; onEvent: (e: EngineEvent) => void;
+  /** How the player stands, once a second. */ onLook: (l: Look) => void;
+  /** What is known about the sound: only whether the stream carries it. Whether it is heard cannot be known from here. */ onAudio: (a: Audio) => void;
+}) {
   const player = useVideoPlayer({ uri: source.url, headers: source.headers, contentType: source.format }, (p) => { p.timeUpdateEventInterval = 1; p.play(); });
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
-  useEffect(() => { const sub = AppState.addEventListener('change', value => setForeground(value === 'active')); return () => sub.remove(); }, []);
+  // What the viewer asked for. The engine says "not playing" also while it waits for data, and that is not a pause.
+  const wanted = useRef(true), front = useRef(foreground);
+  front.current = foreground;
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', value => {
+      setForeground(value === 'active');
+      // The player library stops the film when the app goes to the back, and does not start it again by itself.
+      if (value === 'active' && wanted.current && player.status !== 'error') player.play();
+    });
+    return () => sub.remove();
+  }, [player]);
+  const ask = (on: boolean) => { wanted.current = on; if (on) player.play(); else { player.pause(); onEvent({ e: 'pause' }); } };
   const size = useSize(), [shown, setShown] = useState(true), [drag, setDrag] = useState<number | null>(null);
   const time = useEvent(player, 'timeUpdate', { currentTime: 0, currentLiveTimestamp: null, currentOffsetFromLive: null, bufferedPosition: 0 });
 
+  const looks = useRef(onLook), hears = useRef(onAudio);
+  looks.current = onLook; hears.current = onAudio;
   useEffect(() => {
+    const t = setInterval(() => looks.current({ at: player.currentTime, wanted: wanted.current && front.current, waiting: player.status === 'loading' }), 1000);
+    return () => clearInterval(t);
+  }, [player]);
+  useEffect(() => {
+    let settle: ReturnType<typeof setTimeout> | undefined, was = '';
+    const sound = () => {
+      const has = (player.availableAudioTracks ?? []).length > 0;
+      // Browsers do not list the tracks, so there an empty list says nothing.
+      const status = has ? 'TRACK_PRESENT' : Platform.OS === 'web' || player.status !== 'readyToPlay' ? 'UNVERIFIABLE' : 'AUDIO_MISSING';
+      if (status === was) return;
+      was = status; hears.current({ status, muted: player.muted });
+    };
     onEvent({ e: 'load' });
     const subs = [
       player.addListener('statusChange', ({ status, error }) => {
         if (status === 'loading') onEvent({ e: 'stall' });
-        else if (status === 'readyToPlay') onEvent({ e: 'resume' });
-        else if (status === 'error') onEvent({ e: 'error', error: error?.message ?? 'error', fatal: true });
+        else if (status === 'readyToPlay') { if (wanted.current) onEvent({ e: 'resume' }); sound(); }
+        else if (status === 'error') onEvent({ e: 'error', error: error?.message ?? 'error', code: 'PLAYER_ERROR', fatal: true });
       }),
-      player.addListener('playingChange', ({ isPlaying }) => onEvent(isPlaying ? { e: 'play' } : { e: 'pause' })),
-      player.addListener('playToEnd', () => onEvent({ e: 'end' })),
+      player.addListener('playingChange', ({ isPlaying }) => {
+        clearTimeout(settle);
+        if (isPlaying) { wanted.current = true; onEvent({ e: 'play' }); return; }
+        if (!wanted.current || !front.current) return;
+        // Still ready and yet not running: the phone itself stopped it, for a call or because the headphones came out.
+        settle = setTimeout(() => { if (wanted.current && front.current && !player.playing && player.status === 'readyToPlay') { wanted.current = false; onEvent({ e: 'pause' }); } }, 400);
+      }),
+      player.addListener('playToEnd', () => { clearTimeout(settle); onEvent(source.live ? { e: 'error', error: 'a live stream reported its end', code: 'STREAM_DISCONNECTED', fatal: true } : { e: 'end' }); }),
+      player.addListener('availableAudioTracksChange', () => sound()),
     ];
     // An error that came before we listened still counts.
-    if (player.status === 'error') onEvent({ e: 'error', error: 'error', fatal: true });
+    if (player.status === 'error') onEvent({ e: 'error', error: 'error', code: 'PLAYER_ERROR', fatal: true });
     // Once the view is there, start: on the web a start asked before it was mounted is lost.
     else player.play();
-    return () => subs.forEach((x) => x.remove());
+    return () => { clearTimeout(settle); subs.forEach((x) => x.remove()); };
     // onEvent is stable for the life of one source (PlaybackView keys this view by source).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player]);
@@ -53,7 +91,7 @@ export function StreamView({ source, state, onEvent }: { source: StreamSource; s
   // No picture at all for this long is a real failure, even if the engine never says so.
   useEffect(() => {
     if (state.s !== 'loading' || !foreground) return;
-    const t = setTimeout(() => onEvent({ e: 'error', error: 'no picture', fatal: true }), FIRST_FRAME_MS);
+    const t = setTimeout(() => onEvent({ e: 'error', error: 'no picture', code: player.currentTime > 1 ? 'VIDEO_MISSING' : 'NO_START', fatal: true }), FIRST_FRAME_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.s, foreground]);
@@ -68,7 +106,7 @@ export function StreamView({ source, state, onEvent }: { source: StreamSource; s
       <Pressable accessible={!shown} accessibilityRole="button" accessibilityLabel="הצגת הכפתורים" onPress={() => setShown(!shown)} style={StyleSheet.absoluteFill}>
         {shown ? <View style={s.over} pointerEvents="box-none">
           <View style={s.center} pointerEvents="box-none">
-            {busy ? null : <Press label={on ? 'השהיה' : 'ניגון'} onPress={() => (on ? player.pause() : player.play())} style={s.big}>{on ? <Pause size={28} color="#000" /> : <Play size={28} color="#000" />}</Press>}
+            {busy ? null : <Press label={on ? 'השהיה' : 'ניגון'} onPress={() => ask(!on)} style={s.big}>{on ? <Pause size={28} color="#000" /> : <Play size={28} color="#000" />}</Press>}
           </View>
           <View style={[s.foot, LTR]}>
             <IconButton label={big ? 'הקטנה' : 'הגדלה למסך מלא'} onPress={() => setSize(big ? 'in' : 'full')}>{big ? <Small size={22} /> : <Full size={22} />}</IconButton>

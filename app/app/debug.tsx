@@ -1,0 +1,77 @@
+import { useEffect, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import Constants from 'expo-constants';
+import * as Clipboard from 'expo-clipboard';
+import * as Updates from 'expo-updates';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { googleHere, signIn, useAccount } from '../src/account/google';
+import { isFault, sayFault } from '../src/playback/fault';
+import { joined, report, summary } from '../src/trace/report';
+import { linesOf, reach, type Reach, type ServerLine } from '../src/trace/server';
+import { sendNow, useTrace, wipe } from '../src/trace/trace';
+import { Card, Line, PageHead, Pills, Press } from '../src/ui/kit';
+import { State } from '../src/ui/State';
+import { T } from '../src/ui/T';
+import { C, ltr, LTR } from '../src/ui/theme';
+
+const FOUND: Record<string, string> = { STREAM_FOUND: 'נמצא שידור', STREAM_NOT_AVAILABLE: 'אין שידור', DISCOVERY_FAILED: 'החיפוש נכשל', UNKNOWN: 'לא ידוע' };
+const STATE: Record<string, string> = { NOT_STARTED: 'לא התחיל', IDLE: 'לפני טעינה', LOADING: 'נטען', PLAYING: 'מנגן', PAUSED: 'מושהה', BUFFERING: 'ממתין לנתונים', FAILED: 'נכשל', UNAVAILABLE: 'לא זמין', CLOSED: 'נסגר' };
+const PICTURE: Record<string, string> = { VERIFIED: 'אומתה', STARTED: 'התחילה', UNVERIFIABLE: 'מתנגן, אי אפשר לאמת', NONE: 'לא הייתה' };
+const SOUND: Record<string, string> = { TRACK_PRESENT: 'יש ערוץ קול', AUDIO_MISSING: 'אין ערוץ קול', UNVERIFIABLE: 'אי אפשר לאמת' };
+const REACH: Record<Reach, string> = { on: 'מחובר', signin: 'צריך להתחבר עם גוגל', down: 'לא עונה' };
+const MODE: Record<string, string> = { NATIVE: 'נגן של האפליקציה', EMBED: 'נגן רשמי מוטמע' };
+const time = (t: number) => new Date(t).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const long = (ms: number) => { const n = Math.round(ms / 1000); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
+const why = (code: string) => (isFault(code) ? sayFault(code) : code === 'APP_GONE' ? 'האפליקציה נסגרה באמצע' : code || 'אין');
+
+/** What happened in each attempt to watch, from the phone's log and the server's, joined by one id. */
+export default function Debug() {
+  const { top, bottom } = useSafeAreaInsets(), { attempts, waiting, reached } = useTrace(), me = useAccount();
+  const [cid, setCid] = useState<string>(), [lines, setLines] = useState<{ cid: string; list: ServerLine[] }>(), [seen, setSeen] = useState<Reach>(), [copied, setCopied] = useState(false);
+  const a = attempts.find((x) => x.cid === cid) ?? attempts[0], id = a?.cid;
+  useEffect(() => { void reach().then(setSeen); sendNow(); }, [me.email]);
+  useEffect(() => { setCopied(false); if (id) void linesOf(id).then((list) => setLines({ cid: id, list })); }, [id, waiting]);
+  const server = reached ?? seen, list = a && lines?.cid === a.cid ? lines.list : [], sum = a ? summary(a) : null;
+  const copy = async () => {
+    if (!a) return;
+    const text = report(a, await linesOf(a.cid), { version: Constants.expoConfig?.version ?? '', update: Updates.updateId ?? 'none', system: `${Platform.OS} ${String(Platform.Version ?? '')}`, server: server ?? 'unknown' });
+    setCopied(await Clipboard.setStringAsync(text).catch(() => false));
+  };
+  return (
+    <View style={[s.screen, { paddingTop: top }]}>
+      <PageHead title="אבחון השידורים" />
+      <ScrollView contentContainerStyle={{ paddingBottom: bottom + 24 }} showsVerticalScrollIndicator={false}>
+        <Card>
+          <Line plain label="השרת" value={server ? REACH[server] : 'בודקים'} onPress={server === 'signin' && googleHere() ? () => void signIn() : undefined} />
+          <Line plain label="ממתין לשליחה" value={ltr(String(waiting))} />
+        </Card>
+        {!a || !sum ? <State mood="empty" title="עוד אין ניסיונות צפייה" /> : <>
+          {attempts.length > 1 ? <Pills items={attempts.map((x) => ({ k: x.cid, t: time(x.from) }))} value={a.cid} onChange={setCid} /> : null}
+          <Card>
+            <Line plain label="משחק" value={a.match} />
+            <Line plain label="חיפוש" value={FOUND[sum.found] ?? sum.found} />
+            <Line plain label="ספק" value={sum.provider === 'external' ? 'מקור לא רשום' : sum.provider === 'official-embed' ? 'שידור רשמי' : sum.provider || 'אין'} />
+            <Line plain label="דרך הניגון" value={MODE[sum.mode] ?? 'אין'} />
+            <Line plain label="הנגן" value={STATE[sum.state] ?? sum.state} />
+            <Line plain label="תקלה אחרונה" value={why(sum.fault)} />
+            <Line plain label="התחברויות מחדש" value={ltr(String(sum.retries))} />
+            <Line plain label="מעברים בין מקורות" value={ltr(String(sum.moves))} />
+            <Line plain label="זמן צפייה" value={ltr(long(sum.watched))} />
+            <Line plain label="תמונה" value={PICTURE[sum.picture] ?? sum.picture} />
+            <Line plain label="קול" value={SOUND[sum.audio] ?? sum.audio} />
+          </Card>
+          <Press label="העתקת דוח מלא" onPress={() => void copy()} style={s.act}><T w={600}>{copied ? 'הדוח הועתק' : 'העתקת דוח מלא'}</T></Press>
+          <Card style={[s.log, LTR]}>
+            {joined(a, list).map((e, i) => <T key={i} size={10.5} lh={15} color={e.level === 'ERROR' ? C.red : e.level === 'WARN' ? '#ffc21a' : C.dim}>{ltr([time(e.at), e.side === 'server' ? 'server' : '', e.stage, e.status, e.code, e.provider, e.reason ?? e.message].filter(Boolean).join(' '))}</T>)}
+          </Card>
+          <Press label="ניקוי היומן" onPress={wipe} style={s.act}><T color={C.dim}>ניקוי היומן בטלפון</T></Press>
+        </>}
+      </ScrollView>
+    </View>
+  );
+}
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: C.bg },
+  act: { minHeight: 48, marginHorizontal: 12, marginVertical: 8, borderRadius: 24, backgroundColor: C.inset, alignItems: 'center', justifyContent: 'center' },
+  log: { padding: 12, gap: 4 },
+});

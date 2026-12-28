@@ -3,10 +3,12 @@ export type Tick = { k: 'tick'; t: number; d: number; on: boolean; ad: boolean; 
 /** The qualities the site has for this film, and the one that plays. */
 export type Quality = { k: 'quality'; list: string[]; at: number };
 /** gone: this film will not play here at all, so there is no use in trying it again. */
-export type Fault = { k: 'error'; gone?: boolean };
-export type Said = Tick | Quality | Fault;
+export type Fault = { k: 'error'; gone?: boolean; /** What YouTube's page knows about the reason. */ why?: string; /** YouTube's own error number. */ code?: number };
+/** How YouTube's player stands, about once a second: its documented state, the time, and whether it is muted. */
+export type Tube = { k: 'tube'; s: number; t: number; m: boolean };
+export type Said = Tick | Quality | Fault | Tube;
 export function heard(data: string): Said | null {
-  try { const m = JSON.parse(data) as Said; return m.k === 'tick' || m.k === 'error' || (m.k === 'quality' && Array.isArray(m.list)) ? m : null; } catch { return null; }
+  try { const m = JSON.parse(data) as Said; return m.k === 'tick' || m.k === 'error' || (m.k === 'tube' && typeof m.t === 'number') || (m.k === 'quality' && Array.isArray(m.list)) ? m : null; } catch { return null; }
 }
 const SAY = `var say=function(o){window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(JSON.stringify(o))};`;
 
@@ -62,5 +64,8 @@ var soon=setInterval(function(){if(!hid)clearInterval(soon);else if(moving(ad())
 /** YouTube asks an app to introduce itself with its own id as the page address. Used for official live broadcasts only. */
 export const ME = 'https://com.uystudio.app246';
 export const youtubePage = (id: string) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden;border:0}</style><div id="p"></div>
-<script>${SAY}var timer,bad=function(gone){clearTimeout(timer);say({k:'error',gone:!!gone})},arm=function(){clearTimeout(timer);timer=setTimeout(bad,20000)};arm();
-function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'${id}',width:'100%',height:'100%',playerVars:{playsinline:1,autoplay:1,rel:0,fs:0,hl:'he',origin:'${ME}'},events:{onReady:function(e){clearTimeout(timer);e.target.playVideo()},onStateChange:function(e){clearTimeout(timer);if(e.data===0)bad(true);else if(e.data===3)arm()},onError:function(e){bad(e.data!==5)}}})}</script><script src="https://www.youtube.com/iframe_api"></script>`;
+<script>${SAY}var timer,tube,at=-1,bad=function(gone,why,code){clearTimeout(timer);say({k:'error',gone:!!gone,why:why,code:code})},arm=function(why){clearTimeout(timer);timer=setTimeout(function(){
+// Waiting while nobody looks is not a failure: the count begins again when the page is seen.
+if(typeof document!=='undefined'&&document.hidden){arm(why);return}bad(false,why)},20000)};arm('NO_START');
+var tell=function(){try{var t=tube.getCurrentTime();say({k:'tube',s:at,t:typeof t==='number'?t:0,m:!!tube.isMuted()})}catch(e){}};
+function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'${id}',width:'100%',height:'100%',playerVars:{playsinline:1,autoplay:1,rel:0,fs:0,hl:'he',origin:'${ME}'},events:{onReady:function(e){clearTimeout(timer);tube=e.target;tube.playVideo();if(tube.getCurrentTime)setInterval(tell,1000)},onStateChange:function(e){clearTimeout(timer);at=e.data;if(e.data===0)bad(true,'STREAM_ENDED');else if(e.data===3)arm('BUFFERING_TIMEOUT')},onError:function(e){bad(e.data!==5,undefined,e.data)}}})}</script><script src="https://www.youtube.com/iframe_api"></script>`;

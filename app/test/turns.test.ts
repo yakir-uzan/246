@@ -25,7 +25,7 @@ test('the broadcast page tells of a long wait, an end and a refusal, and not of 
   on.onStateChange({ data: 2 }); assert.equal(timer, undefined);
   on.onStateChange({ data: 3 }); timer!();
   on.onStateChange({ data: 0 }); on.onError({ data: 150 });
-  assert.deepEqual(said, [{ k: 'error', gone: false }, { k: 'error', gone: true }, { k: 'error', gone: true }]);
+  assert.deepEqual(said, [{ k: 'error', gone: false, why: 'BUFFERING_TIMEOUT' }, { k: 'error', gone: true, why: 'STREAM_ENDED' }, { k: 'error', gone: true, code: 150 }]);
 });
 
 

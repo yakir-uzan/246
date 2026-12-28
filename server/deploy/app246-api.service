@@ -1,0 +1,22 @@
+[Unit]
+Description=246 server (~/projects/app246 server/, runs from ~/apps/app246-server) — 127.0.0.1:3170
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/apps/app246-server
+EnvironmentFile=%h/.config/app246/server.env
+Environment=NODE_ENV=production
+ExecStart=%h/.local/bin/node --disable-warning=ExperimentalWarning --max-old-space-size=128 src/main.ts
+Restart=always
+RestartSec=3
+MemoryMax=256M
+CPUQuota=50%
+TasksMax=64
+NoNewPrivileges=yes
+UMask=0077
+LogRateLimitIntervalSec=60
+LogRateLimitBurst=200
+
+[Install]
+WantedBy=default.target

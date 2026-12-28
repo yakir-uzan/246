@@ -1,0 +1,22 @@
+
+# 246 — השרת של אפליקציית הספורט (~/projects/app246/server, שירות app246-api, פורט 3170, 28.12.2026).
+# נגיש רק דרך app246-api.pages.dev: בלי המפתח בכותרת x-edge-key השרת מחזיר 404 לכול.
+# <host> = המארח מהשורה ORIGIN בקובץ ההגדרות של השרת. הכתובת עצמה לא נשמרת במאגר הציבורי.
+<host> {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Robots-Tag "noindex"
+		-Server
+	}
+	request_body {
+		max_size 64KB
+	}
+	@api path /v1/* /health
+	handle @api {
+		reverse_proxy 127.0.0.1:3170
+	}
+	handle {
+		respond 404
+	}
+}

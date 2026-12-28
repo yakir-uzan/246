@@ -64,6 +64,11 @@ export async function signIn(): Promise<void> {
     await later();
   } catch { set({ problem: 'לא הצליח' }); } finally { set({ busy: false }); }
 }
+/** Google's short-lived proof of who is signed in, for the app's own server. Never stored or logged. */
+export async function idToken(): Promise<string | null> {
+  if (!googleHere()) return null;
+  try { const r = await lib().signInSilently(); return r.type === 'success' ? r.data.idToken : null; } catch { return null; }
+}
 export async function signOut(): Promise<void> {
   await lib().signOut().catch(() => null);
   set({ email: '', problem: '' });
