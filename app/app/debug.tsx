@@ -19,7 +19,8 @@ const STATE: Record<string, string> = { NOT_STARTED: 'לא התחיל', IDLE: '�
 const PICTURE: Record<string, string> = { VERIFIED: 'אומתה', STARTED: 'התחילה', UNVERIFIABLE: 'מתנגן, אי אפשר לאמת', NONE: 'לא הייתה' };
 const SOUND: Record<string, string> = { TRACK_PRESENT: 'יש ערוץ קול', AUDIO_MISSING: 'אין ערוץ קול', UNVERIFIABLE: 'אי אפשר לאמת' };
 const REACH: Record<Reach, string> = { on: 'מחובר', signin: 'צריך להתחבר עם גוגל', down: 'לא עונה' };
-const MODE: Record<string, string> = { NATIVE: 'נגן של האפליקציה', EMBED: 'נגן רשמי מוטמע' };
+const MODE: Record<string, string> = { NATIVE: 'נגן של האפליקציה', EMBED: 'נגן רשמי מוטמע', SITE: 'נגן של אתר רשמי', PAGE: 'דף בתוך האפליקציה' };
+const FROM: Record<string, string> = { external: 'מקור לא רשום', 'official-embed': 'שידור רשמי', 'official-site': 'אתר רשמי', 'official-page': 'דף המשדר' };
 const time = (t: number) => new Date(t).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const long = (ms: number) => { const n = Math.round(ms / 1000); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 const why = (code: string) => (isFault(code) ? sayFault(code) : code === 'APP_GONE' ? 'האפליקציה נסגרה באמצע' : code || 'אין');
@@ -42,15 +43,15 @@ export default function Debug() {
       <PageHead title="אבחון השידורים" />
       <ScrollView contentContainerStyle={{ paddingBottom: bottom + 24 }} showsVerticalScrollIndicator={false}>
         <Card>
-          <Line plain label="השרת" value={server ? REACH[server] : 'בודקים'} onPress={server === 'signin' && googleHere() ? () => void signIn() : undefined} />
+          <Line plain label="השרת" value={server === 'signin' && !googleHere() ? 'רק באפליקציה המותקנת' : server ? REACH[server] : 'בודקים'} onPress={server === 'signin' && googleHere() ? () => void signIn() : undefined} />
           <Line plain label="ממתין לשליחה" value={ltr(String(waiting))} />
         </Card>
         {!a || !sum ? <State mood="empty" title="עוד אין ניסיונות צפייה" /> : <>
           {attempts.length > 1 ? <Pills items={attempts.map((x) => ({ k: x.cid, t: time(x.from) }))} value={a.cid} onChange={setCid} /> : null}
           <Card>
-            <Line plain label="משחק" value={a.match} />
+            <Line plain label="מה נפתח" value={a.match} />
             <Line plain label="חיפוש" value={FOUND[sum.found] ?? sum.found} />
-            <Line plain label="ספק" value={sum.provider === 'external' ? 'מקור לא רשום' : sum.provider === 'official-embed' ? 'שידור רשמי' : sum.provider || 'אין'} />
+            <Line plain label="ספק" value={FROM[sum.provider] ?? (sum.provider || 'אין')} />
             <Line plain label="דרך הניגון" value={MODE[sum.mode] ?? 'אין'} />
             <Line plain label="הנגן" value={STATE[sum.state] ?? sum.state} />
             <Line plain label="תקלה אחרונה" value={why(sum.fault)} />

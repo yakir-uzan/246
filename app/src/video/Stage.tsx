@@ -2,7 +2,7 @@ import { PlaybackView } from '../playback/engine/PlaybackView';
 import { useSources } from '../playback/useSources';
 import { useRetry } from '../playback/useRetry';
 import { sayFault, type Fault } from '../playback/fault';
-import { begin as beginTrace, end as endTrace, log, useWish } from '../trace/trace';
+import { begin as beginTrace, end as endTrace, follow, log, useWish, type Followed } from '../trace/trace';
 import { setWatching } from '../lib/autoUpdate';
 import { matchPlan } from '../playback/matchPlan';
 import type { Plan } from '../playback/select';
@@ -68,16 +68,32 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
   }, [films[0]?.page]);
   useEffect(() => { onPlaying?.(playing); }, [playing, onPlaying]);
   useEffect(() => { setWatching(playing); return () => setWatching(false); }, [playing]);
+  // The recap keeps its own player and its own rules; here it is only written down.
+  const name = `${g.homeCompetitor.name} - ${g.awayCompetitor.name}`, trace = useRef<Followed | null>(null);
+  const who = (f: Film) => 'site' in f.play ? { provider: 'official-site', adapter: 'site-page', mode: 'SITE' } : { provider: 'official-embed', adapter: 'youtube-embed', mode: 'EMBED' };
+  const shown = !live && playing && !!turn && !pause, run = turn ? `${turn.film.page} ${turn.tries}` : '';
+  useEffect(() => {
+    if (!shown || !turn) return;
+    trace.current ??= follow(g.id, name);
+    trace.current.opened(who(turn.film), turn.tries);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, run]);
+  const watching = !live && playing && !!turn;
+  useEffect(() => { if (watching) return () => { trace.current?.done('the recap was closed'); trace.current = null; }; }, [watching, g.id]);
   const play = (f: Film) => { clearTimeout(later.current); setPause(false); setBlocked(false); setTurn(begin(f)); };
-  const stopped = (gone: boolean) => {
-    const next = turn && after(turn, films, gone);
+  const stopped = (gone: boolean, code?: Fault, said?: string) => {
+    const next = turn && after(turn, films, gone), t = trace.current;
+    t?.failed(code, said);
+    if (!next) t?.gaveUp('no film is left to try');
+    else if (next.wait) t?.again(next.turn.tries, next.wait);
+    else t?.changed(who(next.turn.film));
     if (!next) { setTurn(null); setBlocked(true); return; }
     setTurn(next.turn); setPause(next.wait > 0);
     if (next.wait) later.current = setTimeout(() => setPause(false), next.wait);
   };
   const start = () => {
     if (live) { if (v && Platform.OS !== 'web') play(v); else void video.refresh(); return; }
-    if (v) { if (blocked || Platform.OS === 'web') router.push({ pathname: '/web', params: { url: v.page, label: v.owner } }); else play(v); }
+    if (v) { if (blocked || Platform.OS === 'web') router.push({ pathname: '/web', params: { url: v.page, label: v.owner, watch: String(g.id), match: name } }); else play(v); }
   };
   const old = Date.now() - new Date(g.startTime).getTime() > 2 * 864e5;
   const wait = off ? <State compact showLogo={showVideoLogo(live)} mood="empty" title={g.statusText} />
@@ -100,7 +116,9 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
       ) : wait}
       <View pointerEvents="none" style={s.top}>{c ? <ChannelChip c={c} h={26} /> : <View />}{live ? <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View> : null}</View>
       {!playing || !turn ? null : pause ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', justifyContent: 'center' }]}><State compact showLogo={showVideoLogo(live)} mood="search" title="מתחברים מחדש" /></View>
-        : <Player key={`${turn.film.page} ${turn.tries}`} src={turn.film.play} liveMatch={live} image={turn.film.image} onError={stopped} />}
+        : <Player key={`${turn.film.page} ${turn.tries}`} src={turn.film.play} liveMatch={live} image={turn.film.image} onError={stopped}
+          onSee={(x) => { if (typeof x === 'string') return; if (x.pic) trace.current?.picture(true); trace.current?.stand({ at: x.t, on: x.on, wait: x.wait, ad: x.ad }); }}
+          onReport={(r) => { if (r.s === 1) trace.current?.picture(false, 'the official player does not show its picture to the app'); trace.current?.stand({ at: r.t, on: r.s === 1, wait: r.s === 3 }, false); }} />}
     </View>
     {live && v && films.length > 1 && size === 'in' ? <Pills items={films.map((f) => ({ k: f.page, t: f.owner }))} value={v.page} onChange={(k) => { const f = films.find((x) => x.page === k); if (f) play(f); }} /> : null}
   </>);
@@ -166,7 +184,8 @@ function LiveStage({ g, live, film, onPlaying, officialBusy, officialFailed, onR
     if (final || !live) { again.cancel(); failed(final ? 'every source refused for good' : 'it broke after the match was over'); } else again.failed();
   };
   // A broadcast that may not be shown here still has a page of its own, opened inside the app.
-  const page = film?.page ? { url: film.page, label: film.owner } : official ? { url: official.url, label: official.name } : null;
+  const seen = { watch: String(g.id), match: name };
+  const page = film?.page ? { url: film.page, label: film.owner, ...seen } : official ? { url: official.url, label: official.name, ...seen } : null;
   const way = !live ? { label: 'סגירה', onPress: () => stop() }
     : broke?.final && page ? { label: 'לדף השידור', onPress: () => { stop('moved to the page of the broadcaster'); router.push({ pathname: '/web', params: page }); } }
     : { label: 'לנסות שוב', onPress: replay };
@@ -187,7 +206,7 @@ function LiveStage({ g, live, film, onPlaying, officialBusy, officialFailed, onR
       {broke ? <View style={[s.close, { top: size === 'in' ? 8 : pad.top + 8 }]}><IconButton label="סגירת השידור" onPress={() => stop()}><Close size={22} /></IconButton></View> : null}
       {focused && active ? <PlaybackView plan={active.plan} allowed={active.allowed} watched={watched} onClose={() => stop()} onState={again.watch} onGaveUp={gaveUp} /> : null}
     </View>
-    {size === 'in' && official ? <Press label={official.label} role="link" onPress={() => router.push({ pathname: '/web', params: { url: official.url, label: official.name } })} style={s.official}>
+    {size === 'in' && official ? <Press label={official.label} role="link" onPress={() => router.push({ pathname: '/web', params: { url: official.url, label: official.name, ...seen } })} style={s.official}>
       <T size={14} color={C.blue} w={600}>{official.label}</T><T size={11} color={C.dim}>{official.note}</T>
     </Press> : null}
     {size === 'in' && debug ? <Press label="אבחון השידור" onPress={() => router.push('/debug')} style={s.official}><T size={14} color={C.blue} w={600}>אבחון השידור</T></Press> : null}

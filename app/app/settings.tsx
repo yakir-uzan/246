@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { googleHere, signIn, signOut, useAccount } from '../src/account/google';
 import { startOver } from '../src/api/fill';
 import { alertsOn, setAlerts } from '../src/lib/alerts';
+import { TRIAL } from '../src/playback/trial';
 import { setWish, useWish } from '../src/trace/trace';
 import { Right } from '../src/ui/Icon';
 import { Card, PageHead, Press } from '../src/ui/kit';
@@ -40,6 +41,7 @@ export default function Settings() {
           <Row label="מצב אבחון" onPress={() => setWish({ debug: !wish.debug })} value={<Switch value={wish.debug} onValueChange={(debug) => setWish({ debug })} accessibilityLabel="מצב אבחון" trackColor={{ true: C.blue, false: C.inset }} thumbColor="#fff" />} />
           {wish.debug ? <Row label="אבחון השידורים" onPress={() => router.navigate('/debug')} value={<Right size={18} color={C.dim} />} /> : null}
           {wish.debug ? <Row label="יומן מפורט" onPress={() => setWish({ detail: !wish.detail })} value={<Switch value={wish.detail} onValueChange={(detail) => setWish({ detail })} accessibilityLabel="יומן מפורט" trackColor={{ true: C.blue, false: C.inset }} thumbColor="#fff" />} /> : null}
+          {TRIAL ? <Row label="בדיקת ניגון" onPress={() => router.navigate('/trial')} value={<Right size={18} color={C.dim} />} /> : null}
           <Row label="גרסה" value={Constants.expoConfig?.version ?? ''} />
         </Card>
         <View style={{ flex: 1 }} />

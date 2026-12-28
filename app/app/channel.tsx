@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { AppState, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useLocalSearchParams, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { T } from '../src/ui/T';
 import { State } from '../src/ui/State';
 import { Player } from '../src/video/Player';
 import { useSize } from '../src/video/size';
+import { follow, type Followed } from '../src/trace/trace';
 
 export default function ChannelScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,6 +31,19 @@ export default function ChannelScreen() {
     const timer = setTimeout(restart, delay);
     return () => clearTimeout(timer);
   }, [focused, active, delay, id]);
+  // Only written down: which place in the list, whether something was seen, and that it stopped. Never an address.
+  const trace = useRef<Followed | null>(null), name = c?.name ?? '';
+  useEffect(() => {
+    if (!focused || !name) return;
+    trace.current = follow(`channel-${id}`, name);
+    return () => { trace.current?.done('the channel was closed'); trace.current = null; };
+  }, [focused, id, name]);
+  useEffect(() => {
+    if (!focused || !active || !name) return;
+    if (source) trace.current?.opened({ provider: 'external', adapter: 'channel-page', mode: 'PAGE' }, index);
+    else if (delay !== null) trace.current?.again(attempt + 1, delay);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focused, active, index, attempt, name]);
   if (!c) return <State title="הערוץ לא נמצא" action={{label:'חזרה',onPress:goBack}} />;
 
   return <View style={{flex:1,backgroundColor:'#000',paddingTop:full ? 0 : top}}>
@@ -37,7 +51,8 @@ export default function ChannelScreen() {
     {source ? <View style={{height:full ? win.height : win.width * 9 / 16}}>
       {focused && active && <Player key={c.id + ':' + index + ':' + attempt}
         src={{live:{...source,name:c.name},close:goBack}}
-        onError={() => setIndex(index+1)} />}
+        onSee={x => { if (x === 'picture') trace.current?.picture(true); else if (x === 'surface') trace.current?.picture(false, 'the page is shown; what plays inside it cannot be checked from the app'); }}
+        onError={(_gone, code, said) => { trace.current?.failed(code, said); setIndex(index+1); }} />}
     </View> : <State mood="link" title="אין שידור זמין כרגע" note={delay ? 'ננסה שוב אוטומטית' : c.name}
       action={sources.length ? {label:'ניסיון חוזר',onPress:restart} : undefined} />}
     {!full && <Press label="אתר הערוץ" onPress={()=>router.push({pathname:'/web',params:{url:c.site,label:c.name}})} style={{padding:18}}>
