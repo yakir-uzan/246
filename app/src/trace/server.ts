@@ -53,3 +53,23 @@ export async function linesOf(cid: string): Promise<ServerLine[]> {
 export async function reach(): Promise<Reach> {
   try { const r = await asked('/v1/status'); return r === 'signin' ? r : r.ok ? 'on' : 'down'; } catch { return 'down'; }
 }
+
+const JSON_TYPE = { 'Content-Type': 'application/json' };
+/** Asks the server where this match is shown. The answer is checked by its reader, playback/answer.ts. */
+export async function resolve(match: object, avoid: string[], cid: string, sid: string): Promise<{ reach: Reach; data?: unknown }> {
+  try {
+    const r = await asked('/v1/resolve', { method: 'POST', headers: { ...JSON_TYPE, 'X-Correlation-Id': cid, 'X-Session-Id': sid }, body: JSON.stringify({ match, avoid }) });
+    return r === 'signin' ? { reach: r } : r.ok ? { reach: 'on', data: await r.json() } : { reach: 'down' };
+  } catch { return { reach: 'down' }; }
+}
+export type Outcome = { result: 'started' | 'verified' | 'failed'; code?: string; startMs?: number; watchedMs?: number };
+/** What became of a source, so that the next search knows. It is lost quietly when the server is away. */
+export async function outcome(id: string, o: Outcome, cid: string, sid: string): Promise<void> {
+  const whole = (n?: number) => n === undefined ? undefined : Math.max(0, Math.round(n));
+  try { await asked('/v1/outcome', { method: 'POST', headers: { ...JSON_TYPE, 'X-Correlation-Id': cid, 'X-Session-Id': sid }, body: JSON.stringify({ id, ...o, startMs: whole(o.startMs), watchedMs: whole(o.watchedMs) }) }); } catch { /* the broadcast does not depend on it */ }
+}
+/** How each provider on the server stands, for the debug screen. */
+export type ProviderState = { id: string; state: string; name?: string; version?: string; problem?: string; circuit: string; backInMs: number; mark: { score: number }; lastCode?: string; lastFinding?: string };
+export async function providers(): Promise<ProviderState[] | null> {
+  try { const r = await asked('/v1/providers'); return r !== 'signin' && r.ok ? ((await r.json()) as { providers?: ProviderState[] }).providers ?? [] : null; } catch { return null; }
+}

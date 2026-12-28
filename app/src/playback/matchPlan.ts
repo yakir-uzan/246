@@ -1,5 +1,5 @@
 import type { ContentId, PlaybackSource } from './types.ts';
-import { keyOf, type Plan } from './select.ts';
+import { type Plan } from './select.ts';
 import type { EventLink } from '../streaming/events.ts';
 
 type OfficialFilm = { play: { youtube: string } | { site: string }; more?: OfficialFilm[] };
@@ -20,8 +20,9 @@ export function matchPlan(content: ContentId, film: OfficialFilm | null | undefi
       return [{kind:'stream',provider:link.name,content,format:'hls',url:link.url,live:true}];
     } catch { return []; }
   });
-  const seen = new Set<string>();
-  const sources = [...official, ...existing, ...(registered?.sources ?? [])].filter(s =>
-    s.content.id === content.id && s.content.kind === content.kind && !seen.has(keyOf(s)) && seen.add(keyOf(s)));
+  // Official first, then the providers with a licence, then what the older search found. The same film from two of them is one.
+  const seen = new Set<string>(), media = (s: PlaybackSource) => s.kind === 'embed' ? `${s.player} ${s.id}` : s.url;
+  const sources = [...official, ...(registered?.sources ?? []), ...existing].filter(s =>
+    s.content.id === content.id && s.content.kind === content.kind && !seen.has(media(s)) && seen.add(media(s)));
   return { sources, info: registered?.info ?? [], ...(sources.length ? {} : { empty: registered?.empty ?? 'no-source' }) };
 }

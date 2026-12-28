@@ -11,9 +11,12 @@ export const START: Machine = { state: { s: 'idle' }, framed: false };
 export function step(m: Machine, ev: EngineEvent): Machine {
   const { state, framed } = m;
   if (state.s === 'unavailable' || state.s === 'failed') return m;
+  // An open page whose film has not shown a picture yet is still just an open page.
+  if (state.s === 'open' && (ev.e === 'play' || ev.e === 'resume' || ev.e === 'stall')) return m;
   switch (ev.e) {
     case 'load': return { state: { s: 'loading' }, framed: false };
     case 'first-frame': return { state: state.s === 'paused' ? state : { s: 'playing' }, framed: true };
+    case 'shown': return framed ? m : { state: { s: 'open' }, framed };
     case 'play': case 'resume': return { state: framed ? { s: 'playing' } : { s: 'loading' }, framed };
     case 'pause': return framed ? { state: { s: 'paused' }, framed } : m;
     case 'stall': return state.s === 'paused' ? m : { state: framed ? { s: 'buffering' } : { s: 'loading' }, framed };

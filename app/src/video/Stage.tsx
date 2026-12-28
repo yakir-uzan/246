@@ -1,11 +1,14 @@
-import { PlaybackView } from '../playback/engine/PlaybackView';
+import { PlaybackView, type Fate } from '../playback/engine/PlaybackView';
+import { useServerPlan } from '../playback/useServerPlan';
 import { useSources } from '../playback/useSources';
 import { useRetry } from '../playback/useRetry';
 import { sayFault, type Fault } from '../playback/fault';
-import { begin as beginTrace, end as endTrace, follow, log, useWish, type Followed } from '../trace/trace';
+import { outcome } from '../trace/server';
+import { begin as beginTrace, end as endTrace, follow, log, session, ticket, useWish, type Followed } from '../trace/trace';
 import { setWatching } from '../lib/autoUpdate';
 import { matchPlan } from '../playback/matchPlan';
-import type { Plan } from '../playback/select';
+import { fresh, join, type Plan } from '../playback/select';
+import type { PlaybackSource } from '../playback/types';
 import { useBroadcastCandidates } from '../streaming/useBroadcast';
 import { ScheduleButton } from '../streaming/ScheduleButton';
 import { officialSource } from '../streaming/official';
@@ -126,17 +129,20 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
 function LiveStage({ g, live, film, onPlaying, officialBusy, officialFailed, onRetryOfficial }: { g: Game; /** The game still runs. */ live: boolean; film?: Film | null; onPlaying?: (on: boolean) => void; officialBusy: boolean; officialFailed: boolean; onRetryOfficial: () => void }) {
   const content = {kind: 'game' as const, id: String(g.id)};
   const [attempt, setAttempt] = useState(0);
-  const registered = useSources(content, undefined, undefined, attempt);
-  const existing = useBroadcastCandidates(g);
-  const allowed = matchPlan(content, film, registered), plan = matchPlan(content, film, registered, existing.choices);
   const [active, setActive] = useState<{ plan: Plan; allowed: Plan } | null>(null);
   /** Why the picture stopped. The place stays open with the reason until the person decides. */
   const [broke, setBroke] = useState<{ why: Fault; final: boolean } | null>(null);
   const focused = useIsFocused(), {debug} = useWish();
+  // The licensed providers: the few inside the app, and those the server knows. The sources that failed here are asked for last.
+  const bad = useRef(new Set<string>()), inApp = useSources(content, undefined, undefined, attempt);
+  const server = useServerPlan(g, { on: live && focused, idle: !active && !broke, attempt, avoid: bad.current });
+  const registered = inApp && server ? join(fresh(server.plan, bad.current), inApp) : inApp ?? server?.plan;
+  const existing = useBroadcastCandidates(g);
+  const allowed = matchPlan(content, film, registered), plan = matchPlan(content, film, registered, existing.choices);
   const {data} = existing;
   const size = useSize(), pad = useSafeAreaInsets(), win = useWindowDimensions(), c = gameChannels(g)[0];
   const official = officialSource(g);
-  const busy = existing.busy || officialBusy || registered === undefined || film === undefined && !officialFailed;
+  const busy = existing.busy || officialBusy || !inApp || !server || film === undefined && !officialFailed;
   // Coming back by itself is only for official and licensed sources, asked again each time.
   const last = useRef<Fault>('UNKNOWN'), watched = useRef(0);
   const again = useRetry({
@@ -164,15 +170,22 @@ function LiveStage({ g, live, film, onPlaying, officialBusy, officialFailed, onR
       ...(plan.sources.length ? {} : { reason: officialFailed ? 'the search for an official broadcast did not answer' : plan.empty === 'unauthorized' ? 'a provider asks for a sign-in' : 'no source has this match' }),
       data: { official: allowed.sources.length, external: outside, scheduleFailed: existing.failed },
     });
+    // What each provider answered is in the server's own lines, under the same id.
+    if (server) log(server.reach === 'down' ? 'WARN' : 'INFO', 'server_search', { status: server.reach === 'on' ? server.status ?? 'NOT_ASKED' : server.reach === 'down' ? 'SERVER_AWAY' : 'NOT_SIGNED_IN', ms: server.ms, data: { asked: server.asked ?? 0, found: server.plan.sources.length } });
   };
   const name = `${g.homeCompetitor.name} - ${g.awayCompetitor.name}`;
+  const fate = (s: PlaybackSource, f: Fate) => {
+    if (!s.server) return;
+    if (f.result === 'failed') bad.current.add(s.server.id); else if (f.result === 'verified') bad.current.delete(s.server.id);
+    void outcome(s.server.id, f, ticket(g.id), session);
+  };
   // A search that found nothing is written once, with its reason.
   const looked = useRef(false), nothing = live && focused && !busy && !showing && !plan.sources.length;
   useEffect(() => { if (!nothing || looked.current) return; looked.current = true; beginTrace(g.id, name); found(); endTrace(); }, [nothing]);
   const refresh = () => { again.cancel(); setAttempt(n => n + 1); onRetryOfficial(); existing.refresh(); };
   const retry = () => { looked.current = false; refresh(); };
   // Snapshot the selected plan for this play attempt; refreshes and score updates cannot replace it.
-  const play = () => { again.cancel(); setBroke(null); beginTrace(g.id, name); log('INFO', 'play_pressed'); found(); watched.current = 0; setActive({ plan, allowed }); };
+  const play = () => { again.cancel(); setBroke(null); beginTrace(g.id, name); log('INFO', 'play_pressed'); found(); watched.current = 0; setActive({ plan: fresh(plan, bad.current), allowed }); };
   const replay = () => {
     refresh();
     if (plan.sources.length) { endTrace(); play(); return; }
@@ -204,7 +217,7 @@ function LiveStage({ g, live, film, onPlaying, officialBusy, officialFailed, onR
         {live && !broke ? <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View> : null}
       </View>
       {broke ? <View style={[s.close, { top: size === 'in' ? 8 : pad.top + 8 }]}><IconButton label="סגירת השידור" onPress={() => stop()}><Close size={22} /></IconButton></View> : null}
-      {focused && active ? <PlaybackView plan={active.plan} allowed={active.allowed} watched={watched} onClose={() => stop()} onState={again.watch} onGaveUp={gaveUp} /> : null}
+      {focused && active ? <PlaybackView plan={active.plan} allowed={active.allowed} watched={watched} onClose={() => stop()} onState={again.watch} onFate={fate} onGaveUp={gaveUp} /> : null}
     </View>
     {size === 'in' && official ? <Press label={official.label} role="link" onPress={() => router.push({ pathname: '/web', params: { url: official.url, label: official.name, ...seen } })} style={s.official}>
       <T size={14} color={C.blue} w={600}>{official.label}</T><T size={11} color={C.dim}>{official.note}</T>

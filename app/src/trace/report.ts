@@ -1,8 +1,8 @@
-import type { Attempt, Event } from './event.ts';
+import { redact, type Attempt, type Event } from './event.ts';
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 const clock = (t: number) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`; };
-export type About = { version: string; update: string; system: string; server: string };
+export type About = { version: string; update: string; system: string; server: string; providers?: { id: string; state: string; version?: string; circuit: string; mark: { score: number }; lastFinding?: string; lastCode?: string; problem?: string }[] };
 type Line = Event & { side?: 'app' | 'server' };
 
 /** The two sides as one story. What the phone sent up comes back from the server too, and is told once. */
@@ -33,7 +33,8 @@ export function report(a: Attempt, server: Line[], about: About): string {
   };
   return [
     '246 playback report', `match: ${a.match} (${a.matchId})`, `started: ${new Date(a.from).toISOString()}`, `correlation: ${a.cid}`, `session: ${a.events[0]?.sid ?? ''}`,
-    `app: ${about.version} update ${about.update} on ${about.system}`, `server: ${about.server}`, '',
+    `app: ${about.version} update ${about.update} on ${about.system}`, `server: ${about.server}`,
+    ...(about.providers ?? []).map((p) => redact(`provider ${p.id}: ${p.state}${p.version ? ` v${p.version}` : ''} circuit=${p.circuit} mark=${p.mark.score.toFixed(2)}${p.lastFinding ? ` last=${p.lastFinding}` : ''}${p.lastCode ? ` code=${p.lastCode}` : ''}${p.problem ? ` problem="${p.problem}"` : ''}`)), '',
     `discovery: ${s.found}`, `provider: ${s.provider || '-'}`, `mode: ${s.mode || '-'}`, `state: ${s.state}`, `last fault: ${s.fault || '-'}`,
     `reconnects: ${s.retries}`, `source changes: ${s.moves}`, `watched: ${Math.round(s.watched / 1000)}s`, `picture: ${s.picture}`, `audio: ${s.audio}`, '', ...all.map(line),
   ].join('\n');
