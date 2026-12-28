@@ -9,9 +9,10 @@ export class Book {
   readonly sid: string; private id: () => string; private now: () => number; private open: Attempt | null = null;
   constructor(sid: string, id: () => string, now: () => number = Date.now) { this.sid = sid; this.id = id; this.now = now; }
 
-  begin(matchId: string, match: string): string {
+  /** `aside`: written to only by its own id, so a page opened over a broadcast never mixes with it. */
+  begin(matchId: string, match: string, aside = false): string {
     const a: Attempt = { cid: this.id(), match, matchId, from: this.now(), events: [] };
-    this.open = a;
+    if (!aside) this.open = a;
     this.attempts = [a, ...this.attempts].slice(0, ATTEMPTS);
     return a.cid;
   }
@@ -20,8 +21,8 @@ export class Book {
   get cid(): string | null { return this.open?.cid ?? null; }
   get matchId(): string | null { return this.open?.matchId ?? null; }
   /** Written to the attempt that is open now; with none open there is nothing to write about. */
-  log(level: Level, stage: string, f: Facts = {}): Event | null {
-    const a = this.open;
+  log(level: Level, stage: string, f: Facts = {}, to?: string): Event | null {
+    const a = to ? this.attempts.find((x) => x.cid === to) : this.open;
     if (!a || (level === 'DEBUG' && !this.detail)) return null;
     const e = makeEvent({ at: this.now(), cid: a.cid, sid: this.sid, level, stage }, { matchId: a.matchId, ...f });
     // A full attempt keeps its beginning, which tells how it was found, and its end, which tells why it stopped.

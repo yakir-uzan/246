@@ -26,7 +26,7 @@ export const clock = (s: number) => { const n = Math.max(0, Math.floor(s)); retu
 const host = (u: string) => /^https:\/\/([^/?#]+)/.exec(u)?.[1];
 const FIRST: Tick = { k: 'tick', t: 0, d: 0, on: false, ad: false, wait: true, pic: false };
 
-export function Player({ src, image, onError, onReport, keepSize = false, liveMatch = false }: { liveMatch?: boolean; /** How YouTube's player stands, once a second. */ onReport?: (r: Tube) => void; /** The screen around it looks after full screen, so it outlives this player. */ keepSize?: boolean; src: Source | { live: EventLink; close: () => void }; image?: string; /** gone: no use in trying the same film again. */ onError: (gone: boolean, code?: Fault, said?: string) => void }) {
+export function Player({ src, image, onError, onReport, onSee, keepSize = false, liveMatch = false }: { liveMatch?: boolean; /** How YouTube's player stands, once a second. */ onReport?: (r: Tube) => void; /** What this player shows, for the log only: the site's film as it runs, or that a channel's page or picture is there. */ onSee?: (x: Tick | 'surface' | 'picture') => void; /** The screen around it looks after full screen, so it outlives this player. */ keepSize?: boolean; src: Source | { live: EventLink; close: () => void }; image?: string; /** gone: no use in trying the same film again. */ onError: (gone: boolean, code?: Fault, said?: string) => void }) {
   const web = useRef<ComponentRef<typeof WebView>>(null), size = useSize(), pad = useSafeAreaInsets(), win = useWindowDimensions();
   const [now, setNow] = useState<Tick>(FIRST), [shown, setShown] = useState(false), [rate, setRate] = useState(1), [mute, setMute] = useState(false), [drag, setDrag] = useState<number | null>(null);
   const live = 'live' in src;
@@ -74,7 +74,8 @@ export function Player({ src, image, onError, onReport, keepSize = false, liveMa
     <Animated.View entering={COME} style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]}>
       <StatusBar style="light" hidden={size !== 'in'} />
       {live ? <Media channel={src.live.channel} url={src.live.url} fill={fill} paused={now.pic && !now.on} muted={mute}
-        onFailure={onError} onSurface={() => { setSurfaceOnly(true); setSeen(true); }} onPicture={muted => {
+        onFailure={onError} onSurface={() => { onSee?.('surface'); setSurfaceOnly(true); setSeen(true); }} onPicture={muted => {
+          onSee?.('picture');
           setSurfaceOnly(embedded);
           setMute(muted);
           setNow({...FIRST, pic:true, wait:false, on:true});
@@ -89,7 +90,7 @@ export function Player({ src, image, onError, onReport, keepSize = false, liveMa
         {...(own ? null : { onRenderProcessGone: () => onError(false, 'PLAYER_CRASHED'), onContentProcessDidTerminate: () => onError(false, 'PLAYER_CRASHED') })}
         // The page may not take the picture's place to another address; frames inside it are the player's own.
         onShouldStartLoadWithRequest={(r) => r.isTopFrame === false || r.url.startsWith('about:') || (own ? host(r.url) === site : r.url.startsWith(ME))}
-        onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(own || !!m.gone, isFault(m.why) ? m.why : m.code === undefined ? undefined : embedFault(m.code), m.code === undefined ? undefined : `youtube ${m.code}`); else if (m?.k === 'tube') onReport?.(m); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); if (m.pic) setSeen(true); } }} />}
+        onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(own || !!m.gone, isFault(m.why) ? m.why : m.code === undefined ? undefined : embedFault(m.code), m.code === undefined ? undefined : `youtube ${m.code}`); else if (m?.k === 'tube') onReport?.(m); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); onSee?.(m); if (m.pic) setSeen(true); } }} />}
       {covered && !live ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} />{showVideoLogo(liveMatch) ? <Morph width={92} /> : <T center size={13}>מתחברים לשידור</T>}</Animated.View> : null}
       {covered && 'live' in src ? <View pointerEvents="box-none" style={s.loadingControls}>
         <T center size={12} color="#fff">מתחברים לשידור</T>

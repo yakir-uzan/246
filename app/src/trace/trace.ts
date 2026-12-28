@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Book } from './book';
 import type { Facts, Level } from './event';
+import { Follow } from './follow';
 import { send, type Reach } from './server';
 
 /** The app's one log of attempts to watch. Writing never waits and never fails: a broadcast does not depend on it. */
@@ -40,14 +41,22 @@ async function flush(): Promise<void> {
   if (now !== reached) { reached = now; ring(); }
 }
 
-export function log(level: Level, stage: string, f?: Facts): void {
+export function log(level: Level, stage: string, f?: Facts, to?: string): void {
   try {
-    if (!book.log(level, stage, f)) return;
+    if (!book.log(level, stage, f, to)) return;
     save(); ring(); soon(level === 'WARN' || level === 'ERROR' ? 300 : 5000);
   } catch { /* the log never stands in the way */ }
 }
 export const begin = (matchId: string | number, match: string) => { book.begin(String(matchId), match); };
 export const end = () => book.end();
+const beside = new Set<string>();
+/** An attempt in a player outside the live engine, with an id of its own. `done` closes it once. */
+export function follow(id: string | number, name: string) {
+  const cid = book.begin(String(id), name, true), f = new Follow((level, stage, x) => log(level, stage, x, cid));
+  beside.add(cid);
+  return Object.assign(f, { done: (reason: string) => { f.closed(reason); beside.delete(cid); } });
+}
+export type Followed = ReturnType<typeof follow>;
 export const sendNow = () => soon(0);
 export const wipe = () => { book.clear(); save(); ring(); };
 export function setWish(w: Partial<Wish>): void {
@@ -61,4 +70,4 @@ export const useWish = (): Wish => useSyncExternalStore(listen, () => wish, () =
 
 void AsyncStorage.getItem(WISH).then((t) => { if (!t) return; const w = JSON.parse(t) as Partial<Wish>; wish = { debug: !!w.debug, detail: !!w.detail }; book.detail = wish.detail; ring(); }).catch(() => {});
 void AsyncStorage.getItem(KEPT).then((t) => { if (t) { book.restore(JSON.parse(t)); ring(); } }).catch(() => {});
-AppState.addEventListener('change', (s) => { log('INFO', 'app_state', { status: s === 'active' ? 'FRONT' : 'BACK' }); if (s !== 'active') soon(0); });
+AppState.addEventListener('change', (s) => { for (const to of [undefined, ...beside]) log('INFO', 'app_state', { status: s === 'active' ? 'FRONT' : 'BACK' }, to); if (s !== 'active') soon(0); });

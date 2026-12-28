@@ -62,3 +62,9 @@ src/streaming/events.ts בודק כתובות אירוע מוגדרות של Spo
 ### Liveball
 
 הסריקה מחפשת קישורי משחק מספריים בכדורגל ובכדורסל בלוחות Liveball ובפוסטים ציבוריים עדכניים. בדומיין liveball.to נבדק הלוח בעברית. רק כתובת HTTPS בתבנית מוכרת עם התאמת הענף ושתי הקבוצות עוברת לבדיקת כותרת העמוד. לא נשמרים קישורים מהיסטוריית הצ׳אט. בדיקות המבנה נעשו על דוגמאות מדומות. עמודי המשחק האמיתיים החזירו 403 או 404 בסביבת הבדיקה ולכן הניגון דרך Liveball לא אומת.
+
+## Trying a branch on the phone
+
+`EXPO_PUBLIC_TRIAL=1 npx expo start --tunnel --no-dev --minify --port 8098` in `app/` opens a separate app in Expo Go, with a name and data of its own.
+Settings then has "בדיקת ניגון": broadcasts that public broadcasters give to everybody, in the player a match uses. The installed app never offers it.
+Google sign-in does not exist in Expo Go, so there the log stays on the phone and is taken out with "העתקת דוח מלא".
