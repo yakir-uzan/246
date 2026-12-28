@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { googleHere, signIn, useAccount } from '../src/account/google';
 import { isFault, sayFault } from '../src/playback/fault';
 import { joined, report, summary } from '../src/trace/report';
-import { linesOf, reach, type Reach, type ServerLine } from '../src/trace/server';
+import { linesOf, providers, reach, type ProviderState, type Reach, type ServerLine } from '../src/trace/server';
 import { sendNow, useTrace, wipe } from '../src/trace/trace';
 import { Card, Line, PageHead, Pills, Press } from '../src/ui/kit';
 import { State } from '../src/ui/State';
@@ -15,12 +15,15 @@ import { T } from '../src/ui/T';
 import { C, ltr, LTR } from '../src/ui/theme';
 
 const FOUND: Record<string, string> = { STREAM_FOUND: 'נמצא שידור', STREAM_NOT_AVAILABLE: 'אין שידור', DISCOVERY_FAILED: 'החיפוש נכשל', UNKNOWN: 'לא ידוע' };
-const STATE: Record<string, string> = { NOT_STARTED: 'לא התחיל', IDLE: 'לפני טעינה', LOADING: 'נטען', PLAYING: 'מנגן', PAUSED: 'מושהה', BUFFERING: 'ממתין לנתונים', FAILED: 'נכשל', UNAVAILABLE: 'לא זמין', CLOSED: 'נסגר' };
+const STATE: Record<string, string> = { NOT_STARTED: 'לא התחיל', IDLE: 'לפני טעינה', LOADING: 'נטען', PLAYING: 'מנגן', OPEN: 'דף פתוח, אי אפשר לאמת', PAUSED: 'מושהה', BUFFERING: 'ממתין לנתונים', FAILED: 'נכשל', UNAVAILABLE: 'לא זמין', CLOSED: 'נסגר' };
 const PICTURE: Record<string, string> = { VERIFIED: 'אומתה', STARTED: 'התחילה', UNVERIFIABLE: 'מתנגן, אי אפשר לאמת', NONE: 'לא הייתה' };
 const SOUND: Record<string, string> = { TRACK_PRESENT: 'יש ערוץ קול', AUDIO_MISSING: 'אין ערוץ קול', UNVERIFIABLE: 'אי אפשר לאמת' };
 const REACH: Record<Reach, string> = { on: 'מחובר', signin: 'צריך להתחבר עם גוגל', down: 'לא עונה' };
-const MODE: Record<string, string> = { NATIVE: 'נגן של האפליקציה', EMBED: 'נגן רשמי מוטמע', SITE: 'נגן של אתר רשמי', PAGE: 'דף בתוך האפליקציה' };
+const MODE: Record<string, string> = { NATIVE: 'נגן של האפליקציה', EMBED: 'נגן רשמי מוטמע', WEBVIEW: 'דף הספק בתוך האפליקציה', SITE: 'נגן של אתר רשמי', PAGE: 'דף בתוך האפליקציה' };
 const FROM: Record<string, string> = { external: 'מקור לא רשום', 'official-embed': 'שידור רשמי', 'official-site': 'אתר רשמי', 'official-page': 'דף המשדר' };
+const STANDS: Record<string, string> = { off: 'כבוי', broken: 'הקובץ לא נטען', unlicensed: 'אין רישיון בתוקף' };
+const LAST: Record<string, string> = { STREAM_FOUND: 'מצא שידור', STREAM_NOT_AVAILABLE: 'אין שידור', MATCH_NOT_FOUND: 'המשחק לא אצלו', MATCH_CONFIDENCE_TOO_LOW: 'התאמה לא בטוחה', PROVIDER_UNAVAILABLE: 'לא ענה', DISCOVERY_FAILED: 'החיפוש נכשל' };
+const stands = (p: ProviderState) => STANDS[p.state] ?? (p.circuit === 'closed' ? `${p.lastFinding ? LAST[p.lastFinding] ?? 'פעיל' : 'פעיל'}, ציון ${ltr(String(Math.round(p.mark.score * 100)))}` : `בהפסקה אחרי תקלות, ${ltr(long(p.backInMs))}`);
 const time = (t: number) => new Date(t).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const long = (ms: number) => { const n = Math.round(ms / 1000); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 const why = (code: string) => (isFault(code) ? sayFault(code) : code === 'APP_GONE' ? 'האפליקציה נסגרה באמצע' : code || 'אין');
@@ -28,14 +31,14 @@ const why = (code: string) => (isFault(code) ? sayFault(code) : code === 'APP_GO
 /** What happened in each attempt to watch, from the phone's log and the server's, joined by one id. */
 export default function Debug() {
   const { top, bottom } = useSafeAreaInsets(), { attempts, waiting, reached } = useTrace(), me = useAccount();
-  const [cid, setCid] = useState<string>(), [lines, setLines] = useState<{ cid: string; list: ServerLine[] }>(), [seen, setSeen] = useState<Reach>(), [copied, setCopied] = useState(false);
+  const [cid, setCid] = useState<string>(), [lines, setLines] = useState<{ cid: string; list: ServerLine[] }>(), [seen, setSeen] = useState<Reach>(), [copied, setCopied] = useState(false), [all, setAll] = useState<ProviderState[] | null>(null);
   const a = attempts.find((x) => x.cid === cid) ?? attempts[0], id = a?.cid;
-  useEffect(() => { void reach().then(setSeen); sendNow(); }, [me.email]);
+  useEffect(() => { void reach().then(setSeen); void providers().then(setAll); sendNow(); }, [me.email]);
   useEffect(() => { setCopied(false); if (id) void linesOf(id).then((list) => setLines({ cid: id, list })); }, [id, waiting]);
   const server = reached ?? seen, list = a && lines?.cid === a.cid ? lines.list : [], sum = a ? summary(a) : null;
   const copy = async () => {
     if (!a) return;
-    const text = report(a, await linesOf(a.cid), { version: Constants.expoConfig?.version ?? '', update: Updates.updateId ?? 'none', system: `${Platform.OS} ${String(Platform.Version ?? '')}`, server: server ?? 'unknown' });
+    const text = report(a, await linesOf(a.cid), { version: Constants.expoConfig?.version ?? '', update: Updates.updateId ?? 'none', system: `${Platform.OS} ${String(Platform.Version ?? '')}`, server: server ?? 'unknown', providers: await providers() ?? undefined });
     setCopied(await Clipboard.setStringAsync(text).catch(() => false));
   };
   return (
@@ -46,6 +49,7 @@ export default function Debug() {
           <Line plain label="השרת" value={server === 'signin' && !googleHere() ? 'רק באפליקציה המותקנת' : server ? REACH[server] : 'בודקים'} onPress={server === 'signin' && googleHere() ? () => void signIn() : undefined} />
           <Line plain label="ממתין לשליחה" value={ltr(String(waiting))} />
         </Card>
+        {all?.length ? <Card>{all.map((p) => <Line plain key={p.id} label={p.name ?? p.id} value={stands(p)} />)}</Card> : null}
         {!a || !sum ? <State mood="empty" title="עוד אין ניסיונות צפייה" /> : <>
           {attempts.length > 1 ? <Pills items={attempts.map((x) => ({ k: x.cid, t: time(x.from) }))} value={a.cid} onChange={setCid} /> : null}
           <Card>

@@ -10,8 +10,8 @@ export class Book {
   constructor(sid: string, id: () => string, now: () => number = Date.now) { this.sid = sid; this.id = id; this.now = now; }
 
   /** `aside`: written to only by its own id, so a page opened over a broadcast never mixes with it. */
-  begin(matchId: string, match: string, aside = false): string {
-    const a: Attempt = { cid: this.id(), match, matchId, from: this.now(), events: [] };
+  begin(matchId: string, match: string, aside = false, cid = this.id()): string {
+    const a: Attempt = { cid, match, matchId, from: this.now(), events: [] };
     if (!aside) this.open = a;
     this.attempts = [a, ...this.attempts].slice(0, ATTEMPTS);
     return a.cid;

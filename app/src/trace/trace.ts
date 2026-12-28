@@ -47,7 +47,16 @@ export function log(level: Level, stage: string, f?: Facts, to?: string): void {
     save(); ring(); soon(level === 'WARN' || level === 'ERROR' ? 300 : 5000);
   } catch { /* the log never stands in the way */ }
 }
-export const begin = (matchId: string | number, match: string) => { book.begin(String(matchId), match); };
+/** The search comes before the play. Both carry one id: the open attempt's, or the one the next attempt at this match will have. */
+let spare: { match: string; cid: string } | undefined;
+export const session = book.sid;
+export function ticket(matchId: string | number): string {
+  const match = String(matchId);
+  if (book.cid && book.matchId === match) return book.cid;
+  if (spare?.match !== match) spare = { match, cid: id() };
+  return spare.cid;
+}
+export const begin = (matchId: string | number, match: string) => { const m = String(matchId), cid = spare?.match === m ? spare.cid : undefined; spare = undefined; book.begin(m, match, false, cid); };
 export const end = () => book.end();
 const beside = new Set<string>();
 /** An attempt in a player outside the live engine, with an id of its own. `done` closes it once. */

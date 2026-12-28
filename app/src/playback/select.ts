@@ -27,10 +27,25 @@ export function plan(content: ContentId, answers: Resolution[]): Plan {
  * Which source to use now. The running one stays unless it really failed; pausing, turning the phone,
  * changing size or a short trip to the background never count. `null`: nothing left to try.
  */
-export function choose(sources: PlaybackSource[], at: number, m: Machine, happened?: Interruption): number | null {
+export function choose(sources: PlaybackSource[], at: number, m: Machine, happened?: Interruption, now = Date.now()): number | null {
   if (happened) return at;
   if (!isRealFailure(m)) return at;
-  return at + 1 < sources.length ? at + 1 : null;
+  const next = sources.findIndex((s, i) => i > at && !expired(s, now));
+  return next < 0 ? null : next;
 }
 
-export const keyOf = (s: PlaybackSource) => s.kind === 'stream' ? `${s.provider} ${s.url}` : `${s.provider} ${s.player} ${s.id}`;
+/** Two lists as one, the first before the second. */
+export function join(a: Plan, b: Plan): Plan {
+  const sources = [...a.sources, ...b.sources], info = [...a.info, ...b.info];
+  return { sources, info, ...(sources.length ? {} : { empty: a.empty === 'unauthorized' || b.empty === 'unauthorized' ? 'unauthorized' as const : 'no-source' as const }) };
+}
+/** Its address has run out: opening it again can only fail. */
+export const expired = (s: PlaybackSource, now = Date.now()) => s.server?.expiresAt !== undefined && s.server.expiresAt <= now;
+
+/** The list as it is right now: without addresses that ran out, and with what just failed here at its end. */
+export function fresh(p: Plan, bad: ReadonlySet<string>, now = Date.now()): Plan {
+  const isBad = (s: PlaybackSource) => !!s.server && bad.has(s.server.id), left = p.sources.filter((s) => !expired(s, now));
+  return { ...p, sources: [...left.filter((s) => !isBad(s)), ...left.filter(isBad)], ...(left.length ? {} : { empty: p.empty ?? 'no-source' as const }) };
+}
+
+export const keyOf = (s: PlaybackSource) => s.kind === 'embed' ? `${s.provider} ${s.player} ${s.id}` : `${s.provider} ${s.url}`;

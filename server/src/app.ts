@@ -5,10 +5,10 @@ import { isId, readEvent, redact, type Event, type Stored } from './event.ts';
 import type { EventLog } from './eventLog.ts';
 import type { Verify } from './google.ts';
 import { Limit } from './limits.ts';
-import { resolve } from './providers/resolve.ts';
-import type { Adapter, Match } from './providers/types.ts';
+import type { Engine, Outcome } from './engine/engine.ts';
+import type { Match } from './providers/contract.ts';
 
-export type Parts = { edgeKey: string; log: EventLog; devices: Devices; verify: Verify; adapters: readonly Adapter[]; now?: () => number; started?: number };
+export type Parts = { edgeKey: string; log: EventLog; devices: Devices; verify: Verify; engine: Engine; now?: () => number; started?: number };
 const BODY = 64 * 1024, MOST_EVENTS = 100;
 
 class Refused extends Error { readonly status: number; readonly code: string; constructor(status: number, code: string) { super(code); this.status = status; this.code = code; } }
@@ -29,6 +29,14 @@ function readMatch(x: unknown): Match | null {
   if (o.state !== 'pre' && o.state !== 'live' && o.state !== 'done') return null;
   if (o.league !== undefined && (typeof o.league !== 'string' || o.league.length > 80)) return null;
   return { id: o.id, home, away, start: o.start, sport: o.sport, state: o.state, ...(o.league ? { league: o.league as string } : {}) };
+}
+
+const ids = (x: unknown): string[] | null => (x === undefined ? [] : Array.isArray(x) && x.length <= 40 && x.every((i) => typeof i === 'string' && /^[\w-]{16}$/.test(i)) ? (x as string[]) : null);
+const count = (x: unknown) => x === undefined || (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 864e5);
+function readOutcome(o: Record<string, unknown>): Outcome | null {
+  if (!ids([o.id]) || (o.result !== 'started' && o.result !== 'verified' && o.result !== 'failed') || !count(o.startMs) || !count(o.watchedMs)) return null;
+  if (o.code !== undefined && (typeof o.code !== 'string' || !/^[A-Z_]{2,40}$/.test(o.code))) return null;
+  return { id: o.id as string, result: o.result, ...(o.code ? { code: o.code as string } : {}), ...(o.startMs === undefined ? {} : { startMs: o.startMs as number }), ...(o.watchedMs === undefined ? {} : { watchedMs: o.watchedMs as number }) };
 }
 
 export function makeApp(p: Parts): Server {
@@ -63,16 +71,24 @@ export function makeApp(p: Parts): Server {
       if (!isId(one)) throw new Refused(400, 'BAD_ID');
       return { status: 200, data: { events: p.log.find(device, one).map(({ device: _d, ...e }) => e) }, device };
     }
-    if (q.method === 'GET' && path === '/v1/status') return { status: 200, data: { upSeconds: Math.round((now() - started) / 1000), providers: p.adapters.length, logBytes: p.log.bytes(), dropped: p.log.dropped }, device };
+    if (q.method === 'GET' && path === '/v1/status') return { status: 200, data: { upSeconds: Math.round((now() - started) / 1000), providers: p.engine.providers, logBytes: p.log.bytes(), dropped: p.log.dropped }, device };
+    if (q.method === 'GET' && path === '/v1/providers') return { status: 200, data: { providers: p.engine.seen().map((x) => (x.problem ? { ...x, problem: redact(x.problem).slice(0, 300) } : x)) }, device };
     if (q.method === 'DELETE' && path === '/v1/phone') { p.devices.drop(device); return { status: 200, data: { ok: true }, device }; }
     if (q.method === 'POST' && path === '/v1/resolve') {
       if (!cid) throw new Refused(400, 'NO_CORRELATION_ID');
-      const m = readMatch((await body(q)).match);
-      if (!m) throw new Refused(400, 'BAD_MATCH');
-      const r = await resolve(m, p.adapters, now());
+      const b = await body(q), m = readMatch(b.match), avoid = ids(b.avoid);
+      if (!m || !avoid) throw new Refused(400, 'BAD_MATCH');
+      const r = await p.engine.find(m, avoid);
       const sid = head(q, 'x-session-id');
-      p.log.write(r.answers.map((a): Stored => ({ at: now(), got: now(), side: 'server', device, cid, sid: isId(sid) ? sid : 'no-session', level: a.finding === 'STREAM_FOUND' ? 'INFO' : 'WARN', stage: 'provider_search', matchId: m.id, provider: a.provider, status: a.finding, ms: a.ms, ...(a.reason ? { reason: redact(a.reason).slice(0, 300) } : {}), ...(a.confidence === undefined ? {} : { data: { confidence: a.confidence } }) })));
-      return { status: 200, data: r, device };
+      p.log.write(r.answers.map((a): Stored => ({ at: now(), got: now(), side: 'server', device, cid, sid: isId(sid) ? sid : 'no-session', level: a.finding === 'STREAM_FOUND' ? 'INFO' : 'WARN', stage: 'provider_search', matchId: m.id, provider: a.provider, status: a.finding, ms: a.ms, ...(a.code ? { code: a.code } : {}), ...(a.reason ? { reason: redact(a.reason).slice(0, 300) } : {}), ...(a.notes.length ? { message: redact(a.notes.join('; ')).slice(0, 300) } : {}), data: { tries: a.tries, ...(a.confidence === undefined ? {} : { confidence: a.confidence }) } })));
+      // The provider's words may hold an address; the phone gets them clean too.
+      return { status: 200, data: { ...r, answers: r.answers.map(({ notes: _n, ...a }) => (a.reason ? { ...a, reason: redact(a.reason).slice(0, 300) } : a)) }, device };
+    }
+    if (q.method === 'POST' && path === '/v1/outcome') {
+      if (!cid) throw new Refused(400, 'NO_CORRELATION_ID');
+      const o = readOutcome(await body(q));
+      if (!o) throw new Refused(400, 'BAD_OUTCOME');
+      return { status: 200, data: { known: p.engine.outcome(o, cid) }, device };
     }
     throw new Refused(404, 'NOT_FOUND');
   }

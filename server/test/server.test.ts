@@ -10,18 +10,16 @@ import { Devices } from '../src/devices.ts';
 import { readEvent, redact, type Stored } from '../src/event.ts';
 import { EventLog } from '../src/eventLog.ts';
 import { googleOwner } from '../src/google.ts';
-import { resolve } from '../src/providers/resolve.ts';
-import type { Adapter, Match } from '../src/providers/types.ts';
+import { bench, fake, LIVE } from './bench.ts';
 
 const KEY = 'k'.repeat(40), LIM = { fileBytes: 2e6, totalBytes: 5e7, days: 14, minFreeBytes: 0 };
 const CID = 'attempt-0001', ev = (o: object = {}) => ({ at: 1_798_000_000_000, cid: CID, sid: 'session-01', level: 'INFO', stage: 'play_pressed', ...o });
 const tmp = () => mkdtempSync(join(tmpdir(), 's246-'));
-const M: Match = { id: '42', home: ['a'], away: ['b'], start: 1, sport: 'football', state: 'live' };
-const adapter = (id: string, find: Adapter['find'], extra: Partial<Adapter> = {}): Adapter => ({ id, name: id, licence: { basis: 'official', holder: 'test' }, find, ...extra });
+const M = LIVE;
 
-async function up(o: { verify?: boolean; adapters?: Adapter[]; free?: () => number } = {}) {
+async function up(o: { verify?: boolean; providers?: Parameters<typeof bench>[0]; free?: () => number } = {}) {
   const dir = tmp(), log = new EventLog(join(dir, 'log'), { ...LIM, minFreeBytes: 10 }, Date.now, o.free ?? (() => 1e9)), devices = new Devices(join(dir, 'd.json'));
-  const srv = makeApp({ edgeKey: KEY, log, devices, verify: async (t) => t === 'good' && o.verify !== false, adapters: o.adapters ?? [] });
+  const srv = makeApp({ edgeKey: KEY, log, devices, verify: async (t) => t === 'good' && o.verify !== false, engine: bench(o.providers ?? []).engine });
   await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok));
   const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
   const call = async (method: string, path: string, body?: unknown, token?: string, h: Record<string, string> = {}) => {
@@ -114,27 +112,8 @@ test('a nearly full disk stops the log, and the app is told', async () => {
     assert.equal(r.status, 200); assert.equal(r.data.full, true); assert.equal(s.log.bytes(), 0); assert.equal(s.log.dropped, 1);
   } finally { await s.close(); }
 });
-test('providers: a slow and a broken one cost only their own answer, and the order is kept', async () => {
-  const ok = (id: string) => adapter(id, async () => ({ finding: 'STREAM_FOUND', confidence: 0.9, source: { kind: 'embed', player: 'youtube', id } }));
-  let aborted = false;
-  const slow = adapter('slow', (_m, s) => new Promise(() => { s.addEventListener('abort', () => { aborted = true; }); }), { timeoutMs: 40 });
-  const from = performance.now(), r = await resolve(M, [slow, ok('one'), adapter('broken', async () => { throw new Error('boom'); }), ok('two')]);
-  assert.ok(performance.now() - from < 1000);
-  assert.deepEqual(r.sources.map((x) => x.provider), ['one', 'two']);
-  assert.deepEqual(r.answers.map((x) => x.finding), ['PROVIDER_UNAVAILABLE', 'STREAM_FOUND', 'DISCOVERY_FAILED', 'STREAM_FOUND']);
-  assert.ok(aborted);
-});
-test('providers: without a valid licence nobody is asked; an insecure address is not a source; at most four at once', async () => {
-  let asked = 0, now = 0, peak = 0;
-  const count = async () => { asked++; return { finding: 'MATCH_NOT_FOUND' as const }; };
-  const r = await resolve(M, [adapter('a', count, { licence: { basis: 'licence', holder: ' ' } }), adapter('b', count, { licence: { basis: 'subscription', holder: 'x', until: '2020-01-01' } }), adapter('c', count, { licence: { basis: 'licence', holder: 'x', until: 'soon' } })]);
-  assert.equal(asked, 0); assert.equal(r.status, 'NO_PROVIDERS');
-  assert.equal((await resolve(M, [adapter('d', async () => ({ finding: 'STREAM_FOUND', source: { kind: 'stream', format: 'hls', url: 'http://x.test/a', live: true } }))])).status, 'NOT_FOUND');
-  await resolve(M, Array.from({ length: 12 }, (_, i) => adapter(`p${i}`, async () => { peak = Math.max(peak, ++now); await new Promise((k) => setTimeout(k, 5)); now--; return { finding: 'MATCH_NOT_FOUND' as const }; })));
-  assert.equal(peak, 4);
-});
 test('one attempt is followed through both sides under the same id', async () => {
-  const s = await up({ adapters: [adapter('off', async () => ({ finding: 'MATCH_NOT_FOUND', reason: 'not on the list' }))] }), a = s.devices.add();
+  const s = await up({ providers: [fake('off', { search: async () => [] })] }), a = s.devices.add();
   try {
     await s.call('POST', '/v1/events', { events: [ev()] }, a.token);
     const r = await s.call('POST', '/v1/resolve', { match: M }, a.token, { 'x-correlation-id': CID, 'x-session-id': 'session-01' });
@@ -143,6 +122,22 @@ test('one attempt is followed through both sides under the same id', async () =>
     assert.deepEqual(got.map((e) => [e.side, e.stage]), [['app', 'play_pressed'], ['server', 'provider_search']]);
     assert.ok(got.every((e) => !('device' in e)));
     assert.equal((await s.call('POST', '/v1/resolve', { match: { ...M, id: 'x' } }, a.token, { 'x-correlation-id': CID })).status, 400);
+  } finally { await s.close(); }
+});
+test('outcomes and the list of providers: only for a joined phone, only in the right shape, and never with an address', async () => {
+  const s = await up({ providers: [fake('one'), fake('sick', { search: async () => { throw new Error('GET https://api.sick.example/v1?key=abc123 failed'); } })] }), a = s.devices.add(), h = { 'x-correlation-id': CID };
+  try {
+    for (const [m, p, b] of [['GET', '/v1/providers'], ['POST', '/v1/outcome', { id: 'x'.repeat(16), result: 'verified' }]] as const) assert.equal((await s.call(m, p, b, undefined, h)).status, 401, p);
+    const r = await s.call('POST', '/v1/resolve', { match: M, avoid: [] }, a.token, h), id = r.data.sources[0].id as string;
+    assert.equal(r.data.status, 'FOUND'); assert.ok(!JSON.stringify(r.data.answers).includes('abc123')); assert.equal(r.data.answers[0].notes, undefined);
+    assert.deepEqual((await s.call('POST', '/v1/outcome', { id, result: 'verified', startMs: 900 }, a.token, h)).data, { known: true });
+    assert.deepEqual((await s.call('POST', '/v1/outcome', { id: 'x'.repeat(16), result: 'verified' }, a.token, h)).data, { known: false });
+    for (const bad of [{ id }, { id, result: 'won' }, { id: '../x', result: 'failed' }, { id, result: 'failed', code: 'a b' }, { id, result: 'started', startMs: -1 }]) assert.equal((await s.call('POST', '/v1/outcome', bad, a.token, h)).status, 400);
+    assert.equal((await s.call('POST', '/v1/outcome', { id, result: 'verified' }, a.token)).status, 400);
+    assert.equal((await s.call('POST', '/v1/resolve', { match: M, avoid: ['short'] }, a.token, h)).status, 400);
+    const list = await s.call('GET', '/v1/providers', undefined, a.token);
+    assert.deepEqual(list.data.providers.map((x: any) => x.id), ['one', 'sick']); assert.ok(list.data.providers[0].mark.score > list.data.providers[1].mark.score);
+    assert.ok(!JSON.stringify(s.log.find(a.id, CID)).includes('abc123'));
   } finally { await s.close(); }
 });
 test('settings: a missing or impossible one stops the start; a broken phone list is not taken for an empty one', () => {
