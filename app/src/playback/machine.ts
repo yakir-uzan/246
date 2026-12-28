@@ -17,7 +17,7 @@ export function step(m: Machine, ev: EngineEvent): Machine {
     case 'play': case 'resume': return { state: framed ? { s: 'playing' } : { s: 'loading' }, framed };
     case 'pause': return framed ? { state: { s: 'paused' }, framed } : m;
     case 'stall': return state.s === 'paused' ? m : { state: framed ? { s: 'buffering' } : { s: 'loading' }, framed };
-    case 'error': return ev.fatal ? { state: { s: 'failed', error: ev.error }, framed } : { state: framed ? { s: 'buffering' } : { s: 'loading' }, framed };
+    case 'error': return ev.fatal ? { state: { s: 'failed', error: ev.error, ...(ev.code ? { code: ev.code } : {}) }, framed } : { state: framed ? { s: 'buffering' } : { s: 'loading' }, framed };
     case 'end': return { state: { s: 'paused' }, framed };
   }
 }

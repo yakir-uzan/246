@@ -14,7 +14,8 @@ import { IconButton, Press } from '../ui/kit';
 import { Morph } from '../ui/Morph';
 import { T } from '../ui/T';
 import { C, ltr, LTR } from '../ui/theme';
-import { heard, ME, SITE_JS, youtubePage, type Quality, type Tick } from './bridge';
+import { embedFault, isFault, type Fault } from '../playback/fault';
+import { heard, ME, SITE_JS, youtubePage, type Quality, type Tick, type Tube } from './bridge';
 import { setSize, useSize, useSizeGuard } from './size';
 import { showVideoLogo } from './liveLogo';
 
@@ -25,7 +26,7 @@ export const clock = (s: number) => { const n = Math.max(0, Math.floor(s)); retu
 const host = (u: string) => /^https:\/\/([^/?#]+)/.exec(u)?.[1];
 const FIRST: Tick = { k: 'tick', t: 0, d: 0, on: false, ad: false, wait: true, pic: false };
 
-export function Player({ src, image, onError, liveMatch = false }: { liveMatch?: boolean; src: Source | { live: EventLink; close: () => void }; image?: string; /** gone: no use in trying the same film again. */ onError: (gone: boolean) => void }) {
+export function Player({ src, image, onError, onReport, keepSize = false, liveMatch = false }: { liveMatch?: boolean; /** How YouTube's player stands, once a second. */ onReport?: (r: Tube) => void; /** The screen around it looks after full screen, so it outlives this player. */ keepSize?: boolean; src: Source | { live: EventLink; close: () => void }; image?: string; /** gone: no use in trying the same film again. */ onError: (gone: boolean, code?: Fault, said?: string) => void }) {
   const web = useRef<ComponentRef<typeof WebView>>(null), size = useSize(), pad = useSafeAreaInsets(), win = useWindowDimensions();
   const [now, setNow] = useState<Tick>(FIRST), [shown, setShown] = useState(false), [rate, setRate] = useState(1), [mute, setMute] = useState(false), [drag, setDrag] = useState<number | null>(null);
   const live = 'live' in src;
@@ -49,7 +50,7 @@ export function Player({ src, image, onError, liveMatch = false }: { liveMatch?:
   // A film that stands still, or has ended, shows its buttons by itself.
   const still = !covered && own && !now.on && !now.wait && !now.ad;
   useEffect(() => { if (still) setShown(true); }, [still]);
-  useSizeGuard();
+  useSizeGuard(!keepSize);
   const tell = useCallback((c: string, x: number | boolean = 0) => {
     if (live) {
       if (c === 'play' || c === 'pause') setNow(prev => ({...prev,on:c === 'play'}));
@@ -84,10 +85,11 @@ export function Player({ src, image, onError, liveMatch = false }: { liveMatch?:
         allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} javaScriptEnabled domStorageEnabled setSupportMultipleWindows={false} scrollEnabled={false}
         injectedJavaScriptBeforeContentLoaded={own ? SITE_JS : undefined} injectedJavaScript={own ? SITE_JS : undefined}
         // The script silences the page, so it has to be there before the site starts anything. A second time it does nothing.
-        onLoadProgress={() => { if (own && !seen) web.current?.injectJavaScript(SITE_JS); }} onError={() => onError(own)}
+        onLoadProgress={() => { if (own && !seen) web.current?.injectJavaScript(SITE_JS); }} onError={(e) => onError(own, 'WEBVIEW_ERROR', e.nativeEvent.description)}
+        {...(own ? null : { onRenderProcessGone: () => onError(false, 'PLAYER_CRASHED'), onContentProcessDidTerminate: () => onError(false, 'PLAYER_CRASHED') })}
         // The page may not take the picture's place to another address; frames inside it are the player's own.
         onShouldStartLoadWithRequest={(r) => r.isTopFrame === false || r.url.startsWith('about:') || (own ? host(r.url) === site : r.url.startsWith(ME))}
-        onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(own || !!m.gone); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); if (m.pic) setSeen(true); } }} />}
+        onMessage={(e) => { const m = heard(e.nativeEvent.data); if (m?.k === 'error') onError(own || !!m.gone, isFault(m.why) ? m.why : m.code === undefined ? undefined : embedFault(m.code), m.code === undefined ? undefined : `youtube ${m.code}`); else if (m?.k === 'tube') onReport?.(m); else if (m?.k === 'quality') setQuality(m); else if (m) { setNow(m); if (m.pic) setSeen(true); } }} />}
       {covered && !live ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} />{showVideoLogo(liveMatch) ? <Morph width={92} /> : <T center size={13}>מתחברים לשידור</T>}</Animated.View> : null}
       {covered && 'live' in src ? <View pointerEvents="box-none" style={s.loadingControls}>
         <T center size={12} color="#fff">מתחברים לשידור</T>

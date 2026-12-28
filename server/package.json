@@ -1,0 +1,11 @@
+{
+  "name": "app246-server",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "node ../app/node_modules/typescript/bin/tsc --noEmit -p ."
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -38,7 +38,10 @@ export default function MatchScreen() {
   const live = useLive(Number.isInteger(n) && n > 0 ? ask.game(n) : null);
   const [tab, setTab] = useState<Tab>('info'), [who, setWho] = useState<number | null>(null);
   const [main, setMain] = useState<'game' | 'news' | 'tips'>('game'), [playing, setPlaying] = useState(false);
-  const g = live.data;
+  // One empty answer in the middle does not take the whole screen, and the broadcast in it, away.
+  const kept = useRef<Game | null>(null);
+  if (live.data) kept.current = live.data;
+  const g = live.data ?? (kept.current?.id === n ? kept.current : live.data);
   useEffect(() => { if (g) void near.game(g); }, [g?.id]);
   const ctx = useMemo(() => (g ? makeCtx(g, pairColors(g.homeCompetitor.color, g.awayCompetitor.color), (p) => setWho(p ?? null)) : null), [g]);
   if (!g || !ctx) return <View style={{ flex: 1, paddingTop: top }}><PageHead title="משחק" />{live.failed || g === null ? <State down onRetry={() => void live.refresh()} /> : <State busy />}</View>;
