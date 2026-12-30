@@ -36,7 +36,8 @@ export const api = {
   trends: async (id: number) => (await get<{ trends?: { id: number; text: string }[] }>('trends', `games=${id}&topTrends=true`)).trends ?? [],
   gameNews: (id: number) => get<NewsAnswer>('news', `games=${id}`),
   h2h: async (id: number) => (await get<{ game?: Game }>('games/h2h', `gameId=${id}`)).game ?? null,
-  standings: async (id: number) => (await get<{ standings?: Standing[] }>('standings', `competitions=${id}`)).standings ?? [],
+  /** part: the whole table, or only the home (2) or away (3) games. */
+  standings: async (id: number, part = 1) => (await get<{ standings?: Standing[] }>('standings', `competitions=${id}&live=true${part > 1 ? `&type=${part}` : ''}`)).standings ?? [],
   athlete: (id: number) => get<AthleteAnswer>('athletes', `athletes=${id}&fullDetails=true`),
   team: async (id: number) => (await get<{ competitors?: Competitor[] }>('competitors', `competitors=${id}`)).competitors?.[0] ?? null,
   squad: (id: number) => get<SquadAnswer>('squads', `competitors=${id}`),

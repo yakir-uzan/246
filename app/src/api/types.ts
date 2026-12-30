@@ -38,10 +38,13 @@ export type TeamStat = { id: number; name: string; categoryName?: string; catego
 export type StandingRow = {
   competitor: Competitor; gamePlayed: number; gamesWon: number; gamesLost: number; gamesEven: number; for: number; against: number; ratio: number; points: number;
   pct?: string; position: number; /** 1: went up, -1: went down. */ trend?: number; groupNum?: number; destinationNum?: number; /** The game this team plays right now. */ liveGameId?: number;
+  /** Newest first. */ recentForm?: number[]; nextMatch?: Game; hasPointsDeduction?: boolean;
+  gamesBehind?: string; ppg?: number; oppg?: number; diff?: string; lastX?: string; formattedStrike?: string; homeRecord?: string; awayRecord?: string; groupRecord?: string; fatherGroupRecord?: string;
 };
 export type Standing = {
   competitionId: number; displayName?: string; rows?: StandingRow[]; groups?: { num: number; name: string }[]; destinations?: { num: number; name: string; color: string }[];
-  headers?: { key: string; name: string }[];
+  headers?: { key: string; name: string; isMajor?: boolean }[]; filterTypes?: { type: number; name: string }[];
+  pointsDeductions?: { competitorId: number; points: number; deductionText?: string }[]; competitionRules?: { title?: string; descriptions?: string[] };
 };
 export type Athlete = Named & {
   shortName?: string; age?: number; jerseyNum?: number; height?: number; position?: Named; formationPosition?: Named; nationalityId?: number; nationalityName?: string;

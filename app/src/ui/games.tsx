@@ -1,9 +1,12 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
+import { ask } from '../api/asks';
 import type { Competitor, Game } from '../api/types';
+import { useLive } from '../api/useLive';
 import { gameChannels } from '../data/channels';
-import { clock, isDone, isLive, isPre, points, sameDay, shortDay, stateText } from '../lib/game';
+import { clock, FOOTBALL, isDone, isLive, isPre, points, sameDay, shortDay, stateText } from '../lib/game';
+import { LiveClock } from './LiveClock';
 import { ChannelChip, Crest, Press } from './kit';
 import { Through } from './Icon';
 import { T } from './T';
@@ -28,6 +31,11 @@ const Under = ({ g, plain }: { g: Game; plain?: boolean }) => {
   const note = noteOf(g), ch = plain ? undefined : channelOf(g);
   return note || ch ? <View style={s.under}>{note ? <Note t={note} /> : null}{ch ? <ChannelChip c={ch} h={17} /> : null}</View> : null;
 };
+/** The running clock of a football game, second by second. The day's list only has the minute; the game's own answer has the seconds. */
+function Clock({ g }: { g: Game }) {
+  const q = isLive(g) && g.sportId === FOOTBALL ? { ...ask.game(g.id), every: 30_000 } : null, full = useLive(q).data;
+  return q && full && isLive(full) ? <LiveClock g={full} at={q.key} size={11} color={C.red} /> : <T size={11} lh={15.5} color={isLive(g) ? C.red : C.dim}>{stateText(g)}</T>;
+}
 /** A live game of mine: large crests and score. The channel stands between the teams; a sentence gets a line of its own below their names. */
 export const BigGame = memo(function BigGame({ g }: { g: Game }) {
   const note = noteOf(g), ch = channelOf(g);
@@ -35,7 +43,7 @@ export const BigGame = memo(function BigGame({ g }: { g: Game }) {
     <Press onPress={() => openGame(g.id)} label={said(g)} style={s.big}>
       <View style={{ flexDirection: 'row' }}>
         <View style={s.side}><Crest id={g.homeCompetitor.id} size={40} /><T size={12.5} lh={15} center>{g.homeCompetitor.name}</T></View>
-        <View style={s.mid}><T size={11} lh={14} color={isLive(g) ? C.red : C.dim}>{stateText(g)}</T><View><Score g={g} size={22.5} w={600} /><Reds n={g.homeCompetitor.redCards} big /><Reds n={g.awayCompetitor.redCards} away big /></View>{ch ? <View style={{ marginTop: 6 }}><ChannelChip c={ch} h={17} /></View> : null}</View>
+        <View style={s.mid}><Clock g={g} /><View><Score g={g} size={22.5} w={600} /><Reds n={g.homeCompetitor.redCards} big /><Reds n={g.awayCompetitor.redCards} away big /></View>{ch ? <View style={{ marginTop: 6 }}><ChannelChip c={ch} h={17} /></View> : null}</View>
         <View style={s.side}><Crest id={g.awayCompetitor.id} size={40} /><T size={12.5} lh={15} center>{g.awayCompetitor.name}</T></View>
       </View>
       {note ? <View style={s.note}><Note t={note} /></View> : null}

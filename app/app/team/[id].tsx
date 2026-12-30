@@ -14,7 +14,7 @@ import { Gate, State } from '../../src/ui/State';
 import { Bell, BellFull, Star } from '../../src/ui/Icon';
 import { Leaders } from '../../src/ui/Leaders';
 import { Page } from '../../src/ui/Page';
-import { LeagueTable } from '../../src/ui/Standings';
+import { LeagueTable, useTableLive } from '../../src/ui/Standings';
 import { T } from '../../src/ui/T';
 import { C, ltr } from '../../src/ui/theme';
 
@@ -26,17 +26,17 @@ export default function TeamScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id), { top } = useSafeAreaInsets(), mine = usePicks();
   const live = useLive(id > 0 ? ask.team(id) : null), games = useSchedule('competitors', id);
   const [tab, setTab] = useState<Tab>('info'), [part, setPart] = useState<Part>('games'), [only, setOnly] = useState<number>();
-  const c = live.data;
+  const c = live.data, now = useTableLive(c?.mainCompetitionId ?? null);
   useEffect(() => { if (id > 0) void near.team(id); }, [id]);
   if (!c) return <View style={{ flex: 1, paddingTop: top }}><PageHead title="קבוצה" />{live.failed || c === null ? <State down onRetry={() => void live.refresh()} /> : <State busy />}</View>;
   const me = { id, name: c.name, sport: c.sportId ?? 1, color: c.color }, on = mine.teams.some((t) => t.id === id), rings = mine.favs.includes(id);
-  const parts: { k: Part; t: string }[] = [{ k: 'games', t: 'משחקים' }, ...(c.mainCompetitionId ? [{ k: 'table' as const, t: 'טבלה' }] : []), { k: 'stats', t: "סטט' אישית" }];
+  const parts: { k: Part; t: string; dot?: boolean }[] = [{ k: 'games', t: 'משחקים' }, ...(c.mainCompetitionId ? [{ k: 'table' as const, t: 'טבלה', dot: now }] : []), { k: 'stats', t: "סטט' אישית" }];
   const inGames = tab === 'info' && part === 'games';
   return (
     <Page color={c.color} sport={c.sportId} name={c.name} tall={48} picture={(small) => <Crest id={id} size={small ? 26 : 48} />} tabs={TABS} tab={tab} onTab={setTab} view={`${tab}${part}${only ?? ''}`} days={inGames}
       actions={<><IconButton label={on ? 'הסרה מהקבוצות שלי' : 'הוספה לקבוצות שלי'} selected={on} onPress={() => picks.team(me)}><Star on={on} size={23} /></IconButton><IconButton label={rings ? 'הסרה מהמועדפים' : 'הוספה למועדפים, עם התראות'} selected={rings} onPress={() => picks.fav(me)}>{rings ? <BellFull size={22} /> : <Bell size={22} />}</IconButton></>}
       barH={tab === 'info' ? PILLS_H + (inGames ? PICK_H : 0) : 0} bar={tab === 'info' ? <><Pills items={parts} value={part} onChange={setPart} />{inGames ? <PickCompetition all={games} value={only} onChange={setOnly} /> : null}</> : null}>
-      {tab === 'squad' ? <Squad id={id} /> : tab === 'moves' ? <Moves id={id} /> : part === 'games' ? <Days key={only ?? 0} all={games} only={only} /> : part === 'table' && c.mainCompetitionId ? <Box><LeagueTable id={c.mainCompetitionId} sport={c.sportId ?? 1} mark={[id]} /></Box> : <TeamStats id={id} />}
+      {tab === 'squad' ? <Squad id={id} /> : tab === 'moves' ? <Moves id={id} /> : part === 'games' ? <Days key={only ?? 0} all={games} only={only} /> : part === 'table' && c.mainCompetitionId ? <Box><LeagueTable id={c.mainCompetitionId} mark={[id]} /></Box> : <TeamStats id={id} />}
     </Page>
   );
 }

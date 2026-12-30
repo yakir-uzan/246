@@ -56,12 +56,12 @@ export function Press({ onPress, onLong, children, style, label, selected, slop,
 export const IconButton = ({ label, onPress, children, selected }: { label: string; onPress: () => void; children: ReactNode; selected?: boolean }) => <Press sink label={label} selected={selected} onPress={onPress} style={s.icon}>{children}</Press>;
 
 /* ---------- choosing ---------- */
-type Choice<K extends string> = { items: { k: K; t: string; /** Pills: something there is happening now. */ dot?: boolean }[]; value: K; onChange: (k: K) => void; /** The row can be put in another order by dragging. */ onOrder?: (keys: K[]) => void; pin?: number };
+type Choice<K extends string> = { items: { k: K; t: string; /** Something there is happening now. */ dot?: boolean }[]; value: K; onChange: (k: K) => void; /** The row can be put in another order by dragging. */ onOrder?: (keys: K[]) => void; pin?: number };
 /** The underlined tabs at the top of a screen or a card. */
 export function Tabs<K extends string>({ items, value, onChange, onOrder, pin, size = 16, scroll, onColor }: Choice<K> & { size?: number; scroll?: boolean; /** In a coloured head: all white, the chosen one bold. */ onColor?: boolean }) {
-  const name = new Map(items.map((i) => [i.k, i.t]));
+  const name = new Map(items.map((i) => [i.k, i.t])), now = new Set(items.filter((i) => i.dot).map((i) => i.k));
   return <Strip keys={items.map((i) => i.k)} value={value} scroll={scroll} onOrder={onOrder} pin={pin} row={scroll ? { paddingHorizontal: 6 } : undefined} cell={scroll ? undefined : { flex: 1 }} mark={s.under} inset={size <= 14 ? 16 : 0} render={(k) => (
-    <Press role="tab" selected={k === value} onPress={() => onChange(k)} style={[s.tab, size > 14 && !onColor && s.tabTop, onColor && s.tabHead, scroll && { paddingHorizontal: 13 }]}><T size={size} w={onColor && k === value ? 700 : 400} color={onColor || k === value ? C.text : C.dim}>{name.get(k)}</T></Press>
+    <Press role="tab" selected={k === value} onPress={() => onChange(k)} style={[s.tab, size > 14 && !onColor && s.tabTop, onColor && s.tabHead, scroll && { paddingHorizontal: 13 }]}><T size={size} w={onColor && k === value ? 700 : 400} color={onColor || k === value ? C.text : C.dim}>{name.get(k)}{now.has(k) ? <T size={size * 0.75} color={onColor ? C.text : C.red}> ●</T> : null}</T></Press>
   )} />;
 }
 /** The outlined pills under the video and on player, team and league pages. */

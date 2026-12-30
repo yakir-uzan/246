@@ -18,7 +18,7 @@ export const usePage = () => useContext(Ctx);
 const TABS = 38, SMALL = 44 + TABS;
 type Props<K extends string> = {
   color?: string; sport?: number; name: string; sub?: string; picture: (small: boolean) => ReactNode; /** The height of the large picture. */ tall: number;
-  tabs: { k: K; t: string }[]; tab: K; onTab: (k: K) => void; actions?: ReactNode;
+  tabs: { k: K; t: string; dot?: boolean }[]; tab: K; onTab: (k: K) => void; actions?: ReactNode;
   /** A second line of choices under the head, with its height. */ bar?: ReactNode; barH?: number;
   /** Changes with whatever is shown below the head; the new content starts from its top. */ view: string;
   /** The content is days that also load upwards. */ days?: boolean; children: ReactNode;

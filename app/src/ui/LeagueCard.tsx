@@ -31,7 +31,7 @@ export function LeagueCard({ g, extra }: { g: Group; extra?: (g: Game) => ReactN
       </View>
       <Fold open={open}>
         {g.games.map((x) => <View key={x.id}><GameRow g={x} />{extra?.(x)}</View>)}
-        {g.c.hasStandings ? <><Press onPress={() => setTable(!table)} slop={8} style={s.more}><T size={11} color={C.dim}>{table ? 'הסתר טבלה' : 'הצג טבלה'}</T></Press><Fold open={table}><LeagueTable id={g.c.id} sport={g.c.sportId} mark={g.games.flatMap((x) => [x.homeCompetitor.id, x.awayCompetitor.id])} /></Fold></> : null}
+        {g.c.hasStandings ? <><Press onPress={() => setTable(!table)} slop={8} style={s.more}><T size={11} color={C.dim}>{table ? 'הסתר טבלה' : 'הצג טבלה'}</T></Press><Fold open={table}><LeagueTable id={g.c.id} mark={g.games.flatMap((x) => [x.homeCompetitor.id, x.awayCompetitor.id])} /></Fold></> : null}
       </Fold>
     </Card>
   );

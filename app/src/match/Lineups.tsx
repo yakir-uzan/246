@@ -20,6 +20,8 @@ const DOT = 13;
 const Sign = ({ x, y, n = 1, size, children }: { /** From the middle of the picture, in its own radius. */ x: number; y: number; n?: number; size: number; children: ReactNode }) => (
   <View style={[s.sign, n > 1 && s.many, { top: size / 2 + (y * size) / 2 - DOT / 2 }, x < 0 ? { right: size / 2 - (x * size) / 2 - DOT / 2 } : { left: size / 2 + (x * size) / 2 - DOT / 2 }]}>{children}{n > 1 ? <T size={9} lh={11} color={INK}>{n}</T> : null}</View> // rtl-ok: places on a picture
 );
+/** The rating hangs below the picture, so the name under it starts lower. */
+const under = (m: LineupMember, gap: number) => ({ marginTop: gap + (m.ranking ? 5 : 0) });
 /** A player's picture with shirt number, goals, assists, cards, the change arrow and the rating. */
 function Bubble({ m, dir, land }: { m: LineupMember; dir?: 'in' | 'out'; /** The country's flag stands in the number's place. */ land?: boolean }) {
   const { member, notes, assists } = useMatch(), size = 40;
@@ -56,7 +58,7 @@ function Team({ c }: { c: Competitor }) {
         <View style={s.ground}><View style={[s.pitch, LTR]}><View style={s.field}><Pitch /></View>
           {placed.map((m) => {
             const at = spot(m.yardFormation?.fieldLine ?? 0, m.yardFormation?.fieldSide ?? 50);
-            return <Press key={m.id} onPress={() => open(m.id)} label={short(member(m.id))} style={[s.p, { left: `${at.x * 100}%`, top: `${at.y * 100}%` }]}><Bubble m={m} land={land} dir={swap.has(m.id) ? 'out' : undefined} /><T size={10} lh={13} center numberOfLines={1}>{short(member(m.id))}</T></Press>; // rtl-ok: positions on a physical pitch
+            return <Press key={m.id} onPress={() => open(m.id)} label={short(member(m.id))} style={[s.p, { left: `${at.x * 100}%`, top: `${at.y * 100}%` }]}><Bubble m={m} land={land} dir={swap.has(m.id) ? 'out' : undefined} /><T size={10} lh={13} center numberOfLines={1} style={under(m, 2)}>{short(member(m.id))}</T></Press>; // rtl-ok: positions on a physical pitch
           })}
           <Press onPress={() => setLand(!land)} selected={land} label="לאום" slop={10} style={[s.land, land && { backgroundColor: '#fff' }]}><T size={12} lh={15} color={land ? '#2e7a3c' : C.text}>לאום</T></Press>
           <View pointerEvents="none" style={s.logo}><Wordmark width={34} /></View>
@@ -65,7 +67,7 @@ function Team({ c }: { c: Competitor }) {
       ) : start.length ? <Box title="הרכב"><Grid list={start} /></Box> : null}
       {came.length ? <Box title="מחליפים" style={placed.length ? s.near : undefined}><View style={s.grid}>{came.map((m, i) => {
         const e = swap.get(m.id);
-        return <Press key={m.id} onPress={() => open(m.id)} style={s.cell}>{i % 3 ? <View style={s.cut} /> : null}<View><Bubble m={m} dir="in" /><View style={s.min}><T size={10.5} lh={13}>{e ? minute(e) : ltr(`${m.substitution?.time}'`)}</T></View></View><T size={11} lh={14} color={C.in} center style={{ marginTop: 6 }}>{member(m.id)?.name}</T><T size={10.5} lh={13} color={C.out} center>{member(m.substitution?.playerId)?.name}</T></Press>;
+        return <Press key={m.id} onPress={() => open(m.id)} style={s.cell}>{i % 3 ? <View style={s.cut} /> : null}<View><Bubble m={m} dir="in" /><View style={s.min}><T size={10.5} lh={13}>{e ? minute(e) : ltr(`${m.substitution?.time}'`)}</T></View></View><T size={11} lh={14} color={C.in} center style={under(m, 6)}>{member(m.id)?.name}</T><T size={10.5} lh={13} color={C.out} center>{member(m.substitution?.playerId)?.name}</T></Press>;
       })}</View></Box> : null}
       {coach ? <Box title="מאמן"><Row m={coach} /></Box> : null}
       {sat.length ? <Box title="ספסל"><Grid list={sat} /></Box> : null}
@@ -75,7 +77,7 @@ function Team({ c }: { c: Competitor }) {
 }
 function Grid({ list }: { list: LineupMember[] }) {
   const { member, open } = useMatch();
-  return <View style={s.grid}>{list.map((m) => <Press key={m.id} onPress={() => open(m.id)} style={s.cell}><Bubble m={m} /><T size={11} lh={14} center style={{ marginTop: 6 }}>{member(m.id)?.name}</T><T size={10.5} lh={13} color={C.dim} center>{m.formation?.name ?? m.position?.name}</T></Press>)}</View>;
+  return <View style={s.grid}>{list.map((m) => <Press key={m.id} onPress={() => open(m.id)} style={s.cell}><Bubble m={m} /><T size={11} lh={14} center style={under(m, 6)}>{member(m.id)?.name}</T><T size={10.5} lh={13} color={C.dim} center>{m.formation?.name ?? m.position?.name}</T></Press>)}</View>;
 }
 function Row({ m, sub }: { m: LineupMember; sub?: string }) {
   const { member, open } = useMatch();
@@ -86,7 +88,7 @@ const s = StyleSheet.create({
   // The far end of the pitch is lower than the heads of those who stand there.
   // Room above as the padding of a parent: a margin on a view with a set ratio is taken off its height twice on the phone.
   ground: { paddingTop: 64, paddingHorizontal: 8 }, pitch: { aspectRatio: PITCH.w / PITCH.h }, field: { ...StyleSheet.absoluteFill, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, overflow: 'hidden' }, // rtl-ok: a physical pitch
-  p: { position: 'absolute', width: 72, marginLeft: -36, marginTop: -20, alignItems: 'center', gap: 2 }, // rtl-ok: positions on a physical pitch
+  p: { position: 'absolute', width: 72, marginLeft: -36, marginTop: -20, alignItems: 'center' }, // rtl-ok: positions on a physical pitch
   sign: { position: 'absolute', minWidth: DOT, height: DOT, borderRadius: DOT / 2, flexDirection: 'row', gap: 1, backgroundColor: '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: '#cccccc', alignItems: 'center', justifyContent: 'center' },
   no: { letterSpacing: -0.4 },
   many: { paddingHorizontal: 2 },

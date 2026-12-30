@@ -20,7 +20,7 @@ export function TablePeek({ more }: { more: () => void }) {
   const two = [g.homeCompetitor, g.awayCompetitor];
   const rows = (live.data ?? []).flatMap((s) => s.rows ?? []).filter((r) => two.some((c) => c.id === r.competitor.id)).slice(0, 2).sort((a, b) => a.position - b.position);
   if (rows.length < 2) return null;
-  return <Box title="מיקום בטבלה"><Rows rows={rows} basket={g.sportId !== FOOTBALL} game={g} /><More onPress={more} /></Box>;
+  return <Box title="מיקום בטבלה"><Rows rows={rows} headers={live.data?.[0]?.headers} game={g} /><More onPress={more} /></Box>;
 }
 
 /** What the people said before the game. Shown only: voting is in 365's own app. */

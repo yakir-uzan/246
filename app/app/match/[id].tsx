@@ -9,7 +9,7 @@ import type { Competitor, Game } from '../../src/api/types';
 import { FOOTBALL, isLive, isPre, pairColors, shortDay, stateText, teamHex } from '../../src/lib/game';
 import { remind } from '../../src/lib/remind';
 import { BoxScore } from '../../src/match/BoxScore';
-import { LiveClock } from '../../src/match/LiveClock';
+import { LiveClock } from '../../src/ui/LiveClock';
 import { Details } from '../../src/match/Details';
 import { Lineups } from '../../src/match/Lineups';
 import { Meetings } from '../../src/match/Meetings';
@@ -62,7 +62,7 @@ export default function MatchScreen() {
             {pages}
           </View>} bar={<><Stage key={g.id} g={g} onPlaying={setPlaying} />{big || other ? null : <Pills items={tabs} value={now} onChange={setTab} />}</>}>
         {page === 'tips' ? <Tips /> : page === 'news' ? <GameNews /> : now === 'info' ? <Details go={setTab} /> : now === 'line' ? <Lineups /> : now === 'box' ? <BoxScore /> : now === 'stats' ? <Stats /> : now === 'h2h' ? <Meetings />
-              : <Box><Press onPress={() => openLeague(g.competitionId)} style={s.toLeague}><T w={500}>{g.competitionDisplayName}</T><T size={11} color={C.blue}>לדף הליגה</T></Press><LeagueTable id={g.competitionId} sport={g.sportId} mark={[g.homeCompetitor.id, g.awayCompetitor.id]} game={g} /></Box>}
+              : <Box><Press onPress={() => openLeague(g.competitionId)} style={s.toLeague}><T w={500}>{g.competitionDisplayName}</T><T size={11} color={C.blue}>לדף הליגה</T></Press><LeagueTable id={g.competitionId} mark={[g.homeCompetitor.id, g.awayCompetitor.id]} game={g} /></Box>}
       </TabScroll>
       <PlayerSheet id={who} onClose={() => setWho(null)} />
     </MatchCtx.Provider>
