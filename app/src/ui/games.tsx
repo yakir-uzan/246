@@ -22,20 +22,23 @@ export function Score({ g, size, w = 400, color = C.text }: { g: Game; size: num
 export const said = (g: Game) => `${g.homeCompetitor.name} נגד ${g.awayCompetitor.name}, ${isPre(g) ? clock(g.startTime) : `${points(g.homeCompetitor.score)} ${points(g.awayCompetitor.score)}, ${g.statusText}`}`;
 
 /** Under the score: how it was decided, or the channel while the game is still ahead or running. */
+const noteOf = (g: Game) => g.winDescription || g.aggregateText, channelOf = (g: Game) => (isDone(g) ? undefined : gameChannels(g)[0]);
+const Note = ({ t }: { t: string }) => <T size={11} lh={14} color={C.dim} center>{t}</T>;
 const Under = ({ g, plain }: { g: Game; plain?: boolean }) => {
-  const note = g.winDescription || g.aggregateText, ch = plain || isDone(g) ? undefined : gameChannels(g)[0];
-  return note || ch ? <View style={s.under}>{note ? <T size={11} lh={14} color={C.dim} center>{note}</T> : null}{ch ? <ChannelChip c={ch} h={17} /> : null}</View> : null;
+  const note = noteOf(g), ch = plain ? undefined : channelOf(g);
+  return note || ch ? <View style={s.under}>{note ? <Note t={note} /> : null}{ch ? <ChannelChip c={ch} h={17} /> : null}</View> : null;
 };
-/** A live game of mine: large crests and score. */
+/** A live game of mine: large crests and score. The channel stands between the teams; a sentence gets a line of its own below their names. */
 export const BigGame = memo(function BigGame({ g }: { g: Game }) {
+  const note = noteOf(g), ch = channelOf(g);
   return (
     <Press onPress={() => openGame(g.id)} label={said(g)} style={s.big}>
       <View style={{ flexDirection: 'row' }}>
         <View style={s.side}><Crest id={g.homeCompetitor.id} size={40} /><T size={12.5} lh={15} center>{g.homeCompetitor.name}</T></View>
-        <View style={s.mid}><T size={11} lh={14} color={isLive(g) ? C.red : C.dim}>{stateText(g)}</T><Score g={g} size={22.5} w={600} /></View>
+        <View style={s.mid}><T size={11} lh={14} color={isLive(g) ? C.red : C.dim}>{stateText(g)}</T><View><Score g={g} size={22.5} w={600} /><Reds n={g.homeCompetitor.redCards} big /><Reds n={g.awayCompetitor.redCards} away big /></View>{ch ? <View style={{ marginTop: 6 }}><ChannelChip c={ch} h={17} /></View> : null}</View>
         <View style={s.side}><Crest id={g.awayCompetitor.id} size={40} /><T size={12.5} lh={15} center>{g.awayCompetitor.name}</T></View>
       </View>
-      <Under g={g} />
+      {note ? <View style={s.note}><Note t={note} /></View> : null}
     </Press>
   );
 });
@@ -45,7 +48,7 @@ const Team = ({ c, away, done }: { c: Competitor; away?: boolean; done: boolean 
   const crest = <View><Crest id={c.id} size={24} />{c.isQualified || c.toQualify ? <View accessibilityLabel="העפילה" style={[s.through, away ? { end: -8 } : { start: -8 }]}><Through size={8} /></View> : null}</View>;
   return <View style={s.team}>{away ? <>{crest}{name}</> : <>{name}{crest}</>}</View>;
 };
-const Reds = ({ n = 0, away }: { n?: number; away?: boolean }) => (n > 0 ? <View accessibilityLabel={`כרטיסים אדומים: ${n}`} style={[s.red, away ? { end: 8 } : { start: 8 }]}>{n > 1 ? <T size={8} lh={10} w={700} center>{n}</T> : null}</View> : null);
+const Reds = ({ n = 0, away, big }: { n?: number; away?: boolean; big?: boolean }) => (n > 0 ? <View accessibilityLabel={`כרטיסים אדומים: ${n}`} style={[s.red, big && s.bigRed, away ? { end: big ? -14 : 8 } : { start: big ? -14 : 8 }]}>{n > 1 ? <T size={8} lh={10} w={700} center>{n}</T> : null}</View> : null);
 /** Every other game. dated: lists that span days show the day above the score. plain: without the channel, where it already stands above. */
 export const GameRow = memo(function GameRow({ g, first, dated, plain }: { g: Game; first?: boolean; dated?: boolean; plain?: boolean }) {
   const done = isDone(g), h = g.homeCompetitor, a = g.awayCompetitor;
@@ -69,5 +72,6 @@ const s = StyleSheet.create({
   team: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7.5, paddingHorizontal: 0 }, through: { position: 'absolute', top: -4 },
   rmid: { width: 79, height: 55, alignItems: 'center', justifyContent: 'center' }, over: { position: 'absolute', top: 4 },
   red: { position: 'absolute', top: 22, width: 7.5, height: 10.5, borderRadius: 1.5, backgroundColor: C.red },
+  bigRed: { top: 9 }, note: { marginTop: 10, paddingHorizontal: 12 },
   under: { alignItems: 'center', gap: 5, marginTop: -10, paddingBottom: 6, paddingHorizontal: 12 },
 });

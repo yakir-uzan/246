@@ -16,7 +16,7 @@ export type LineupMember = {
 export type Lineups = { status?: string; formation?: string; members?: LineupMember[] };
 export type Member = { id: number; athleteId?: number; competitorId?: number; name: string; shortName?: string; jerseyNumber?: number };
 export type GameEvent = {
-  competitorId: number; statusId: number; order: number; gameTime: number; addedTime?: number; gameTimeDisplay: string;
+  competitorId: number; /** The half. It and the minute are missing on a goal that was taken back. */ statusId?: number | null; order: number; gameTime: number; addedTime?: number; gameTimeDisplay?: string | null;
   playerId?: number; extraPlayers?: number[]; eventType: { id: number; name: string; subTypeName?: string };
 };
 export type Stage = { id: number; name: string; shortName?: string; homeCompetitorScore: number; awayCompetitorScore: number };
@@ -37,7 +37,7 @@ export type NewsAnswer = { news?: { title: string; url: string; image?: string; 
 export type TeamStat = { id: number; name: string; categoryName?: string; categoryOrder?: number; order?: number; competitorId: number; value: string; markedTeam?: number; /** One of the few numbers shown first. */ isMajor?: boolean };
 export type StandingRow = {
   competitor: Competitor; gamePlayed: number; gamesWon: number; gamesLost: number; gamesEven: number; for: number; against: number; ratio: number; points: number;
-  pct?: string; position: number; /** 1: went up, -1: went down. */ trend?: number; groupNum?: number; destinationNum?: number;
+  pct?: string; position: number; /** 1: went up, -1: went down. */ trend?: number; groupNum?: number; destinationNum?: number; /** The game this team plays right now. */ liveGameId?: number;
 };
 export type Standing = {
   competitionId: number; displayName?: string; rows?: StandingRow[]; groups?: { num: number; name: string }[]; destinations?: { num: number; name: string; color: string }[];

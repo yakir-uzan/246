@@ -41,7 +41,7 @@ export const ask = {
     const all = await Promise.all([g.homeCompetitor.id, g.awayCompetitor.id].map(async (id) => ((await have(ask.fixtures('competitors', id))).games ?? []).filter((x) => isPre(x) && x.id !== g.id).sort((x, y) => x.startTime.localeCompare(y.startTime))[0]));
     return all.filter((x, i): x is Game => !!x && all.findIndex((y) => y?.id === x.id) === i);
   } }),
-  standings: (id: number): Ask<Standing[]> => ({ key: `st-${id}`, get: () => api.standings(id), fresh: MIN, every: 2 * MIN }),
+  standings: (id: number): Ask<Standing[]> => ({ key: `st-${id}`, get: () => api.standings(id), fresh: MIN / 2, every: (l) => (l.some((s) => s.rows?.some((r) => r.liveGameId)) ? MIN / 2 : 2 * MIN) }),
   results: (by: By, id: number): Ask<GamesAnswer> => ({ key: `${by}-res-${id}`, get: () => api.results(id, by), fresh: MIN }),
   fixtures: (by: By, id: number): Ask<GamesAnswer> => ({ key: `${by}-fix-${id}`, get: () => api.fixtures(id, by), fresh: 15_000, every: MIN }),
   team: (id: number): Ask<Competitor | null> => ({ key: `team-${id}`, get: () => api.team(id), fresh: HOUR }),

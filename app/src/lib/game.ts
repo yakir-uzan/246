@@ -1,5 +1,6 @@
 import type { Game, GameEvent } from '../api/types';
 import { ltr } from '../ui/theme';
+import { minuteOf } from './timeline';
 
 export const isLive = (g: Game) => g.statusGroup === 3;
 export const isDone = (g: Game) => g.statusGroup === 4;
@@ -20,13 +21,8 @@ export function stateText(g: Game): string {
   }
   return isPre(g) && /טרם/.test(g.statusText) ? '' : g.statusText;
 }
-/** 45'+2 - added time after the regular minute. A Hebrew geresh here would flip the order. */
-export function minute(e: Pick<GameEvent, 'gameTimeDisplay' | 'addedTime'>): string {
-  const [base = '', plus] = e.gameTimeDisplay.replace(/['׳]/g, '').split('+');
-  const add = plus ? Number(plus) : e.addedTime ?? 0;
-  return ltr(add > 0 ? `${base}'+${add}` : `${base}'`);
-}
-export const inOrder = (l: GameEvent[]) => [...l].sort((a, b) => a.statusId - b.statusId || a.gameTime - b.gameTime || (a.addedTime ?? 0) - (b.addedTime ?? 0) || a.order - b.order);
+/** A minute, kept left to right. A Hebrew geresh here would flip the order. */
+export const minute = (e: Pick<GameEvent, 'gameTimeDisplay' | 'addedTime'>): string => { const t = minuteOf(e); return t && ltr(t); };
 export const EV = { goal: 1, yellow: 2, red: 3, woodwork: 12, sub: 1000 } as const;
 
 /* Team colours that stay readable on the dark background and apart from each other. */

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { GameEvent } from '../api/types';
-import { EV, FOOTBALL, inOrder, isDone, isLive, minute, points } from '../lib/game';
+import { EV, FOOTBALL, isDone, isLive, minute, points } from '../lib/game';
+import { inOrder } from '../lib/timeline';
 import { Box, Press, Tabs } from '../ui/kit';
 import { Swap, Watch, Woodwork } from '../ui/Icon';
 import { Fold, Swap as Change } from '../ui/motion';

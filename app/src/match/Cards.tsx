@@ -20,12 +20,7 @@ export function TablePeek({ more }: { more: () => void }) {
   const two = [g.homeCompetitor, g.awayCompetitor];
   const rows = (live.data ?? []).flatMap((s) => s.rows ?? []).filter((r) => two.some((c) => c.id === r.competitor.id)).slice(0, 2).sort((a, b) => a.position - b.position);
   if (rows.length < 2) return null;
-  const score = (team: number) => {
-    if (isPre(g)) return null;
-    const [us, them] = team === two[0]!.id ? two : [two[1]!, two[0]!], d = (us!.score ?? 0) - (them!.score ?? 0);
-    return <View style={[s.score, { backgroundColor: d > 0 ? C.green : d < 0 ? C.red : '#46555e' }]}><Score g={g} size={11.5} w={600} color="#fff" /></View>;
-  };
-  return <Box title="מיקום בטבלה"><Rows rows={rows} basket={g.sportId !== FOOTBALL} score={isLive(g) ? score : undefined} /><More onPress={more} /></Box>;
+  return <Box title="מיקום בטבלה"><Rows rows={rows} basket={g.sportId !== FOOTBALL} game={g} /><More onPress={more} /></Box>;
 }
 
 /** What the people said before the game. Shown only: voting is in 365's own app. */
@@ -84,7 +79,6 @@ export function Tips() {
   return <Box title="המלצות">{live.data.map((t, i) => <View key={t.id} style={[s.tip, !i && { borderTopWidth: 0 }]}><T size={12.5} lh={18}>{t.text}</T></View>)}</Box>;
 }
 const s = StyleSheet.create({
-  score: { borderRadius: 11, paddingHorizontal: 8, paddingVertical: 2 },
   votes: { paddingTop: 14, paddingBottom: 16, gap: 4 }, options: { flexDirection: 'row', paddingTop: 14 }, option: { flex: 1, alignItems: 'center', gap: 14 },
   ref: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 }, who: { flex: 1, alignItems: 'center', gap: 6 }, stat: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', paddingStart: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: C.line },
