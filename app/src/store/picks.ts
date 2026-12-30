@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { withLeague, withTeam, type Recaps } from '../lib/recaps';
 
 /** What Yakir follows, kept on the phone only. The first list comes from his own 365 screenshot (26.12.2026). */
 export type Pick = { id: number; name: string; sport: number; color?: string; national?: boolean };
 export type Order = { news?: string[]; channels?: string[] };
-export type Picks = { teams: Pick[]; favs: number[]; leagues: Pick[]; players: Pick[]; games: number[]; /** The order he dragged the news sites and the channels into. */ order?: Order; /** When a pick was last changed; 0 = never. */ at: number; ready: boolean };
+export type Picks = { teams: Pick[]; favs: number[]; leagues: Pick[]; players: Pick[]; games: number[]; /** The order he dragged the news sites and the channels into. */ order?: Order; /** Which recaps ring, once chosen by hand. */ recaps?: Recaps; /** When a pick was last changed; 0 = never. */ at: number; ready: boolean };
 const KEY = 'picks-1';
 const first: Picks = {
   favs: [132, 562, 105],
@@ -28,7 +29,7 @@ const set = (p: Picks) => { keep({ ...p, at: Date.now() }); picked.forEach((f) =
 /** Rings after Yakir changed a pick, not when a backup came in. */
 export const onPicked = (f: () => void) => { picked.add(f); return () => { picked.delete(f); }; };
 /** Puts in place a newer list from the backup. */
-export const takePicks = (p: Omit<Picks, 'ready'>) => keep({ order: now.order, ...p, ready: true });
+export const takePicks = (p: Omit<Picks, 'ready'>) => keep({ order: now.order, recaps: now.recaps, ...p, ready: true });
 void AsyncStorage.getItem(KEY).then((t) => show(t ? { ...first, ...(JSON.parse(t) as Partial<Picks>), ready: true } : { ...first, ready: true })).catch(() => show({ ...first, ready: true }));
 
 /** The picks as kept on the phone, also when no screen is open. */
@@ -40,6 +41,8 @@ export const picks = {
   league: (p: Pick) => set({ ...now, leagues: now.leagues.some((t) => t.id === p.id) ? now.leagues.filter((t) => t.id !== p.id) : [p, ...now.leagues] }),
   player: (p: Pick) => set({ ...now, players: now.players.some((t) => t.id === p.id) ? now.players.filter((t) => t.id !== p.id) : [p, ...now.players] }),
   fav: (p: Pick) => set({ ...now, favs: flip(now.favs, p.id), teams: now.teams.some((t) => t.id === p.id) ? now.teams : [p, ...now.teams] }),
+  recapTeam: (id: number, ring: boolean) => set({ ...now, recaps: withTeam(now, id, ring) }),
+  recapLeague: (id: number, ring: boolean) => set({ ...now, recaps: withLeague(now, id, ring, Date.now()) }),
   order: (o: Order) => set({ ...now, order: { ...now.order, ...o } }),
   game: (id: number) => set({ ...now, games: flip(now.games, id).slice(-60) }),
 };

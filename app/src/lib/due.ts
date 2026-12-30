@@ -4,13 +4,13 @@ export type Kind = 'live' | 'recap';
 export const mark = (id: number, k: Kind) => `${id}-${k}`;
 const DAY = 24 * 3600_000;
 
-/** Games of the favourite teams, and starred games, that are running or ended within the last day and have not rung yet. */
-export function due<G extends Row>(games: G[], favs: number[], starred: number[], told: string[], state: (g: G) => Kind | null, now: number): { g: G; k: Kind }[] {
+/** Games that were asked for, and starred games, that are running or ended within the last day and have not rung yet. */
+export function due<G extends Row>(games: G[], wants: (g: G, k: Kind) => boolean, starred: number[], told: string[], state: (g: G) => Kind | null, now: number): { g: G; k: Kind }[] {
   const seen = new Set<number>();
   return games.flatMap((g) => {
     const k = state(g);
     if (!k || seen.has(g.id) || told.includes(mark(g.id, k)) || now - Date.parse(g.startTime) > DAY) return [];
-    if (!favs.includes(g.homeCompetitor.id) && !favs.includes(g.awayCompetitor.id) && !starred.includes(g.id)) return [];
+    if (!starred.includes(g.id) && !wants(g, k)) return [];
     seen.add(g.id);
     return [{ g, k }];
   });

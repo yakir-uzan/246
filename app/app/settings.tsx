@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,17 +9,10 @@ import { alertsOn, setAlerts } from '../src/lib/alerts';
 import { TRIAL } from '../src/playback/trial';
 import { setWish, useWish } from '../src/trace/trace';
 import { Right } from '../src/ui/Icon';
-import { Card, PageHead, Press } from '../src/ui/kit';
+import { Card, PageHead, Row, SwitchRow } from '../src/ui/kit';
 import { T } from '../src/ui/T';
 import { UYCredit } from '../src/ui/UYCredit';
 import { C } from '../src/ui/theme';
-
-const Row = ({ label, value, onPress, first }: { label: string; value?: ReactNode; onPress?: () => void; first?: boolean }) => (
-  <Press onPress={onPress} label={label} style={[s.row, !first && s.sep]}>
-    <T size={14}>{label}</T>
-    {typeof value === 'string' ? <T size={12.5} color={C.dim}>{value}</T> : value}
-  </Press>
-);
 
 export default function Settings() {
   const { top, bottom } = useSafeAreaInsets();
@@ -36,11 +29,12 @@ export default function Settings() {
         <Card>
           <Row first label="הבחירות שלי" onPress={() => router.navigate('/picks')} value={<Right size={18} color={C.dim} />} />
           {googleHere() ? <Row label="חשבון גוגל" onPress={account} value={me.busy ? 'מתחבר…' : me.problem || me.email || 'התחברות'} /> : null}
-          <Row label="התראות למועדפים" onPress={() => flip(!ring)} value={<Switch value={ring} onValueChange={flip} accessibilityLabel="התראות למועדפים" trackColor={{ true: C.blue, false: C.inset }} thumbColor="#fff" />} />
+          <SwitchRow label="התראות" on={ring} onChange={flip} />
+          {ring ? <Row label="התראות על תקצירים" onPress={() => router.navigate('/recaps')} value={<Right size={18} color={C.dim} />} /> : null}
           <Row label="ניקוי נתונים שמורים" onPress={() => void startOver().then((ok) => setCleared(ok ? 'ok' : 'fail'))} value={cleared === 'ok' ? 'נוקה' : cleared === 'fail' ? 'לא הצליח' : undefined} />
-          <Row label="מצב אבחון" onPress={() => setWish({ debug: !wish.debug })} value={<Switch value={wish.debug} onValueChange={(debug) => setWish({ debug })} accessibilityLabel="מצב אבחון" trackColor={{ true: C.blue, false: C.inset }} thumbColor="#fff" />} />
+          <SwitchRow label="מצב אבחון" on={wish.debug} onChange={(debug) => setWish({ debug })} />
           {wish.debug ? <Row label="אבחון השידורים" onPress={() => router.navigate('/debug')} value={<Right size={18} color={C.dim} />} /> : null}
-          {wish.debug ? <Row label="יומן מפורט" onPress={() => setWish({ detail: !wish.detail })} value={<Switch value={wish.detail} onValueChange={(detail) => setWish({ detail })} accessibilityLabel="יומן מפורט" trackColor={{ true: C.blue, false: C.inset }} thumbColor="#fff" />} /> : null}
+          {wish.debug ? <SwitchRow label="יומן מפורט" on={wish.detail} onChange={(detail) => setWish({ detail })} /> : null}
           {TRIAL ? <Row label="בדיקת ניגון" onPress={() => router.navigate('/trial')} value={<Right size={18} color={C.dim} />} /> : null}
           <Row label="גרסה" value={Constants.expoConfig?.version ?? ''} />
         </Card>
@@ -54,6 +48,4 @@ export default function Settings() {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   body: { flexGrow: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, paddingHorizontal: 14, gap: 12 },
-  sep: { borderTopWidth: 1, borderColor: C.line },
 });

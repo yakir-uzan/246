@@ -11,6 +11,7 @@ import { filmOf } from '../video/film';
 import { due, mark } from './due';
 import { isDone, isLive } from './game';
 import { setMornings } from './mornings';
+import { wantsRecap } from './recaps';
 import { gamesChannel } from './remind';
 
 const TOLD = 'told-1', OFF = 'alerts-off', TASK = 'films';
@@ -30,7 +31,7 @@ async function morning(): Promise<void> {
 }
 
 let busy = false;
-/** Rings once for each game of a favourite team when its official broadcast opens, and once when its recap is up. */
+/** Rings once when the official broadcast of a favourite team's game opens, and once when a recap that was chosen is up. */
 async function look(): Promise<void> {
   if (busy || Platform.OS === 'web') return;
   busy = true;
@@ -41,7 +42,7 @@ async function look(): Promise<void> {
     const mine = await picksReady(), now = Date.now();
     const days = await Promise.all([new Date(now), new Date(now - 864e5)].map((d) => have(ask.day(d), true)));
     const told = JSON.parse((await AsyncStorage.getItem(TOLD)) ?? '[]') as string[];
-    for (const { g, k } of due(days.flatMap((d) => d.games ?? []), mine.favs, mine.games, told, (x) => (isDone(x) ? 'recap' : isLive(x) ? 'live' : null), now)) {
+    for (const { g, k } of due(days.flatMap((d) => d.games ?? []), (x, k) => (k === 'recap' ? wantsRecap(mine, x) : mine.favs.includes(x.homeCompetitor.id) || mine.favs.includes(x.awayCompetitor.id)), mine.games, told, (x) => (isDone(x) ? 'recap' : isLive(x) ? 'live' : null), now)) {
       if (k === 'live') {
         const data = await have(ask.schedules()).catch(() => []);
         if (!eventLinks(g, data).length) continue;
@@ -49,7 +50,7 @@ async function look(): Promise<void> {
         if (!matched.length) continue;
       } else if (!await filmOf(g).catch(() => null)) continue;
       told.push(mark(g.id, k));
-      await AsyncStorage.setItem(TOLD, JSON.stringify(told.slice(-200)));
+      await AsyncStorage.setItem(TOLD, JSON.stringify(told.slice(-600)));
       await gamesChannel(N);
       await N.scheduleNotificationAsync({ identifier: mark(g.id, k), content: { title: `${g.homeCompetitor.name} - ${g.awayCompetitor.name}`, body: k === 'live' ? 'נמצא עמוד שידור למשחק' : 'התקציר עלה לאפליקציה', data: { game: g.id } }, trigger: Platform.OS === 'android' ? { channelId: 'games' } : null });
     }

@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { facePic, flagPic, leaguePic, teamPic } from '../api/client';
@@ -55,6 +55,17 @@ export function Press({ onPress, onLong, children, style, label, selected, slop,
 }
 export const IconButton = ({ label, onPress, children, selected }: { label: string; onPress: () => void; children: ReactNode; selected?: boolean }) => <Press sink label={label} selected={selected} onPress={onPress} style={s.icon}>{children}</Press>;
 
+/** A line of a settings card: what it is, and its value or where it leads. */
+export const Row = ({ label, value, onPress, first, icon }: { label: string; value?: ReactNode; onPress?: () => void; first?: boolean; icon?: ReactNode }) => (
+  <Press onPress={onPress} label={label} style={[s.line, first && { borderTopWidth: 0 }]}>
+    {icon}<T size={14} style={{ flex: 1 }}>{label}</T>
+    {typeof value === 'string' ? <T size={12.5} color={C.dim}>{value}</T> : value}
+  </Press>
+);
+export const SwitchRow = ({ label, on, onChange, first, icon }: { label: string; on: boolean; onChange: (on: boolean) => void; first?: boolean; icon?: ReactNode }) => (
+  <Row label={label} first={first} icon={icon} onPress={() => onChange(!on)} value={<Switch value={on} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: C.blue, false: C.inset }} thumbColor="#fff" />} />
+);
+
 /* ---------- choosing ---------- */
 type Choice<K extends string> = { items: { k: K; t: string; /** Something there is happening now. */ dot?: boolean }[]; value: K; onChange: (k: K) => void; /** The row can be put in another order by dragging. */ onOrder?: (keys: K[]) => void; pin?: number };
 /** The underlined tabs at the top of a screen or a card. */
@@ -94,6 +105,7 @@ export const s = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: R.card, marginHorizontal: 8, marginTop: 10, overflow: 'hidden' },
   box: { marginTop: 32 }, head: { height: 31, justifyContent: 'center', paddingHorizontal: 8, borderBottomWidth: 1, borderColor: C.line },
   kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 11, borderTopWidth: 1, borderColor: C.line, marginTop: -1 },
+  line: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 14, gap: 12, borderTopWidth: 1, borderColor: C.line },
   icon: { minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   tabHead: { minHeight: 38 }, tabTop: { minHeight: 43, paddingTop: 9 }, tab: { minHeight: 39, alignItems: 'center', justifyContent: 'center' }, under: { bottom: 0, height: 2, backgroundColor: C.blue },
   pills: { backgroundColor: C.card, borderBottomWidth: 1, borderColor: C.line, paddingVertical: 2 },
