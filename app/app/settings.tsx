@@ -34,7 +34,7 @@ export default function Settings() {
         <Card>
           <Row first label="הבחירות שלי" onPress={() => router.navigate('/picks')} value={<Right size={18} color={C.dim} />} />
           {googleHere() ? <Row label="חשבון גוגל" onPress={account} value={me.busy ? 'מתחבר…' : me.problem || me.email || 'התחברות'} /> : null}
-          <Row label="התראה על שידור ותקציר" onPress={() => flip(!ring)} value={<Switch value={ring} onValueChange={flip} accessibilityLabel="התראה על שידור ותקציר למועדפים" trackColor={{ true: C.blue, false: C.inset }} thumbColor="#fff" />} />
+          <Row label="התראות למועדפים" onPress={() => flip(!ring)} value={<Switch value={ring} onValueChange={flip} accessibilityLabel="התראות למועדפים" trackColor={{ true: C.blue, false: C.inset }} thumbColor="#fff" />} />
           <Row label="ניקוי נתונים שמורים" onPress={() => void startOver().then((ok) => setCleared(ok ? 'ok' : 'fail'))} value={cleared === 'ok' ? 'נוקה' : cleared === 'fail' ? 'לא הצליח' : undefined} />
           <Row label="גרסה" value={Constants.expoConfig?.version ?? ''} />
         </Card>
