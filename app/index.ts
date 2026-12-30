@@ -1,4 +1,5 @@
 import 'expo-router/entry';
+import './src/lib/alerts';
 import { Platform, TurboModuleRegistry } from 'react-native';
 
 // The home-screen widget draws without an open screen. Its module is only in the installed app, not in Expo Go.
