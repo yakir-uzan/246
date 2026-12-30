@@ -1,7 +1,7 @@
 /** The morning list: one ring a day with the games of that day. Pure, tested in test/morning.test.ts. */
 export type Next = { id: number; startTime: string; homeCompetitor: { id: number; name: string }; awayCompetitor: { id: number; name: string } };
 export type Morning = { id: string; at: Date; title: string; body: string };
-export const MORNING = 'morning-', HOUR = 7;
+export const MORNING = 'morning-', HOUR = 9;
 const DAYS = 7, pad = (n: number) => String(n).padStart(2, '0');
 
 /** One ring for each of the coming mornings that has a game of a favourite team or a starred one. A day runs from ring to ring, so a game after midnight belongs to the evening before it. */

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ask } from '../api/asks';
 import { have, peek } from '../api/store';
 import type { Game } from '../api/types';
@@ -7,7 +8,7 @@ import { MORNING, mornings } from './morning';
 import { gamesChannel } from './remind';
 
 type N = typeof import('expo-notifications');
-const FRESH = 3600_000;
+const FRESH = 3600_000, TRIED = 'try-morning-1';
 
 async function coming(favs: number[], starred: number[]): Promise<Game[]> {
   const known = starred.filter((id) => { const g = peek<Game | null>(ask.game(id).key); return !g || !isDone(g); });
@@ -25,6 +26,11 @@ async function plan(n: N, on: boolean): Promise<void> {
   await Promise.all(set.filter((id) => !list.some((m) => m.id === id)).map((id) => n.cancelScheduledNotificationAsync(id)));
   if (list.length) await gamesChannel(n);
   for (const m of list) await n.scheduleNotificationAsync({ identifier: m.id, content: { title: m.title, body: m.body }, trigger: { type: n.SchedulableTriggerInputTypes.DATE, date: m.at, channelId: 'games' } });
+  // Once on each phone: the nearest list, a minute after the first open, to see that it rings while the app is closed.
+  const [m] = list;
+  if (!m || await AsyncStorage.getItem(TRIED)) return;
+  await n.scheduleNotificationAsync({ identifier: TRIED, content: { title: `בדיקה: ${m.title.replace('היום', `ב־${m.at.getDate()}.${m.at.getMonth() + 1}`)}`, body: m.body }, trigger: { type: n.SchedulableTriggerInputTypes.DATE, date: new Date(Date.now() + 60_000), channelId: 'games' } });
+  await AsyncStorage.setItem(TRIED, '1');
 }
 let line: Promise<void> = Promise.resolve();
 /** One at a time, so an older list never lands on a newer one. */
