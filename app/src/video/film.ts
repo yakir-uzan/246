@@ -3,7 +3,7 @@ import { readDisk, writeDisk } from '../api/disk';
 import type { Game } from '../api/types';
 import { BASKETBALL, isDone } from '../lib/game';
 import type { Source } from './Player';
-import { findRecap, type Clip, type Team } from './recap';
+import { findRecap, isBest, type Clip, type Team } from './recap';
 import { officialLives } from './youtube';
 
 /** What the picture's place shows. */
@@ -30,8 +30,10 @@ export async function filmOf(g: Game): Promise<Film | null> {
     return first ? { ...first, more } : null;
   }
   const key = `takzir-${g.id}`, had = readDisk<Clip>(key);
-  if (had) return toFilm(had.data);
-  const c = await findRecap({ home: team(g.homeCompetitor), away: team(g.awayCompetitor), start: Date.parse(g.startTime), basket: g.sportId === BASKETBALL }, get);
+  // A better file may come up later the same day, so a recap that is not the best one is looked for again.
+  const settled = had && (isBest(had.data) || Date.now() - Date.parse(g.startTime) > 864e5 || Date.now() - had.at < 18e5);
+  if (settled) return toFilm(had.data);
+  const c = await findRecap({ home: team(g.homeCompetitor), away: team(g.awayCompetitor), start: Date.parse(g.startTime), basket: g.sportId === BASKETBALL }, get).catch((e: unknown) => { if (had) return had.data; throw e; }) ?? had?.data;
   if (c) writeDisk(key, c);
   return c ? toFilm(c) : null;
 }

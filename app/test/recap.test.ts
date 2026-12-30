@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findRecap, fits, oneList, sport1List, sport5List, type Clip, type Played } from '../src/video/recap.ts';
+import { findRecap, fits, isBest, oneList, sport1List, sport5List, type Clip, type Played } from '../src/video/recap.ts';
 
 const start = Date.parse('2026-12-26T17:30:00+02:00'), H = 36e5;
 const game = (home: string, x: number, away: string, y: number, o: Partial<Played> = {}, sh?: string, sa?: string): Played => ({ home: { name: home, short: sh, score: x }, away: { name: away, short: sa, score: y }, start, basket: false, ...o });
@@ -29,6 +29,14 @@ test('addresses outside the sites are dropped', () => {
   assert.equal(oneList(JSON.stringify({ Data: { Videos: { Items: [{ Title: { Main: 'x' }, Date: '2026-12-26T10:00:00', URL: { Mobile: 'https://evil.example/' } }] } } })).length, 0);
   const c = sport5List('{"Category":{"Category":{"Items":{"Item":{"title":"x","url":"https://vod.sport5.co.il/?Vi=1","stream_url_bak":"https://evil.example/p","video_date":"26.12.26 - 23:13"}}}}}');
   assert.equal(c.length, 1); assert.equal(c[0]?.player, undefined);
+});
+test('the site with the best picture comes first, but not with a clip of a single goal', async () => {
+  const one = (Length: string) => JSON.stringify({ Data: { Videos: { Items: [{ Title: { Main: 'תקציר: מכבי חיפה - הפועל רעננה 0:2' }, Length, Date: '2026-12-26T21:00:00', URL: { Mobile: 'https://www.one.co.il/VOD/Play/1/' } }] } } });
+  const five = '{"Category":{"Category":{"Items":{"Item":{"title":"תקציר: מכבי חיפה - הפועל רעננה 0:2","url":"https://vod.sport5.co.il/?Vi=1","video_date":"26.12.26 - 23:13"}}}}}';
+  const from = (l: string) => findRecap(cup, async (u) => { if (u.includes('one.co.il')) return one(l); if (u.includes('sport5')) return five; throw new Error('down'); });
+  const long = await from('00:02:39'), short = await from('00:00:52');
+  assert.equal(long?.site, 'ONE'); assert.equal(long.secs, 159); assert.ok(isBest(long));
+  assert.equal(short?.site, 'ספורט 5'); assert.ok(!isBest(short));
 });
 test('one site down does not hide the others; all down is an error', async () => {
   const one = JSON.stringify({ Data: { Videos: { Items: [{ Title: { Main: 'תקציר: מכבי חיפה - הפועל רעננה 0:2' }, Date: '2026-12-26T21:00:00', URL: { Mobile: 'https://www.one.co.il/VOD/Play/1/' } }] } } });

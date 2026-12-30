@@ -1,5 +1,5 @@
 /** Finding a game's recap on the Israeli sports sites. Hebrew only. Pure apart from `get`; tested in test/recap.test.ts. */
-export type Clip = { site: SiteName; title: string; /** The clip's own page on the site. */ page: string; /** The site's own player, when it can be shown in the picture's place. */ player?: string; image?: string; at?: number; basket?: boolean };
+export type Clip = { site: SiteName; title: string; /** How long it is, in seconds. */ secs?: number; /** The clip's own page on the site. */ page: string; /** The site's own player, when it can be shown in the picture's place. */ player?: string; image?: string; at?: number; basket?: boolean };
 export type SiteName = 'ספורט 1' | 'ספורט 5' | 'ONE';
 export type Team = { name: string; short?: string; score?: number };
 export type Played = { home: Team; away: Team; start: number; basket: boolean };
@@ -42,7 +42,7 @@ export function named(title: string[], t: Team): 0 | 1 | 2 {
   }
   return (full[0]?.length ?? 0) > 2 && find(title, full.slice(0, 1)) >= 0 ? 1 : 0;
 }
-const NOT = /נוער|נשים|נערים|עד גיל|U ?\d\d|המשחק המלא|מסיבת עיתונאים|ראיון|לקראת|אולפן|פודקאסט/i;
+const NOT = /נוער|הצעירים|העתיד|עתיד ב|יש עתיד|נשים|נערים|עד גיל|U ?\d\d|המשחק המלא|מסיבת עיתונאים|ראיון|לקראת|אולפן|פודקאסט/i;
 const TOLD = /תקציר|ניצח|מנצח|נצח|גבר|הביס|הפסיד|הפסד|הדיח|תיקו|נכנע|חילק/;
 
 export function fits(c: Clip, m: Played): boolean {
@@ -96,21 +96,24 @@ async function sport5(m: Played, get: Get): Promise<Clip | null> {
 }
 
 // ---- ONE: its recap lists. Plays on its own page.
-type OneRow = { Title?: { Main?: string }; Date?: string; URL?: { Mobile?: string }; Photo?: { URL?: Record<string, unknown> }[] };
+type OneRow = { Title?: { Main?: string }; Length?: string; Date?: string; URL?: { Mobile?: string }; Photo?: { URL?: Record<string, unknown> }[] };
 const ONE_LISTS = { ball: [9, 113, 56], hoop: [19] };
-export const oneList = (text: string, basket?: boolean): Clip[] => ((JSON.parse(text) as { Data?: { Videos?: { Items?: OneRow[] } } }).Data?.Videos?.Items ?? []).flatMap((r) => { const page = under(r.URL?.Mobile, 'www.one.co.il'); return page && r.Title?.Main && r.Date ? [{ site: 'ONE' as const, title: plain(r.Title.Main), page, at: Date.parse(`${r.Date}+02:00`), basket, image: under(r.Photo?.[0]?.URL?.Video_43, 'photo.one.co.il') }] : []; });
-async function one(m: Played, get: Get): Promise<Clip | null> {
+export const oneList = (text: string, basket?: boolean): Clip[] => ((JSON.parse(text) as { Data?: { Videos?: { Items?: OneRow[] } } }).Data?.Videos?.Items ?? []).flatMap((r) => { const page = under(r.URL?.Mobile, 'www.one.co.il'); return page && r.Title?.Main && r.Date ? [{ site: 'ONE' as const, title: plain(r.Title.Main), page, at: Date.parse(`${r.Date}+02:00`), secs: r.Length?.split(':').reduce((n, x) => n * 60 + Number(x), 0), basket, image: under(r.Photo?.[0]?.URL?.Video_43, 'photo.one.co.il') }] : []; });
+async function one(m: Played, get: Get, least = 0): Promise<Clip | null> {
   for (const id of m.basket ? ONE_LISTS.hoop : ONE_LISTS.ball) {
-    const c = oneList(await get(`https://www.one.co.il/JSON/v6/Videos/VOD/${id}/?page=1&qty=60`), m.basket).find((x) => fits(x, m));
+    const c = oneList(await get(`https://www.one.co.il/JSON/v6/Videos/VOD/${id}/?page=1&qty=60`), m.basket).find((x) => (x.secs ?? 0) >= least && fits(x, m));
     if (c) return c;
   }
   return null;
 }
+/** ONE's files are 1080 lines, the other two sites' 720. Its short clips are a single goal, not a recap, so they are only a last resort. */
+const RECAP = 80;
+export const isBest = (c: Clip) => c.site === 'ONE' && (c.secs ?? 0) >= RECAP;
 
-/** The first site that has the recap. One site being down does not hide the others; all of them down is an error. */
+/** The best picture first: the first site that has the recap. One site being down does not hide the others; all of them down is an error. */
 export async function findRecap(m: Played, get: Get): Promise<Clip | null> {
   let down = 0;
-  for (const site of [sport1, sport5, one]) { try { const c = await site(m, get); if (c) return c; } catch { down++; } }
-  if (down === 3) throw new Error('no site answered');
+  for (const site of [(p: Played, g: Get) => one(p, g, RECAP), sport1, sport5, one]) { try { const c = await site(m, get); if (c) return c; } catch { down++; } }
+  if (down === 4) throw new Error('no site answered');
   return null;
 }

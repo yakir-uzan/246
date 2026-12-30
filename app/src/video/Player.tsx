@@ -60,8 +60,8 @@ export function Player({ src, image, onError, onReport, onSee, keepSize = false,
     setTouch((n) => n + 1);
   }, [live]);
 
+  // Live pictures only: a recap is always shown whole.
   const fill = size === 'full' && win.width > win.height;
-  useEffect(() => { if (own) web.current?.injectJavaScript(`window.app246&&window.app246('wide',${fill});true;`); }, [fill, own, seen]);
   // The buttons leave by themselves while the picture runs.
   useEffect(() => { if (!shown || !now.on || drag !== null || menu) return; const t = setTimeout(() => setShown(false), 3200); return () => clearTimeout(t); }, [shown, now.on, touch, drag, menu]);
   const at = drag ?? now.t, edge = size === 'in' ? { top: 0, bottom: 0, side: 0 } : { top: pad.top, bottom: pad.bottom, side: Math.max(pad.left, pad.right) };

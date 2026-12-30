@@ -30,6 +30,7 @@ import { Close, Play } from '../ui/Icon';
 import { T } from '../ui/T';
 import { C } from '../ui/theme';
 import type { Film } from './film';
+import { FilmTools } from './FilmTools';
 import { Player } from './Player';
 import { showVideoLogo } from './liveLogo';
 import { setSize, useSize, useSizeGuard } from './size';
@@ -123,6 +124,7 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
           onSee={(x) => { if (typeof x === 'string') return; if (x.pic) trace.current?.picture(true); trace.current?.stand({ at: x.t, on: x.on, wait: x.wait, ad: x.ad }); }}
           onReport={(r) => { if (r.s === 1) trace.current?.picture(false, 'the official player does not show its picture to the app'); trace.current?.stand({ at: r.t, on: r.s === 1, wait: r.s === 3 }, false); }} />}
     </View>
+    {done && v && 'site' in v.play && size === 'in' ? <FilmTools film={v} name={name} /> : null}
     {live && v && films.length > 1 && size === 'in' ? <Pills items={films.map((f) => ({ k: f.page, t: f.owner }))} value={v.page} onChange={(k) => { const f = films.find((x) => x.page === k); if (f) play(f); }} /> : null}
   </>);
 }

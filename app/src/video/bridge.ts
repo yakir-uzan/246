@@ -19,21 +19,21 @@ var hid=true,loud=false,hushed=[],hush=function(v){if(hid&&!v.muted){loud=true;i
 var start=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){hush(this);return start.apply(this,arguments)};
 ['play','playing','volumechange'].forEach(function(n){document.addEventListener(n,function(e){if(e.target&&e.target.play)hush(e.target)},true)});
 // rtl-ok: fills the whole frame on all four sides, over the site's own CSS; no direction involved
-var css=document.createElement('style');css.textContent='.video-js .vjs-control-bar,.video-js .vjs-big-play-button,.video-js .vjs-poster{opacity:0!important;pointer-events:none!important}html,body{background:#000!important}.app246-fill{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;height:100%!important;max-width:none!important;padding:0!important;margin:0!important;transform:none!important;z-index:2147483000!important}.app246-fill>video{width:100%!important;height:100%!important;object-fit:contain!important}.app246-wide .app246-fill>video{object-fit:cover!important}';
+var css=document.createElement('style');css.textContent='.video-js .vjs-control-bar,.video-js .vjs-big-play-button,.video-js .vjs-poster{opacity:0!important;pointer-events:none!important}html,body{background:#000!important}.app246-fill{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;height:100%!important;max-width:none!important;padding:0!important;margin:0!important;transform:none!important;z-index:2147483000!important}.app246-fill>video{width:100%!important;height:100%!important;object-fit:contain!important}';
 var main=function(){return document.querySelector('.video-js video')||document.querySelector('video')};
 var box=function(){var v=main();return v&&(v.closest('.video-js')||v.parentElement)};
 var ad=function(){var v=main(),b=box();if(!v)return false;if(b&&/vjs-ad-(playing|loading)/.test(b.className))return true;return others().length>0};
-// The film's qualities: the site's own list of files, or the levels written in its stream. A change keeps the place and does not start the advertisements again.
+// The film's qualities: the site's own list of files, or the levels written in its stream. It begins with the best one. A change keeps the place and does not start the advertisements again.
 var qs=[],qAt=0,qFor='',hold=null;
 var tellQ=function(){say({k:'quality',list:qs.map(function(q){return q.n}),at:qAt})};
 var findQ=function(){var v=main(),b=box(),p=b&&b.player,cs=(p&&p.currentSrc&&p.currentSrc())||v.currentSrc;if(!cs||qFor)return;qFor=cs;
 var one=function(){qs=[{n:v.videoHeight?v.videoHeight+'p':'רגילה'}];qAt=0;tellQ()};
 var l=(p&&p.currentSources?p.currentSources():[]).filter(function(x){return x.res});
-if(l.length>1){l.sort(function(a,b){return a.res-b.res});qs=l.map(function(x){return {n:x.res+'p',u:x.src}});qs.forEach(function(q,i){if(q.u===v.currentSrc)qAt=i});tellQ();return}
+if(l.length>1){l.sort(function(a,b){return a.res-b.res});qs=l.map(function(x){return {n:x.res+'p',u:x.src}});qs.forEach(function(q,i){if(q.u===v.currentSrc)qAt=i});tellQ();setQ(qs.length-1);return}
 if(!/\\.m3u8/.test(cs)){one();return}
 fetch(cs).then(function(r){return r.text()}).then(function(t){var a=t.split(/\\r?\\n/),o=[];a.forEach(function(x,i){var w=/BANDWIDTH=(\\d+)/.exec(x),h=/RESOLUTION=\\d+x(\\d+)/.exec(x);if(/^#EXT-X-STREAM-INF/.test(x)&&w&&a[i+1])o.push({w:+w[1],h:h&&+h[1],u:new URL(a[i+1],cs).href})});
 if(o.length<2){one();return}o.sort(function(a,b){return a.w-b.w});var names=o.length===3?['נמוכה','בינונית','גבוהה']:o.length===2?['נמוכה','גבוהה']:null;
-qs=[{n:'אוטומטית',u:cs}].concat(o.map(function(x,i){return {n:x.h?x.h+'p':names?names[i]:Math.round(x.w/1000)+'k',u:x.u,w:x.w}}));qAt=0;tellQ()}).catch(one)};
+qs=[{n:'אוטומטית',u:cs}].concat(o.map(function(x,i){return {n:x.h?x.h+'p':names?names[i]:Math.round(x.w/1000)+'k',u:x.u,w:x.w}}));qAt=0;tellQ();setQ(qs.length-1)}).catch(one)};
 var setQ=function(i){var v=main(),q=qs[i],b=box(),k=b&&b.player&&b.player.tech_,h=k&&(k.vhs||k.hls);if(!q||!q.u||i===qAt)return;
 if(/^blob:/.test(v.currentSrc)&&h&&h.representations){h.representations().forEach(function(r){r.enabled(!q.w||r.bandwidth===q.w)})}
 else{var on=!v.paused;hold=v.currentTime;var back=function(){v.removeEventListener('loadedmetadata',back);v.currentTime=hold;if(on){var r=v.play();r&&r.catch&&r.catch(function(){})}};var there=function(){v.removeEventListener('seeked',there);hold=null};v.addEventListener('loadedmetadata',back);v.addEventListener('seeked',there);v.src=q.u;v.load()}
@@ -47,7 +47,7 @@ var others=function(){return [].filter.call(document.querySelectorAll('video'),f
 var quiet=function(){var v=main();return muted||hid||(!!v&&!v.paused&&others().length>0)};
 var play=function(){want=true;var v=main(),b=box();if(!v)return;if(!v.currentSrc||v.currentTime===0){var p=b&&b.querySelector('.vjs-big-play-button');if(p)p.click()}
 setTimeout(function(){var v=main();if(want&&v&&v.paused&&!ad()){var r=v.play();r&&r.catch&&r.catch(function(){})}},900)};
-window.app246=function(c,x){if(c==='wide'){document.documentElement.classList.toggle('app246-wide',!!x);return}var v=main();if(!v||ad())return;if(c==='play'){play()}else if(c==='pause'){want=false;v.pause()}else if(c==='seek'){v.currentTime=Math.max(0,Math.min(x,(v.duration||x)-.25))}else if(c==='rate'){rate=x;v.playbackRate=x}else if(c==='quality'){setQ(x)}else if(c==='mute'){muted=!!x;v.muted=quiet()}};
+window.app246=function(c,x){var v=main();if(!v||ad())return;if(c==='play'){play()}else if(c==='pause'){want=false;v.pause()}else if(c==='seek'){v.currentTime=Math.max(0,Math.min(x,(v.duration||x)-.25))}else if(c==='rate'){rate=x;v.playbackRate=x}else if(c==='quality'){setQ(x)}else if(c==='mute'){muted=!!x;v.muted=quiet()}};
 var go=setInterval(function(){var v=main(),b=box();if(document.readyState!=='complete')since=Date.now();if(!v||!b||(!v.closest('.video-js')&&document.readyState!=='complete'))return;clearInterval(go);document.head.appendChild(css);b.classList.add('app246-fill');for(var e=b.parentElement;e&&e!==document.body;e=e.parentElement){e.style.setProperty('transform','none','important');e.style.setProperty('filter','none','important')}v.setAttribute('playsinline','');if(!v.muted)loud=true;v.muted=quiet();play()},250);
 // The picture and the sound begin together. A film that ran silently behind the cover goes back to its beginning first, and only then is it shown and heard.
 var rising=false,show=function(){if(!hid)return;hid=false;hushed.forEach(function(x){if(x!==main())x.muted=false});var v=main();if(v)v.muted=quiet();beat()};
