@@ -8,7 +8,7 @@ import { have } from '../api/store';
 import { onPicked, picksReady } from '../store/picks';
 import { eventLinks } from '../streaming/events';
 import { filmOf } from '../video/film';
-import { due, mark } from './due';
+import { due, mark, rings } from './due';
 import { isDone, isLive } from './game';
 import { setMornings } from './mornings';
 import { wantsRecap } from './recaps';
@@ -20,7 +20,7 @@ export const setAlerts = (on: boolean) => { void AsyncStorage.setItem(OFF, on ? 
 
 type N = typeof import('expo-notifications');
 /** Asks only while the app is open: the phone cannot show the question when it woke the app by itself. */
-const allowed = async (n: N) => (await n.getPermissionsAsync()).granted || (AppState.currentState === 'active' && (await n.requestPermissionsAsync()).granted);
+const allowed = async (n: N) => (await n.getPermissionsAsync()).granted || (isOpen() && (await n.requestPermissionsAsync()).granted);
 /** Sets the coming mornings' lists of games, or takes them down when the alerts are off. */
 async function morning(): Promise<void> {
   if (Platform.OS === 'web') return;
@@ -31,6 +31,9 @@ async function morning(): Promise<void> {
 }
 
 let busy = false;
+/** Games whose recap was looked for and not found since the app was last opened. */
+const missing = new Set<number>();
+const isOpen = () => AppState.currentState === 'active';
 /** Rings once when the official broadcast of a favourite team's game opens, and once when a recap that was chosen is up. */
 async function look(): Promise<void> {
   if (busy || Platform.OS === 'web') return;
@@ -48,9 +51,15 @@ async function look(): Promise<void> {
         if (!eventLinks(g, data).length) continue;
         const matched = await have(ask.events(g, data)).catch(() => []);
         if (!matched.length) continue;
-      } else if (!await filmOf(g).catch(() => null)) continue;
+      } else {
+        // A failed search says nothing about the recap, so only a real "not up yet" counts.
+        const film = await filmOf(g).catch(() => undefined);
+        if (film === null && isOpen()) missing.add(g.id);
+        if (!film) continue;
+      }
       told.push(mark(g.id, k));
       await AsyncStorage.setItem(TOLD, JSON.stringify(told.slice(-600)));
+      if (!rings(k, isOpen(), missing.has(g.id))) continue;
       await gamesChannel(N);
       await N.scheduleNotificationAsync({ identifier: mark(g.id, k), content: { title: `${g.homeCompetitor.name} - ${g.awayCompetitor.name}`, body: k === 'live' ? 'נמצא עמוד שידור למשחק' : 'התקציר עלה לאפליקציה', data: { game: g.id } }, trigger: Platform.OS === 'android' ? { channelId: 'games' } : null });
     }
@@ -75,7 +84,7 @@ export function startAlerts(): () => void {
     if ((await B.getStatusAsync()) === B.BackgroundTaskStatus.Available) await B.registerTaskAsync(TASK, { minimumInterval: 15 });
   })().catch(() => {});
   const both = () => { void look().then(morning); };
-  const soon = setTimeout(both, 6000), every = setInterval(() => { if (AppState.currentState === 'active') both(); }, 240_000);
-  const back = AppState.addEventListener('change', (s) => { if (s === 'active') both(); }), picked = onPicked(() => void morning());
+  const soon = setTimeout(both, 6000), every = setInterval(() => { if (isOpen()) both(); }, 240_000);
+  const back = AppState.addEventListener('change', (s) => { if (s === 'active') { missing.clear(); both(); } }), picked = onPicked(() => void morning());
   return () => { over = true; tap?.remove(); back.remove(); picked(); clearTimeout(soon); clearInterval(every); };
 }
