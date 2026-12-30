@@ -52,7 +52,7 @@ function KeyPlayers() {
       {cats.length > 1 ? <Tabs size={12.5} items={cats.map((c, i) => ({ k: String(i), t: c.name }))} value={String(cats.indexOf(k))} onChange={(v) => setAt(Number(v))} /> : null}
       <Fold now={at}><Swap view={at} at={at} style={s.kp}>
         <Press onPress={() => openPlayer(h.athleteId)} style={s.kf}><Face id={h.athleteId} size={64} /><T size={12} center>{h.shortName ?? h.name}</T></Press>
-        <View style={{ gap: 8 }}>{(h.stats ?? []).map((x, i) => <View key={x.name} style={s.kr}><Chip v={x.value} /><T size={11} color={C.dim} center style={{ width: 74 }}>{x.name}</T><Chip v={a.stats?.[i]?.value ?? '-'} /></View>)}</View>
+        <View style={{ gap: 8 }}>{(h.stats ?? []).map((x, i) => <View key={x.name} style={s.kr}><Chip v={x.value} /><T size={11} color={C.dim} center numberOfLines={2} style={{ width: 90, paddingHorizontal: 5 }}>{x.name}</T><Chip v={a.stats?.[i]?.value ?? '-'} /></View>)}</View>
         <Press onPress={() => openPlayer(a.athleteId)} style={s.kf}><Face id={a.athleteId} size={64} /><T size={12} center>{a.shortName ?? a.name}</T></Press>
       </Swap></Fold>
     </Box>
@@ -68,5 +68,5 @@ function NetTime() {
 const s = StyleSheet.create({
   tr: { flexDirection: 'row', alignItems: 'center', minHeight: 34 }, q: { width: 34 }, sum: { width: 44 }, total: { alignSelf: 'stretch', justifyContent: 'center' },
   kp: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 6 }, kf: { flex: 1, alignItems: 'center', gap: 7 }, kr: { flexDirection: 'row', alignItems: 'center' },
-  chip: { width: 44, backgroundColor: '#000', borderRadius: 6, paddingVertical: 5 }, track: { height: 8, borderRadius: 4, backgroundColor: '#33403f', overflow: 'hidden' }, fill: { height: 8, borderRadius: 4 },
+  chip: { width: 42, backgroundColor: '#000', borderRadius: 6, paddingVertical: 5 }, track: { height: 8, borderRadius: 4, backgroundColor: '#33403f', overflow: 'hidden' }, fill: { height: 8, borderRadius: 4 },
 });

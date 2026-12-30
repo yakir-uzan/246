@@ -63,7 +63,7 @@ function Season({ a, onAll }: { a: Athlete; onAll: () => void }) {
   return (
     <Box title="סטטיסטיקות" style={s.box}>
       <Press role="link" onPress={() => openLeague(h.competitionId)} style={s.comp}><T size={14}>{h.name}</T><LeagueMark id={h.competitionId} size={20} /></Press>
-      <Trio items={h.stats.slice(0, 3).map((x) => ({ v: ltr(x.value), t: x.name }))} />
+      {[h.stats.slice(0, 3), h.stats.slice(3, 6)].filter((l) => l.length).map((l, i) => <Trio key={i} items={l.map((x) => ({ v: ltr(x.value), t: x.name }))} />)}
       <Press onPress={onAll} slop={8} style={s.more}><T size={11} color={C.dim}>כל הסטטיסטיקות</T></Press>
     </Box>
   );
