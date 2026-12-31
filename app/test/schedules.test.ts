@@ -299,3 +299,16 @@ test('Welsh club aliases stay scoped to the competition and full team names',()=
   assert.equal(listing({...match,competitionId:27},schedule),undefined);
   assert.equal(listing({...match,awayCompetitor:game.awayCompetitor},schedule),undefined);
 });
+
+test('Arabic club transliterations require the league and both full names',()=>{
+  for(const [competitionId,h,a,home,away] of [
+    [6822,'al-garaf','al-karma','Al-Gharraf','Al-Karma'],
+    [649,'al-ettifaq','al-feiha','Al Ittifaq Dammam','Al Feyha'],
+  ] as const){
+    const fixture={...game,sportId:1,competitionId,homeCompetitor:{id:1,name:h,nameForURL:h},awayCompetitor:{id:2,name:a,nameForURL:a}};
+    const schedule=parseSchedule('fivebet777.tv',row.replace('Basketbol','Futbol').replace('Utah Jazz',home).replace('Indiana Pacers',away));
+    assert.ok(listing(fixture,schedule));
+    assert.equal(listing({...fixture,competitionId:553},schedule),undefined);
+    assert.equal(listing({...fixture,awayCompetitor:game.awayCompetitor},schedule),undefined);
+  }
+});
