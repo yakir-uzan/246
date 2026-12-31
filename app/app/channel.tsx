@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { AppState, View, useWindowDimensions } from 'react-native';
+import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useLocalSearchParams, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CHANNELS } from '../src/data/channels';
@@ -46,17 +46,27 @@ export default function ChannelScreen() {
   }, [focused, active, index, attempt, name]);
   if (!c) return <State title="הערוץ לא נמצא" action={{label:'חזרה',onPress:goBack}} />;
 
-  return <View style={{flex:1,backgroundColor:'#000',paddingTop:full ? 0 : top}}>
-    {!full && <PageHead title={c.name} />}
-    {source ? <View style={{height:full ? win.height : win.width * 9 / 16}}>
-      {focused && active && <Player key={c.id + ':' + index + ':' + attempt}
-        src={{live:{...source,name:c.name},close:goBack}}
-        onSee={x => { if (x === 'picture') trace.current?.picture(true); else if (x === 'surface') trace.current?.picture(false, 'the page is shown; what plays inside it cannot be checked from the app'); }}
-        onError={(_gone, code, said) => { trace.current?.failed(code, said); setIndex(index+1); }} />}
-    </View> : <State mood="link" title="אין שידור זמין כרגע" note={delay ? 'ננסה שוב אוטומטית' : c.name}
-      action={sources.length ? {label:'ניסיון חוזר',onPress:restart} : undefined} />}
-    {!full && <Press label="אתר הערוץ" onPress={()=>router.push({pathname:'/web',params:{url:c.site,label:c.name}})} style={{padding:18}}>
-      <T center>אתר הערוץ</T>
-    </Press>}
+  // One place for the picture and for every state, in the middle of the screen, so nothing jumps when the state changes.
+  return <View style={{flex:1,backgroundColor:'#000'}}>
+    <View style={s.middle}>
+      {!full && <View style={s.under} />}
+      <View style={{height:full ? win.height : win.width * 9 / 16}}>
+        {source ? focused && active && <Player key={c.id + ':' + index + ':' + attempt}
+          src={{live:{...source,name:c.name},close:goBack}}
+          onSee={x => { if (x === 'picture') trace.current?.picture(true); else if (x === 'surface') trace.current?.picture(false, 'the page is shown; what plays inside it cannot be checked from the app'); }}
+          onError={(_gone, code, said) => { trace.current?.failed(code, said); setIndex(index+1); }} />
+          : <State compact mood="link" title="אין שידור זמין כרגע" note={delay ? 'ננסה שוב אוטומטית' : undefined}
+            action={sources.length ? {label:'ניסיון חוזר',onPress:restart} : undefined} />}
+      </View>
+      {!full && <Press label="אתר הערוץ" onPress={()=>router.push({pathname:'/web',params:{url:c.site,label:c.name}})} style={s.under}>
+        <T center>אתר הערוץ</T>
+      </Press>}
+    </View>
+    {!full && <View style={{paddingTop:top}}><PageHead title={c.name} /></View>}
   </View>;
 }
+/** under: the row below the picture, and the same room above it, so the picture itself is in the middle. */
+const s = StyleSheet.create({
+  middle: { ...StyleSheet.absoluteFill as object, justifyContent: 'center' },
+  under: { height: 60, justifyContent: 'center' },
+});
