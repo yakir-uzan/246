@@ -45,12 +45,12 @@ export default function Channels() {
     const l = channels.filter((c) => !one || c.id === one).map((c) => ({ k: c.id, c, games: games.filter((g) => gameChannels(g).some((x) => x.id === c.id)).sort((x, y) => Number(isDone(x)) - Number(isDone(y)) || Number(isLive(y)) - Number(isLive(x)) || x.startTime.localeCompare(y.startTime)) }));
     return { items: l.filter((x) => x.games.length), total: games.length };
   }, [live, one, channels]);
-  const open = (d: Date) => { if (addDays(d, 0) < addDays(new Date(), 0)) return; setToday(addDays(new Date(), 0)); setDay(d); setFrom((f) => ({ day: d, n: f.n + 1 })); };
+  const open = (d: Date) => { if (addDays(d, 0) < addDays(new Date(), 0)) return; roof.show(); setToday(addDays(new Date(), 0)); setDay(d); setFrom((f) => ({ day: d, n: f.n + 1 })); };
   const none = live ? 'אין משחקים חיים עכשיו' : one ? 'אין משחקים בערוץ ביום הזה' : 'אין שידורים ביום הזה';
   return (
     <View style={{ flex: 1 }}>
-      <TopBar away={roof.away} actions={<><DayButton day={day} onPress={() => setCal(true)} /><LiveSwitch on={live} onChange={setLive} /></>} />
-      <Strip scroll keys={['', ...channels.map((c) => c.id)]} value={one} gap={4} row={s.row} mark={s.ring} pin={1} onOrder={(l) => picks.order({ channels: l.slice(1) })} render={(k) => {
+      <TopBar away={roof.away} actions={<><DayButton day={day} open={cal} onPress={() => setCal((x) => !x)} /><LiveSwitch on={live} onChange={setLive} /></>} />
+      <View style={{ flex: 1 }}><Strip scroll keys={['', ...channels.map((c) => c.id)]} value={one} gap={4} row={s.row} mark={s.ring} pin={1} onOrder={(l) => picks.order({ channels: l.slice(1) })} render={(k) => {
         const c = channels.find((x) => x.id === k);
         return <Press label={c?.name ?? 'כל הערוצים'} selected={one === k} onPress={() => { setOne(k); if (c) watchChannel(c.id); }} style={s.hit}><View style={[s.channel, { backgroundColor: c?.bg ?? C.card }]}>{c ? <ChannelLogo c={c} w={72} /> : <T size={15} w={600}>הכל</T>}</View></Press>;
       }} />
@@ -67,7 +67,7 @@ export default function Channels() {
             </Card>
           );
         }} />
-      <Calendar key={dayKey(today)} minDay={today} open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { open(d); setCal(false); }} />
+      <Calendar key={dayKey(today)} minDay={today} open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { open(d); setCal(false); }} /></View>
     </View>
   );
 }

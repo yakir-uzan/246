@@ -55,7 +55,7 @@ export default function Results() {
     return { items: groups(a, chosen, order).map((g): Item => ({ k: `${sport}${g.k}`, el: 'league', g, il: sport === 'il' })), total: chosen.length };
   }, [tab, sport, ofSport, mine, live, text, order]);
 
-  const open = (d: Date) => { setDay(d); setFrom((f) => ({ day: d, n: f.n + 1 })); };
+  const open = (d: Date) => { roof.show(); setDay(d); setFrom((f) => ({ day: d, n: f.n + 1 })); };
   const today = useDay(new Date()).data;
   const playing = useMemo(() => (today ? (tab === 'my' ? mySections(today, mine, { live: true, text }).reduce((n, s) => n + s.groups.reduce((m, g) => m + g.games.length, 0), 0) : ofSport(today.games ?? []).filter((g) => keep(g, { live: true, text })).length) : 0), [today, tab, mine, ofSport, text]);
   const closeFind = () => { setFind(false); setText(''); };
@@ -64,7 +64,7 @@ export default function Results() {
     <View style={{ flex: 1 }}>
       <TopBar away={roof.away && !find} actions={<>
         <IconButton label="חיפוש" selected={find} onPress={() => (find ? closeFind() : setFind(true))}><Search size={22} color={find ? C.blue : '#fff'} sw={2.3} /></IconButton>
-        <DayButton day={day} onPress={() => setCal(true)} />
+        <DayButton day={day} open={cal} onPress={() => setCal((x) => !x)} />
         <LiveSwitch count={playing} on={live} onChange={(v) => { if (v && !sameDay(from.day, new Date())) open(new Date()); setLive(v); }} />
       </>}>
         <Fold open={find}><View style={s.find}><TextInput autoFocus value={text} onChangeText={setText} placeholder="קבוצה או ליגה" placeholderTextColor={C.dim} accessibilityLabel="חיפוש קבוצה או ליגה" returnKeyType="search" onSubmitEditing={() => { const q = text; closeFind(); router.push({ pathname: '/search', params: { q } }); }} style={s.input} /></View></Fold>
@@ -73,14 +73,14 @@ export default function Results() {
           <Press key={k} role="tab" selected={sport === k} onPress={() => setSport(k)} style={s.sport}>{I ? <I size={17} color={sport === k ? C.text : C.dim} /> : <FlagIL size={19} dim={sport !== k} />}<T size={10} lh={13} color={sport === k ? C.text : C.dim}>{t}</T></Press>
         ))}</View></Fold>
       </TopBar>
-      <Swipe keys={[...TABS]} value={tab} onChange={(k) => { roof.show(); setTab(k); }} style={{ flex: 1 }}><DayList onMove={roof.onScroll} pad={tab === 'all' ? 17 : 0}
+      <View style={{ flex: 1 }}><Swipe keys={[...TABS]} value={tab} onChange={(k) => { roof.show(); setTab(k); }} style={{ flex: 1 }}><DayList onMove={roof.onScroll} pad={tab === 'all' ? 17 : 0}
         key={`${tab}${sport}${live}${!!text}${from.n}`} day={from.day} single={live || !!text} build={build} none={none} search={!!text} onDay={setDay} onToday={() => open(new Date())} label={(i) => (i.el === 'mine' ? <SectionPill s={i.s} /> : null)}
         render={(i) => {
           if (i.el === 'title') return <View style={s.title}><SectionPill s={i.s} /></View>;
           if (i.el === 'mine') return <Card style={s.group}><View style={{ flexDirection: 'row' }}><LeagueHead g={i.g} /></View>{i.g.games.map((g) => (i.s.big ? <BigGame key={g.id} g={g} /> : <GameRow key={g.id} g={g} />))}</Card>;
           return <LeagueCard g={i.g} extra={i.il ? (g) => <LegionLines g={g} /> : undefined} />;
         }} /></Swipe>
-      <Calendar open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { open(d); setCal(false); }} />
+      <Calendar open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { open(d); setCal(false); }} /></View>
     </View>
   );
 }
