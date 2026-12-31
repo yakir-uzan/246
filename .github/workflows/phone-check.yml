@@ -1,0 +1,68 @@
+name: Isolated Android phone comparison
+on:
+  push:
+    branches: ['qa/246-arm64']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify the failed candidate and create synthetic media
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = b21cc820be1b5aea6b1d5d786bfab628c3b9fd81
+          test "$(git rev-parse HEAD^^)" = f78b9f4b706d6856b9c64098461619ffe7cd07a0
+          git diff --exit-code HEAD^^ HEAD -- app
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          bash qa/media.sh
+          sha256sum fixture/* > media.sha256
+      - name: Build test package with embedded playlists and no OTA
+        working-directory: app
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx tsc --noEmit
+          npm test
+          python3 ../qa/prepare.py
+          python3 ../qa/arm64.py
+          npx tsc --noEmit
+          git diff --exit-code HEAD -- app/match src/video src/playback/engine
+          npx expo prebuild --platform android --clean --no-install
+          grep -F 'android:name="expo.modules.updates.ENABLED" android:value="false"' android/app/src/main/AndroidManifest.xml
+          mkdir -p android/app/src/main/assets
+          cp -r ../fixture android/app/src/main/assets/qa246
+          cd android
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+      - name: Check package identity, ABI and embedded media
+        run: |
+          set -euo pipefail
+          cp app/android/app/build/outputs/apk/release/app-release.apk 246-QA-arm64.apk
+          test "$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id 246-QA-arm64.apk)" = com.uystudio.app246.armqa
+          python3 qa/verify-apk.py 246-QA-arm64.apk
+          sha256sum 246-QA-arm64.apk > apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 246-QA-arm64
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            246-QA-arm64.apk
+            media.sha256
+            apk.sha256
+            qa/PHONE.md
