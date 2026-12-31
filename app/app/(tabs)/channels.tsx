@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import type { GamesAnswer } from '../../src/api/types';
 import { CHANNELS, gameChannels } from '../../src/data/channels';
+import { addDays, dayKey } from '../../src/lib/day';
 import { arranged } from '../../src/lib/order';
 import { isDone, isLive } from '../../src/lib/game';
 import { picks, usePicks } from '../../src/store/picks';
@@ -23,6 +24,17 @@ const watchChannel = (id: string) => router.push({ pathname: '/channel', params:
 export default function Channels() {
   /** The day the list opens on, and the day now at the top. */
   const [from, setFrom] = useState(() => ({ day: new Date(), n: 0 }));
+  const [today, setToday] = useState(() => addDays(new Date(), 0));
+  useEffect(() => {
+    const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate()+1);
+    const timer = setTimeout(() => {
+      const d = addDays(new Date(), 0);
+      setToday(d);
+      setDay(d);
+      setFrom(f => ({day:d,n:f.n+1}));
+    }, Math.max(0, midnight.getTime()-Date.now()));
+    return () => clearTimeout(timer);
+  }, [today]);
   const [day, setDay] = useState(from.day);
   const [cal, setCal] = useState(false);
   const [live, setLive] = useState(false);
@@ -33,7 +45,7 @@ export default function Channels() {
     const l = channels.filter((c) => !one || c.id === one).map((c) => ({ k: c.id, c, games: games.filter((g) => gameChannels(g).some((x) => x.id === c.id)).sort((x, y) => Number(isDone(x)) - Number(isDone(y)) || Number(isLive(y)) - Number(isLive(x)) || x.startTime.localeCompare(y.startTime)) }));
     return { items: l.filter((x) => x.games.length), total: games.length };
   }, [live, one, channels]);
-  const open = (d: Date) => { setDay(d); setFrom((f) => ({ day: d, n: f.n + 1 })); };
+  const open = (d: Date) => { if (addDays(d, 0) < addDays(new Date(), 0)) return; setToday(addDays(new Date(), 0)); setDay(d); setFrom((f) => ({ day: d, n: f.n + 1 })); };
   const none = live ? 'אין משחקים חיים עכשיו' : one ? 'אין משחקים בערוץ ביום הזה' : 'אין שידורים ביום הזה';
   return (
     <View style={{ flex: 1 }}>
@@ -42,7 +54,7 @@ export default function Channels() {
         const c = channels.find((x) => x.id === k);
         return <Press label={c?.name ?? 'כל הערוצים'} selected={one === k} onPress={() => { setOne(k); if (c) watchChannel(c.id); }} style={s.hit}><View style={[s.channel, { backgroundColor: c?.bg ?? C.card }]}>{c ? <ChannelLogo c={c} w={72} /> : <T size={15} w={600}>הכל</T>}</View></Press>;
       }} />
-      <DayList onMove={roof.onScroll} pad={12}
+      <DayList minDay={today} onMove={roof.onScroll} pad={12}
         key={`${live}${one}${from.n}`} day={from.day} single={live} tv build={build} none={none} onDay={setDay} onToday={() => open(new Date())}
         render={({ c, games }) => {
           const on = games.find(isLive);
@@ -55,7 +67,7 @@ export default function Channels() {
             </Card>
           );
         }} />
-      <Calendar open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { open(d); setCal(false); }} />
+      <Calendar key={dayKey(today)} minDay={today} open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { open(d); setCal(false); }} />
     </View>
   );
 }

@@ -27,9 +27,9 @@ export function ProviderView({ url, channel, fill, paused, muted, onPicture, onS
   };
   useEffect(() => {
     if (status !== 'loading' && status !== 'waiting') return;
-    const timer = setTimeout(() => { if (status === 'waiting') reveal(); else if (!visible.current) fail(false); }, status === 'waiting' ? 12000 : 18000);
+    const timer = setTimeout(() => { if (!channel && status === 'waiting') reveal(); else if (!visible.current) fail(false); }, status === 'waiting' ? 12000 : 18000);
     return () => clearTimeout(timer);
-  }, [status]);
+  }, [status, channel]);
 
   useEffect(() => {
     if (status === 'playing') web.current?.injectJavaScript(
@@ -47,7 +47,7 @@ export function ProviderView({ url, channel, fill, paused, muted, onPicture, onS
       onLoad={() => setStatus(old => old === 'loading' ? 'waiting' : old)}
       onError={() => fail(false)} onRenderProcessGone={() => fail(false)} onContentProcessDidTerminate={() => fail(false)}
       onHttpError={e => { if (e.nativeEvent.url === url) fail(e.nativeEvent.statusCode < 500); }}
-      injectedJavaScript={(channel ? selectChannel(url, channel, observePlayer) : observePlayer) + watchSurface} injectedJavaScriptForMainFrameOnly
+      injectedJavaScript={channel ? selectChannel(url, channel, observePlayer + watchSurface) : observePlayer + watchSurface} injectedJavaScriptForMainFrameOnly
       onMessage={e => {
         if (!navigation(url, e.nativeEvent.url)) return;
         if (e.nativeEvent.data === 'selected') return;

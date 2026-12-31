@@ -19,6 +19,7 @@ type Props<I extends { k: string }> = {
   day: Date;
   /** Only this day, without the days around it (a search, live games). */
   single?: boolean;
+  minDay?: Date;
   /** The day also waits for its channels. */
   tv?: boolean;
   build: (a: GamesAnswer) => { items: I[]; total: number };
@@ -37,7 +38,7 @@ type Props<I extends { k: string }> = {
 };
 
 /** Days one after another: up is yesterday and before it, down is tomorrow. A day joins the list only when it is loaded, and what is on the screen stays in place. */
-export function DayList<I extends { k: string }>({ day, single, tv, build, render, none, mainNone, search, onDay, label, onToday, onMove, pad = 0 }: Props<I>) {
+export function DayList<I extends { k: string }>({ day, single, minDay, tv, build, render, none, mainNone, search, onDay, label, onToday, onMove, pad = 0 }: Props<I>) {
   const [start] = useState(day);
   const [span, setSpan] = useState({ back: 0, on: 0 });
   const [got, setGot] = useState<Record<number, Day>>({});
@@ -86,7 +87,7 @@ export function DayList<I extends { k: string }>({ day, single, tv, build, rende
   const newer = useCallback(() => setSpan((x) => (x.on === to ? { ...x, on: x.on + 1 } : x)), [to]);
   // Yesterday goes above only when the screen is full below and a finger moves the list up, so the day it opens on never moves by itself.
   const main = ready(0), full = size.box > 0 && size.all >= size.box;
-  const mayBack = !single && main && (full || bad(span.on));
+  const mayBack = !single && main && (!minDay || addDays(start, -span.back - 1) >= addDays(minDay, 0)) && (full || bad(span.on));
   // Back in the app on another day: it opens on the new today.
   const opened = useRef(dayKey(new Date())), toToday = useRef(onToday);
   toToday.current = onToday;

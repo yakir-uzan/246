@@ -2,7 +2,7 @@ const five = 'https://fivebet777.tv/';
 const keys: Record<string,string> = {
   s1:'sport-1', s2:'sport-2', s3:'sport-3', s4:'sport-4', s5:'sport-5',
   g5:'sport-5-gold', p5:'sport5-plus', l5:'sport5-live', st:'sport5-star',
-  on:'one-sport1', o2:'one-sport2',
+  on:'one-sport1', // FiveBet's ONE 2 tile has shown Sport 5. Use the two other providers.
 };
 export function channelSources(id: string) {
   const list: {url:string; channel:string}[] = [];
@@ -23,18 +23,17 @@ export function selectChannel(url:string, channel:string, observe:string) {
     window.__selected246=true;
     var old=document.querySelector('video'), source=old&&old.currentSrc;
     var frames=[].slice.call(document.querySelectorAll('iframe')).map(function(x){return [x,x.getAttribute('src')]});
-    function start(){if(window.__matchView)return; ${observe}}
-    if(old) old.addEventListener('loadstart',start,{once:true});
     tile.click();
-    // A provider can reuse the same opaque embedded player when its station
-    // changes; the outer DOM and media URL need not change. After the exact
-    // click, reveal that surface, but never say a picture is playing.
-    if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage('selected');
     var timer=setInterval(function(){
+      if(!tile.classList.contains('active'))return;
       var video=document.querySelector('video');
-      var changedFrame=[].some.call(document.querySelectorAll('iframe'),function(f){return !frames.some(function(old){return old[0]===f&&old[1]===f.getAttribute('src')})});
-      if(window.__matchView||changedFrame||video&&(video!==old||video.currentSrc!==source)){
-        clearInterval(timer);start()
+      var changedFrame=[].some.call(document.querySelectorAll('iframe'),function(f){
+        var r=f.getBoundingClientRect(),src=f.getAttribute('src');
+        return src&&src!=='about:blank'&&r.width>=150&&r.height>=120&&!frames.some(function(old){return old[0]===f&&old[1]===src})
+      });
+      if(changedFrame||video&&video.currentSrc&&(video!==old||video.currentSrc!==source)){
+        clearInterval(timer);
+        ${observe}
       }
     },250)
   })();true;`;

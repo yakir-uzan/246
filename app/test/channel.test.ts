@@ -25,22 +25,25 @@ test('new embedded surface starts observation after exact channel selection',()=
   const url='https://example.test/', channel='test-station';
   let tick=()=>{}, started=0;
   let frames:{getAttribute:(x:string)=>string}[]=[];
-  const frame={getAttribute:()=> 'https://example.test/embed'};
+  const frame={getBoundingClientRect:()=>({width:320,height:180}),getAttribute:()=> 'https://example.test/embed'};
   const window={start:()=>started++};
   new Function('location','document','window','setInterval','clearInterval',selectChannel(url,channel,'window.start();'))(
-    {href:url},{querySelectorAll:()=>frames,querySelector:(s:string)=>s==='video'?null:{click:()=>{frames=[frame]}}},
+    {href:url},{querySelectorAll:()=>frames,querySelector:(s:string)=>s==='video'?null:{classList:{contains:()=>true},click:()=>{frames=[frame]}}},
     window,(fn:()=>void)=>{tick=fn;return 1},()=>{});
   assert.equal(started,0);
   tick();
   assert.equal(started,1);
 });
 
-test('exact channel selection is reported even if the embedded player is reused',()=>{
-  const url='https://example.test/', channel='test-station';
-  const received:string[]=[];
-  const frame={getAttribute:()=> 'https://example.test/embed'};
-  new Function('location','document','window','setInterval',selectChannel(url,channel,''))(
-    {href:url},{querySelectorAll:()=>[frame],querySelector:(s:string)=>s==='video'?null:{click:()=>{}}},
-    {ReactNativeWebView:{postMessage:(x:string)=>received.push(x)}},()=>1);
-  assert.deepEqual(received,['selected']);
+test('ONE 2 skips the mislabeled source and never reveals the unchanged default video',()=>{
+  assert.deepEqual(channelSources('o2').map(s=>[s.url,s.channel]),[['https://1nextbet7.tv/','one-2'],['https://hamalsport.tv/','one-2']]);
+  let tick=()=>{},started=0,active=false;
+  const video={currentSrc:'default'};
+  const url='https://1nextbet7.tv/';
+  new Function('location','document','window','setInterval','clearInterval',selectChannel(url,'one-2','window.start();'))(
+    {href:url},{querySelectorAll:()=>[],querySelector:(s:string)=>s==='video'?video:{classList:{contains:()=>active},click:()=>{}}},
+    {start:()=>started++},(fn:()=>void)=>{tick=fn;return 1},()=>{});
+  active=true; tick(); assert.equal(started,0);
+  active=false; video.currentSrc='new'; tick(); assert.equal(started,0);
+  active=true; tick(); assert.equal(started,1);
 });
