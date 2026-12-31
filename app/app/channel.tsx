@@ -1,11 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useIsFocused, useLocalSearchParams, router } from 'expo-router';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CHANNELS } from '../src/data/channels';
 import { channelSources, retryDelay } from '../src/streaming/channels';
-import { PageHead, goBack, Press } from '../src/ui/kit';
-import { T } from '../src/ui/T';
+import { PageHead, goBack } from '../src/ui/kit';
 import { State } from '../src/ui/State';
 import { Player } from '../src/video/Player';
 import { useSize } from '../src/video/size';
@@ -49,7 +48,6 @@ export default function ChannelScreen() {
   // One place for the picture and for every state, in the middle of the screen, so nothing jumps when the state changes.
   return <View style={{flex:1,backgroundColor:'#000'}}>
     <View style={s.middle}>
-      {!full && <View style={s.under} />}
       <View style={{height:full ? win.height : win.width * 9 / 16}}>
         {source ? focused && active && <Player key={c.id + ':' + index + ':' + attempt}
           src={{live:{...source,name:c.name},close:goBack}}
@@ -58,15 +56,10 @@ export default function ChannelScreen() {
           : <State compact mood="link" title="אין שידור זמין כרגע" note={delay ? 'ננסה שוב אוטומטית' : undefined}
             action={sources.length ? {label:'ניסיון חוזר',onPress:restart} : undefined} />}
       </View>
-      {!full && <Press label="אתר הערוץ" onPress={()=>router.push({pathname:'/web',params:{url:c.site,label:c.name}})} style={s.under}>
-        <T center>אתר הערוץ</T>
-      </Press>}
     </View>
     {!full && <View style={{paddingTop:top}}><PageHead title={c.name} /></View>}
   </View>;
 }
-/** under: the row below the picture, and the same room above it, so the picture itself is in the middle. */
 const s = StyleSheet.create({
   middle: { ...StyleSheet.absoluteFill as object, justifyContent: 'center' },
-  under: { height: 60, justifyContent: 'center' },
 });

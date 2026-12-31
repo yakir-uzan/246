@@ -94,7 +94,6 @@ export function Player({ src, image, onError, onReport, onSee, keepSize = false,
       {covered && !live ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil, lift]}><Pic url={image} style={StyleSheet.absoluteFill} fit="cover" /><View style={[StyleSheet.absoluteFill, { backgroundColor: '#00000073' }]} />{showVideoLogo(liveMatch) ? <Morph width={92} /> : <T center size={13}>מתחברים לשידור</T>}</Animated.View> : null}
       {covered && !seen && 'live' in src ? <View style={s.loadingControls}>
         <View accessible accessibilityLabel="מתחברים לשידור" accessibilityRole="progressbar"><Morph width={92} /></View>
-        <Press label="עצירת החיבור" onPress={src.close} style={s.tool}><T size={12} color={C.blue} w={700}>עצירה</T></Press>
       </View> : null}
       {/* Embedded providers retain their own controls. App controls are outside their picture. */}
       {embedded || covered || now.ad || !own || surfaceOnly ? (
