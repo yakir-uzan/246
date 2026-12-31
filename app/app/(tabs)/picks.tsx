@@ -124,7 +124,7 @@ export default function Picks() {
       <TopBar away={roof.away}
         actions={<>
           <IconButton label="חיפוש" onPress={() => router.push('/search')}><Search size={22} sw={2.3} /></IconButton>
-          <IconButton label="התראות" onPress={() => router.push('/settings')}><BellFull size={23} /></IconButton>
+          <IconButton label="התראות" onPress={() => router.push('/alerts')}><BellFull size={23} /></IconButton>
           <Press onPress={() => setEdit((e) => !e)} label={edit ? 'סיום עריכה' : 'עריכה'} selected={edit} style={s.editBtn}><T size={14}>{edit ? 'סיום' : 'עריכה'}</T></Press>
         </>}
       >

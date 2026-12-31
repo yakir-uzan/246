@@ -7,7 +7,6 @@ import { near } from '../../src/api/fill';
 import { useLive } from '../../src/api/useLive';
 import type { Competitor, Game } from '../../src/api/types';
 import { FOOTBALL, isLive, isPre, pairColors, shortDay, stateText, teamHex } from '../../src/lib/game';
-import { remind } from '../../src/lib/remind';
 import { BoxScore } from '../../src/match/BoxScore';
 import { LiveClock } from '../../src/ui/LiveClock';
 import { Details } from '../../src/match/Details';
@@ -51,7 +50,7 @@ export default function MatchScreen() {
   const page = mains.some((x) => x.k === main) ? main : 'game', other = page !== 'game';
   const order = [...tabs.map((t) => t.k as string), ...mains.slice(1).map((x) => x.k as string)], go = (k: string) => { const t = tabs.find((x) => x.k === k); if (t) { setMain('game'); setTab(t.k); } else setMain(k as typeof main); };
   const pages = mains.length > 1 ? <Tabs size={15.5} items={mains} value={page} onChange={setMain} /> : null;
-  const acts = <View style={{ flexDirection: 'row' }}><IconButton label="שיתוף" onPress={() => { void Share.share({ message: said(g) }).catch(() => {}); }}><ShareIcon size={23} sw={1.9} /></IconButton><IconButton label={starred ? 'הסרה מהמשחקים שלי' : 'הוספה למשחקים שלי'} selected={starred} onPress={() => { picks.game(g.id); void remind(g, !starred); }}>{starred ? <BellFull size={24} /> : <Bell size={24} sw={1.9} />}</IconButton></View>;
+  const acts = <View style={{ flexDirection: 'row' }}><IconButton label="שיתוף" onPress={() => { void Share.share({ message: said(g) }).catch(() => {}); }}><ShareIcon size={23} sw={1.9} /></IconButton><IconButton label={starred ? 'הסרה מהמשחקים שלי' : 'הוספה למשחקים שלי'} selected={starred} onPress={() => picks.game(g.id)}>{starred ? <BellFull size={24} /> : <Bell size={24} sw={1.9} />}</IconButton></View>;
   return (
     <MatchCtx.Provider value={ctx}>
       <TabScroll full={big} stick={playing} tab={other ? page : now} keys={order} onTab={go} at={other ? tabs.length + mains.findIndex((x) => x.k === page) : tabs.findIndex((x) => x.k === now)}
