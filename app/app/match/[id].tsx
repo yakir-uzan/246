@@ -49,11 +49,12 @@ export default function MatchScreen() {
   const tabs: { k: Tab; t: string; dot?: boolean }[] = [{ k: 'info', t: 'פרטים' }, ...(has ? [ft ? { k: 'line' as const, t: 'הרכבים' } : { k: 'box' as const, t: 'בוקס סקור' }] : []), ...(isPre(g) ? [] : [{ k: 'stats' as const, t: 'סטטיסטיקה' }]), ...(g.hasStandings ? [{ k: 'table' as const, t: 'טבלה', dot: isLive(g) }] : []), { k: 'h2h', t: 'ראש בראש' }];
   const now = tabs.some((t) => t.k === tab) ? tab : 'info', mains = [{ k: 'game' as const, t: 'משחק' }, ...(g.hasNews ? [{ k: 'news' as const, t: 'חדשות' }] : []), ...(g.hasTopTrends || g.hasTrends ? [{ k: 'tips' as const, t: 'המלצות' }] : [])];
   const page = mains.some((x) => x.k === main) ? main : 'game', other = page !== 'game';
+  const order = [...tabs.map((t) => t.k as string), ...mains.slice(1).map((x) => x.k as string)], go = (k: string) => { const t = tabs.find((x) => x.k === k); if (t) { setMain('game'); setTab(t.k); } else setMain(k as typeof main); };
   const pages = mains.length > 1 ? <Tabs size={15.5} items={mains} value={page} onChange={setMain} /> : null;
   const acts = <View style={{ flexDirection: 'row' }}><IconButton label="שיתוף" onPress={() => { void Share.share({ message: said(g) }).catch(() => {}); }}><ShareIcon size={23} sw={1.9} /></IconButton><IconButton label={starred ? 'הסרה מהמשחקים שלי' : 'הוספה למשחקים שלי'} selected={starred} onPress={() => { picks.game(g.id); void remind(g, !starred); }}>{starred ? <BellFull size={24} /> : <Bell size={24} sw={1.9} />}</IconButton></View>;
   return (
     <MatchCtx.Provider value={ctx}>
-      <TabScroll full={big} stick={playing} tab={other ? page : now} at={other ? tabs.length + mains.findIndex((x) => x.k === page) : tabs.findIndex((x) => x.k === now)}
+      <TabScroll full={big} stick={playing} tab={other ? page : now} keys={order} onTab={go} at={other ? tabs.length + mains.findIndex((x) => x.k === page) : tabs.findIndex((x) => x.k === now)}
           mini={playing ? undefined : <View><Glow home={teamHex(g.homeCompetitor.color)} away={teamHex(g.awayCompetitor.color)} x="42%" strength={0.4} />
             <PageHead title="" right={acts} center={<View style={s.mini}><Crest id={g.homeCompetitor.id} size={24} /><Score g={g} size={17} w={600} /><Crest id={g.awayCompetitor.id} size={24} /></View>} />{pages}</View>}
           head={<View><Glow home={teamHex(g.homeCompetitor.color)} away={teamHex(g.awayCompetitor.color)} x="42%" strength={0.4} />

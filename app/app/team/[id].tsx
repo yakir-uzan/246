@@ -31,9 +31,10 @@ export default function TeamScreen() {
   if (!c) return <View style={{ flex: 1, paddingTop: top }}><PageHead title="קבוצה" />{live.failed || c === null ? <State down onRetry={() => void live.refresh()} /> : <State busy />}</View>;
   const me = { id, name: c.name, sport: c.sportId ?? 1, color: c.color }, on = mine.teams.some((t) => t.id === id), rings = mine.favs.includes(id);
   const parts: { k: Part; t: string; dot?: boolean }[] = [{ k: 'games', t: 'משחקים' }, ...(c.mainCompetitionId ? [{ k: 'table' as const, t: 'טבלה', dot: now }] : []), { k: 'stats', t: "סטט' אישית" }];
+  const way = [...parts.map((p) => p.k as string), 'squad', 'moves'], go = (k: string) => { const p = parts.find((x) => x.k === k); if (p) { setTab('info'); setPart(p.k); } else setTab(k as Tab); };
   const inGames = tab === 'info' && part === 'games';
   return (
-    <Page color={c.color} sport={c.sportId} name={c.name} tall={48} picture={(small) => <Crest id={id} size={small ? 26 : 48} />} tabs={TABS} tab={tab} onTab={setTab} view={`${tab}${part}${only ?? ''}`} days={inGames}
+    <Page color={c.color} sport={c.sportId} name={c.name} tall={48} picture={(small) => <Crest id={id} size={small ? 26 : 48} />} tabs={TABS} tab={tab} onTab={setTab} view={`${tab}${part}${only ?? ''}`} way={{ keys: way, at: tab === 'info' ? part : tab, go }} days={inGames}
       actions={<><IconButton label={on ? 'הסרה מהקבוצות שלי' : 'הוספה לקבוצות שלי'} selected={on} onPress={() => picks.team(me)}><Star on={on} size={23} /></IconButton><IconButton label={rings ? 'הסרה מהמועדפים' : 'הוספה למועדפים, עם התראות'} selected={rings} onPress={() => picks.fav(me)}>{rings ? <BellFull size={22} /> : <Bell size={22} />}</IconButton></>}
       barH={tab === 'info' ? PILLS_H + (inGames ? PICK_H : 0) : 0} bar={tab === 'info' ? <><Pills items={parts} value={part} onChange={setPart} />{inGames ? <PickCompetition all={games} value={only} onChange={setOnly} /> : null}</> : null}>
       {tab === 'squad' ? <Squad id={id} /> : tab === 'moves' ? <Moves id={id} /> : part === 'games' ? <Days key={only ?? 0} all={games} only={only} /> : part === 'table' && c.mainCompetitionId ? <Box><LeagueTable id={c.mainCompetitionId} mark={[id]} /></Box> : <TeamStats id={id} />}

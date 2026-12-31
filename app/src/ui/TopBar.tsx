@@ -4,18 +4,20 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from './kit';
 import { User, Wordmark } from './Icon';
+import { Fold } from './motion';
 import { C } from './theme';
 
-/** The head of the three tabs: actions, the wordmark, settings; children is the row under it. */
-export function TopBar({ actions, children }: { actions?: ReactNode; children?: ReactNode }) {
+/** The head of the main tabs: actions, the wordmark, settings; children is the row under it.
+ *  away: only the row under it stays, the list needs the room. */
+export function TopBar({ actions, away = false, children }: { actions?: ReactNode; away?: boolean; children?: ReactNode }) {
   const { top } = useSafeAreaInsets();
   return (
     <View style={{ backgroundColor: C.card, paddingTop: top }}>
-      <View style={s.bar}>
+      <Fold open={!away}><View style={s.bar}>
         <View style={s.actions}>{actions}</View>
         <Wordmark width={48} />
         <IconButton label="הגדרות" onPress={() => router.push('/settings')}><User size={25} color={C.blue} sw={1.9} /></IconButton>
-      </View>
+      </View></Fold>
       {children}
     </View>
   );

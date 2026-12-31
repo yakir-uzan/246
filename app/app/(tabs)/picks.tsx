@@ -10,6 +10,8 @@ import { Crest, Face, IconButton, LeagueMark, Pills, Press } from '../../src/ui/
 import { Ball, Basket, BellFull, Close, Down, Plus, Search, Star } from '../../src/ui/Icon';
 import Animated from 'react-native-reanimated';
 import { COME, Fold, GO, RISE, Swap, Turn } from '../../src/ui/motion';
+import { useRoof } from '../../src/ui/roof';
+import { Swipe } from '../../src/ui/Swipe';
 import { TopBar } from '../../src/ui/TopBar';
 import { T } from '../../src/ui/T';
 import { C, R } from '../../src/ui/theme';
@@ -74,7 +76,7 @@ export default function Picks() {
   const mine = usePicks();
   const { width } = useWindowDimensions();
   const [filter, setFilter] = useState<Filter>('all');
-  const [edit, setEdit] = useState(false);
+  const [edit, setEdit] = useState(false), roof = useRoof();
   const [undo, setUndo] = useState<Undo | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -115,24 +117,25 @@ export default function Picks() {
 
   const show = (f: Filter) => filter === 'all' || filter === f;
   const items = [{ k: 'all' as const, t: 'הכל' }, { k: 'favs' as const, t: `מועדפים (${favs.length})` }, { k: 'teams' as const, t: `קבוצות (${teams.length})` }, { k: 'leagues' as const, t: `תחרויות (${leagues.length})` }, { k: 'players' as const, t: `שחקנים (${mine.players.length})` }];
+  const choose = (k: Filter) => { roof.show(); setFilter(k); };
 
   return (
     <View style={s.screen}>
-      <TopBar
+      <TopBar away={roof.away}
         actions={<>
           <IconButton label="חיפוש" onPress={() => router.push('/search')}><Search size={22} sw={2.3} /></IconButton>
           <IconButton label="התראות" onPress={() => router.push('/settings')}><BellFull size={23} /></IconButton>
           <Press onPress={() => setEdit((e) => !e)} label={edit ? 'סיום עריכה' : 'עריכה'} selected={edit} style={s.editBtn}><T size={14}>{edit ? 'סיום' : 'עריכה'}</T></Press>
         </>}
       >
-        <Pills items={items} value={filter} onChange={setFilter} />
+        <Pills items={items} value={filter} onChange={choose} />
       </TopBar>
-      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}><Swap view={filter} at={items.findIndex((x) => x.k === filter)}>
+      <Swipe keys={items.map((x) => x.k)} value={filter} onChange={choose} style={{ flex: 1 }}><ScrollView onScroll={roof.onScroll} scrollEventThrottle={16} contentContainerStyle={s.body} showsVerticalScrollIndicator={false}><Swap view={filter} at={items.findIndex((x) => x.k === filter)}>
         {show('favs') ? <><Head title="מועדפים" count={favs.length} star {...fold('favs')} /><Fold open={!shut.favs}><View style={s.grid}><AddTile w={w} />{favs.map((p) => team(p, true))}</View></Fold></> : null}
         {show('teams') ? <><Head title="הקבוצות שלי" count={teams.length} live={teams.filter((p) => playing.has(p.id)).length} {...fold('teams')} /><Fold open={!shut.teams}><View style={s.grid}><AddTile w={w} />{teams.map((p) => team(p))}</View></Fold></> : null}
         {show('leagues') ? <><Head title="התחרויות שלי" count={leagues.length} {...fold('leagues')} /><Fold open={!shut.leagues}><View style={s.grid}><AddTile w={w} />{leagues.map(league)}</View></Fold></> : null}
         {show('players') ? <><Head title="השחקנים שלי" count={mine.players.length} {...fold('players')} /><Fold open={!shut.players}><View style={s.grid}><AddTile w={w} />{mine.players.map(player)}</View></Fold></> : null}
-      </Swap></ScrollView>
+      </Swap></ScrollView></Swipe>
       {undo ? (
         <Animated.View entering={RISE} exiting={GO} style={s.undo}>
           <T size={12} style={{ flex: 1 }} numberOfLines={1}>{undo.text}</T>

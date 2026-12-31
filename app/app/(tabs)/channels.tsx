@@ -12,6 +12,7 @@ import { Calendar } from '../../src/ui/Calendar';
 import { DayButton, LiveSwitch } from '../../src/ui/DayTools';
 import { DayList } from '../../src/ui/DayList';
 import { Strip } from '../../src/ui/Strip';
+import { useRoof } from '../../src/ui/roof';
 import { TopBar } from '../../src/ui/TopBar';
 import { T } from '../../src/ui/T';
 import { C } from '../../src/ui/theme';
@@ -25,7 +26,7 @@ export default function Channels() {
   const [day, setDay] = useState(from.day);
   const [cal, setCal] = useState(false);
   const [live, setLive] = useState(false);
-  const [one, setOne] = useState('');
+  const [one, setOne] = useState(''), roof = useRoof();
   const kept = usePicks().order?.channels, channels = useMemo(() => arranged(CHANNELS, kept, (c) => c.id), [kept]);
   const build = useCallback((a: GamesAnswer) => {
     const games = (a.games ?? []).filter((g) => (!live || isLive(g)) && gameChannels(g).some((c) => !one || c.id === one));
@@ -36,12 +37,12 @@ export default function Channels() {
   const none = live ? 'אין משחקים חיים עכשיו' : one ? 'אין משחקים בערוץ ביום הזה' : 'אין שידורים ביום הזה';
   return (
     <View style={{ flex: 1 }}>
-      <TopBar actions={<><DayButton day={day} onPress={() => setCal(true)} /><LiveSwitch on={live} onChange={setLive} /></>} />
+      <TopBar away={roof.away} actions={<><DayButton day={day} onPress={() => setCal(true)} /><LiveSwitch on={live} onChange={setLive} /></>} />
       <Strip scroll keys={['', ...channels.map((c) => c.id)]} value={one} gap={4} row={s.row} mark={s.ring} pin={1} onOrder={(l) => picks.order({ channels: l.slice(1) })} render={(k) => {
         const c = channels.find((x) => x.id === k);
         return <Press label={c?.name ?? 'כל הערוצים'} selected={one === k} onPress={() => { setOne(k); if (c) watchChannel(c.id); }} style={s.hit}><View style={[s.channel, { backgroundColor: c?.bg ?? C.card }]}>{c ? <ChannelLogo c={c} w={72} /> : <T size={15} w={600}>הכל</T>}</View></Press>;
       }} />
-      <DayList pad={12}
+      <DayList onMove={roof.onScroll} pad={12}
         key={`${live}${one}${from.n}`} day={from.day} single={live} tv build={build} none={none} onDay={setDay} onToday={() => open(new Date())}
         render={({ c, games }) => {
           const on = games.find(isLive);

@@ -17,10 +17,13 @@ import { DayList } from '../../src/ui/DayList';
 import { LeagueCard, LeagueHead } from '../../src/ui/LeagueCard';
 import { Fold } from '../../src/ui/motion';
 import { LegionLines } from '../../src/ui/LegionLines';
+import { useRoof } from '../../src/ui/roof';
+import { Swipe } from '../../src/ui/Swipe';
 import { TopBar } from '../../src/ui/TopBar';
 import { T } from '../../src/ui/T';
 import { C, INPUT_START } from '../../src/ui/theme';
 
+const TABS = ['my', 'all'] as const;
 type Sport = 'all' | 'il' | '1' | '2';
 type Item = { k: string; el: 'title'; s: Section } | { k: string; el: 'mine'; g: Group; s: Section } | { k: string; el: 'league'; g: Group; il?: boolean };
 
@@ -28,7 +31,7 @@ const SectionPill = ({ s: x }: { s: Section }) => <View style={s.pill}><T size={
 
 export default function Results() {
   const mine = usePicks();
-  const [tab, setTab] = useState<'my' | 'all'>('my');
+  const [tab, setTab] = useState<(typeof TABS)[number]>('my'), roof = useRoof();
   const [sport, setSport] = useState<Sport>('all');
   /** The day the list opens on, and the day now at the top. */
   const [from, setFrom] = useState(() => ({ day: new Date(), n: 0 }));
@@ -59,24 +62,24 @@ export default function Results() {
   const none = text ? 'לא נמצאו משחקים' : live ? 'אין משחקים חיים עכשיו' : tab === 'my' ? 'אין משחקים מהבחירות שלך' : 'אין משחקים ביום הזה';
   return (
     <View style={{ flex: 1 }}>
-      <TopBar actions={<>
+      <TopBar away={roof.away && !find} actions={<>
         <IconButton label="חיפוש" selected={find} onPress={() => (find ? closeFind() : setFind(true))}><Search size={22} color={find ? C.blue : '#fff'} sw={2.3} /></IconButton>
         <DayButton day={day} onPress={() => setCal(true)} />
         <LiveSwitch count={playing} on={live} onChange={(v) => { if (v && !sameDay(from.day, new Date())) open(new Date()); setLive(v); }} />
       </>}>
         <Fold open={find}><View style={s.find}><TextInput autoFocus value={text} onChangeText={setText} placeholder="קבוצה או ליגה" placeholderTextColor={C.dim} accessibilityLabel="חיפוש קבוצה או ליגה" returnKeyType="search" onSubmitEditing={() => { const q = text; closeFind(); router.push({ pathname: '/search', params: { q } }); }} style={s.input} /></View></Fold>
-        <Tabs items={[{ k: 'my', t: 'התוצאות שלי' }, { k: 'all', t: 'כל התוצאות' }]} value={tab} onChange={setTab} />
+        <Tabs items={[{ k: 'my', t: 'התוצאות שלי' }, { k: 'all', t: 'כל התוצאות' }]} value={tab} onChange={(k) => { roof.show(); setTab(k); }} />
         <Fold open={tab === 'all'}><View style={s.sports}>{([['all', 'הכל', Tv], ['il', 'ליגיונרים', null], ['1', 'כדורגל', Ball], ['2', 'כדורסל', Basket]] as const).map(([k, t, I]) => (
           <Press key={k} role="tab" selected={sport === k} onPress={() => setSport(k)} style={s.sport}>{I ? <I size={17} color={sport === k ? C.text : C.dim} /> : <FlagIL size={19} dim={sport !== k} />}<T size={10} lh={13} color={sport === k ? C.text : C.dim}>{t}</T></Press>
         ))}</View></Fold>
       </TopBar>
-      <DayList pad={tab === 'all' ? 17 : 0}
+      <Swipe keys={[...TABS]} value={tab} onChange={(k) => { roof.show(); setTab(k); }} style={{ flex: 1 }}><DayList onMove={roof.onScroll} pad={tab === 'all' ? 17 : 0}
         key={`${tab}${sport}${live}${!!text}${from.n}`} day={from.day} single={live || !!text} build={build} none={none} search={!!text} onDay={setDay} onToday={() => open(new Date())} label={(i) => (i.el === 'mine' ? <SectionPill s={i.s} /> : null)}
         render={(i) => {
           if (i.el === 'title') return <View style={s.title}><SectionPill s={i.s} /></View>;
           if (i.el === 'mine') return <Card style={s.group}><View style={{ flexDirection: 'row' }}><LeagueHead g={i.g} /></View>{i.g.games.map((g) => (i.s.big ? <BigGame key={g.id} g={g} /> : <GameRow key={g.id} g={g} />))}</Card>;
           return <LeagueCard g={i.g} extra={i.il ? (g) => <LegionLines g={g} /> : undefined} />;
-        }} />
+        }} /></Swipe>
       <Calendar open={cal} value={day} onClose={() => setCal(false)} onPick={(d) => { open(d); setCal(false); }} />
     </View>
   );

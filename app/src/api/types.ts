@@ -1,7 +1,7 @@
 /** The parts of the 365 answers this app reads. The service is unofficial, so almost everything is optional. */
 export type Named = { id: number; name: string };
 export type Competitor = Named & {
-  shortName?: string; /** 2: a women's team. */ gender?: number; countryId?: number; sportId?: number; score?: number; isWinner?: boolean; /** Went through to the next round. */ isQualified?: boolean; toQualify?: boolean; redCards?: number; color?: string; awayColor?: string;
+  popularityRank?: number; shortName?: string; /** 2: a women's team. */ gender?: number; countryId?: number; sportId?: number; score?: number; isWinner?: boolean; /** Went through to the next round. */ isQualified?: boolean; toQualify?: boolean; redCards?: number; color?: string; awayColor?: string;
   nameForURL?: string; type?: number; mainCompetitionId?: number; lineups?: Lineups; recentGames?: Game[];
 };
 export type Competition = Named & { countryId: number; sportId: number; hasStandings?: boolean; hasStats?: boolean; popularityRank?: number; color?: string };
@@ -47,7 +47,7 @@ export type Standing = {
   pointsDeductions?: { competitorId: number; points: number; deductionText?: string }[]; competitionRules?: { title?: string; descriptions?: string[] };
 };
 export type Athlete = Named & {
-  shortName?: string; age?: number; jerseyNum?: number; height?: number; position?: Named; formationPosition?: Named; nationalityId?: number; nationalityName?: string;
+  popularityRank?: number; shortName?: string; age?: number; jerseyNum?: number; height?: number; position?: Named; formationPosition?: Named; nationalityId?: number; nationalityName?: string;
   clubId?: number; clubName?: string; nationalTeamId?: number; sportId?: number; contractUntil?: string; shortBio?: string; nationalTeamStatsText?: string;
   playerDetails?: { title: string; value: string }[]; highlightStats?: { competitionId: number; name: string; stats: Stat[] }[];
   lastMatches?: { headers?: Stat[]; games?: { game: Game; played: boolean; relatedCompetitor: number; athleteStats?: { type: number; value: string }[] }[] };

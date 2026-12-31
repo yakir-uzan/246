@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ActivityIndicator, AppState, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, RefreshControl, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useDay, type Day } from '../api/useDay';
 import type { GamesAnswer } from '../api/types';
 import { addDays, dayKey } from '../lib/day';
@@ -32,10 +32,12 @@ type Props<I extends { k: string }> = {
   none: string; mainNone?: string; search?: boolean;
   /** The day now at the top of the screen. */
   onDay: (d: Date) => void;
+  /** Every movement of the list, for the bars around it. */
+  onMove?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 };
 
 /** Days one after another: up is yesterday and before it, down is tomorrow. A day joins the list only when it is loaded, and what is on the screen stays in place. */
-export function DayList<I extends { k: string }>({ day, single, tv, build, render, none, mainNone, search, onDay, label, onToday, pad = 0 }: Props<I>) {
+export function DayList<I extends { k: string }>({ day, single, tv, build, render, none, mainNone, search, onDay, label, onToday, onMove, pad = 0 }: Props<I>) {
   const [start] = useState(day);
   const [span, setSpan] = useState({ back: 0, on: 0 });
   const [got, setGot] = useState<Record<number, Day>>({});
@@ -107,9 +109,9 @@ export function DayList<I extends { k: string }>({ day, single, tv, build, rende
       <FlatList
         data={rows} keyExtractor={(r) => r.k} contentContainerStyle={{ paddingTop: pad, paddingBottom: 20, flexGrow: 1 }} initialNumToRender={8} windowSize={9} keyboardShouldPersistTaps="handled"
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
-        onLayout={(e) => { const box = e.nativeEvent.layout.height; setSize((x) => ({ ...x, box })); }} onContentSizeChange={(_, all) => setSize((x) => ({ ...x, all }))}
+        onLayout={(e) => { const box = e.nativeEvent.layout.height; setSize((x) => (Math.abs(x.box - box) > 150 ? { ...x, box } : x)); /* the bars around it coming and going are not a new size */ }} onContentSizeChange={(_, all) => setSize((x) => ({ ...x, all }))}
         ref={list} onScrollToIndexFailed={(e) => { list.current?.scrollToOffset({ offset: e.averageItemLength * e.index, animated: false }); setTimeout(() => list.current?.scrollToIndex({ index: e.index, animated: false }), 60); }}
-        onScroll={(e) => { const y = e.nativeEvent.contentOffset.y; if (drag.current && wait.current && mayBack && y < last.current && y < size.box) older(); last.current = y; }} scrollEventThrottle={16}
+        onScroll={(e) => { onMove?.(e); const y = e.nativeEvent.contentOffset.y; if (drag.current && wait.current && mayBack && y < last.current && y < size.box) older(); last.current = y; }} scrollEventThrottle={16}
         onScrollBeginDrag={finger} onTouchStart={finger}
         onEndReached={!single && main ? newer : undefined} onEndReachedThreshold={1}
         onViewableItemsChanged={seen} viewabilityConfig={VIEW}
