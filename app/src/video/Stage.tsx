@@ -206,12 +206,12 @@ function LiveStage({ g, live, film, onPlaying, officialBusy, officialFailed, onR
     : { label: 'לנסות שוב', onPress: replay };
   return <>
     <View style={[s.box, { height: size === 'in' ? win.width * 9 / 16 : win.height }]}>
-      {broke ? again.waiting ? <State compact showLogo={false} mood="search" title="מתחברים מחדש" note={sayFault(broke.why)} />
+      {broke ? again.waiting ? <State compact mood="search" title="מתחברים מחדש" note={sayFault(broke.why)} />
         : <State compact showLogo={false} mood="broken" title={live ? sayFault(broke.why) : 'המשחק הסתיים'} note={live ? undefined : sayFault(broke.why)} action={way} />
       : plan.sources.length ? <>
         <Press label="שידור חי" onPress={play} style={s.play}><Play size={30} color="#000" /></Press>
         <View style={s.low}><T size={12}>שידור חי</T></View>
-      </> : busy ? <State compact showLogo={false} mood="search" title="מחפשים את השידור" />
+      </> : busy ? <State compact mood="search" title="מחפשים את השידור" />
         : <State compact showLogo={false} mood="link" title={plan.empty === 'unauthorized' ? 'נדרשת התחברות לספק' : officialFailed ? 'בדיקת השידור לא הצליחה' : 'לא נמצא שידור למשחק'} note={official ? 'אפשר לבדוק זמינות אצל המשדר הרשמי למטה' : 'התאמה בלוח אינה אישור לווידאו'}
             action={{ label: 'בדיקה חוזרת', onPress: retry }} />}
       <View pointerEvents="none" style={s.top}>

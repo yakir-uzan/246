@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Morph } from '../../ui/Morph';
+import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Full, Pause, Play, Small } from '../../ui/Icon';
@@ -102,7 +103,7 @@ export function StreamView({ source, state, onEvent, onLook, onAudio }: {
   return (
     <View style={StyleSheet.absoluteFill}>
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} surfaceType="textureView" onFirstFrameRender={() => onEvent({ e: 'first-frame' })} />
-      {busy ? <View pointerEvents="none" style={s.center}><ActivityIndicator color="#fff" size="large" /></View> : null}
+      {busy ? <View pointerEvents="none" style={s.center}><Morph width={92} /></View> : null}
       <Pressable accessible={!shown} accessibilityRole="button" accessibilityLabel="הצגת הכפתורים" onPress={() => setShown(!shown)} style={StyleSheet.absoluteFill}>
         {shown ? <View style={s.over} pointerEvents="box-none">
           <View style={s.center} pointerEvents="box-none">

@@ -1,3 +1,4 @@
+import { watchSurface } from './surface';
 import { selectChannel } from './channels';
 import type { LiveMediaProps } from './media';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
@@ -26,7 +27,7 @@ export function ProviderView({ url, channel, fill, paused, muted, onPicture, onS
   };
   useEffect(() => {
     if (status !== 'loading' && status !== 'waiting') return;
-    const timer = setTimeout(() => { if (!visible.current) fail(false); }, 18000);
+    const timer = setTimeout(() => { if (status === 'waiting') reveal(); else if (!visible.current) fail(false); }, status === 'waiting' ? 12000 : 18000);
     return () => clearTimeout(timer);
   }, [status]);
 
@@ -34,7 +35,7 @@ export function ProviderView({ url, channel, fill, paused, muted, onPicture, onS
     if (status === 'playing') web.current?.injectJavaScript(
       `window.control246?.(${paused},${muted},${fill});true;`);
   }, [status, paused, muted, fill]);
-  return <View style={StyleSheet.absoluteFill} onTouchStart={reveal}>
+  return <View style={StyleSheet.absoluteFill}>
     <WebView ref={web} source={{ uri: url }} style={{flex: 1, backgroundColor: '#000'}}
       incognito sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false} cacheEnabled={false}
       allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
@@ -43,12 +44,13 @@ export function ProviderView({ url, channel, fill, paused, muted, onPicture, onS
       allowsInlineMediaPlayback allowsFullscreenVideo={false} mediaPlaybackRequiresUserAction={false}
       allowsBackForwardNavigationGestures={false} nestedScrollEnabled
       originWhitelist={['*']} onShouldStartLoadWithRequest={r => navigation(url, r.url, r.isTopFrame)}
-      onLoad={reveal}
+      onLoad={() => setStatus(old => old === 'loading' ? 'waiting' : old)}
       onError={() => fail(false)} onRenderProcessGone={() => fail(false)} onContentProcessDidTerminate={() => fail(false)}
       onHttpError={e => { if (e.nativeEvent.url === url) fail(e.nativeEvent.statusCode < 500); }}
-      injectedJavaScript={channel ? selectChannel(url, channel, observePlayer) : observePlayer} injectedJavaScriptForMainFrameOnly
+      injectedJavaScript={(channel ? selectChannel(url, channel, observePlayer) : observePlayer) + watchSurface} injectedJavaScriptForMainFrameOnly
       onMessage={e => {
         if (!navigation(url, e.nativeEvent.url)) return;
+        if (e.nativeEvent.data === 'selected') return;
         switch (providerSignal(e.nativeEvent.data, visible.current, status === 'playing')) {
           case 'surface': reveal(); break;
           case 'picture':

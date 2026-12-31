@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
+import { Morph } from '../../ui/Morph';
+import { AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { watchSurface } from '../../streaming/surface';
 import { WebView } from 'react-native-webview';
 import { Full, Small } from '../../ui/Icon';
 import { IconButton } from '../../ui/kit';
@@ -16,6 +18,12 @@ import { FIRST_FRAME_MS, type Look } from './StreamView';
  */
 export function PageView({ source, onEvent, onLook }: { source: PageSource; onEvent: (e: EngineEvent) => void; onLook: (l: Look) => void }) {
   const big = useSize() === 'full', pad = useSafeAreaInsets(), [ready, setReady] = useState(false);
+  const [surface, setSurface] = useState(false);
+  useEffect(() => {
+    if (!ready || surface) return;
+    const fallback = setTimeout(() => setSurface(true), 12000);
+    return () => clearTimeout(fallback);
+  }, [ready, surface]);
   const last = useRef<PageLook | null>(null), front = useRef(AppState.currentState === 'active');
   useEffect(() => { const sub = AppState.addEventListener('change', (v) => { front.current = v === 'active'; }); return () => sub.remove(); }, []);
   useEffect(() => { onEvent({ e: 'load' }); }, [onEvent]);
@@ -36,19 +44,21 @@ export function PageView({ source, onEvent, onLook }: { source: PageSource; onEv
     <View style={StyleSheet.absoluteFill}>
       <WebView source={source.frame ? { html: framePage(source.url), baseUrl: ME } : { uri: source.url }} originWhitelist={['https://*', 'about:*']} style={s.web}
         allowsInlineMediaPlayback allowsFullscreenVideo mediaPlaybackRequiresUserAction={false} javaScriptEnabled domStorageEnabled setSupportMultipleWindows={false} scrollEnabled={!source.frame}
-        injectedJavaScript={WATCH_JS} injectedJavaScriptForMainFrameOnly={false} injectedJavaScriptBeforeContentLoaded={WATCH_JS} injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
+        injectedJavaScript={WATCH_JS + watchSurface} injectedJavaScriptForMainFrameOnly={false} injectedJavaScriptBeforeContentLoaded={WATCH_JS} injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
         onShouldStartLoadWithRequest={(r) => mayGo(source, r.url, r.isTopFrame !== false)}
         onLoad={() => { setReady(true); onEvent({ e: 'shown' }); }}
         onError={(e) => broke('WEBVIEW_ERROR', e.nativeEvent.description)}
         onHttpError={(e) => { if (!source.frame && e.nativeEvent.statusCode >= 400 && e.nativeEvent.url === source.url) broke('WEBVIEW_ERROR', `http ${e.nativeEvent.statusCode}`); }}
         onRenderProcessGone={() => broke('PLAYER_CRASHED', 'the page crashed')} onContentProcessDidTerminate={() => broke('PLAYER_CRASHED', 'the page crashed')}
-        onMessage={(e) => { const l = readLook(e.nativeEvent.data); if (l) heard(l); }} />
-      {ready ? null : <View pointerEvents="none" style={s.wait}><ActivityIndicator color="#fff" size="large" /></View>}
+        onMessage={(e) => { if (e.nativeEvent.data === 'surface') setSurface(true);
+          const l = readLook(e.nativeEvent.data);
+          if (l) { if (l.pic) setSurface(true); heard(l); } }} />
+      {surface ? null : <View style={s.wait}><Morph width={92} /></View>}
       <View style={[s.corner, { bottom: big ? pad.bottom : 0 }]}><IconButton label={big ? 'הקטנה' : 'הגדלה למסך מלא'} onPress={() => setSize(big ? 'in' : 'full')}>{big ? <Small size={22} /> : <Full size={22} />}</IconButton></View>
     </View>
   );
 }
 const s = StyleSheet.create({
   web: { flex: 1, backgroundColor: '#000' }, corner: { position: 'absolute', end: 0, paddingHorizontal: 4 },
-  wait: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
+  wait: { backgroundColor: '#000', position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
 });
