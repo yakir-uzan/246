@@ -35,6 +35,11 @@ export function Strip<K extends string>({ keys, value, render, mark, inset = 0, 
   const spot = useCallback((k: string, x: number, w: number) => { all.current = { ...all.current, [k]: { x, w } }; spots.value = all.current; }, [spots]);
 
   const box = useAnimatedRef<Animated.ScrollView>(), off = useScrollOffset(scroll ? box : null), wide = useSharedValue(0), finger = useSharedValue(0), last = useSharedValue(0);
+  // The chosen one is never left outside the screen.
+  useEffect(() => {
+    const p = all.current[value];
+    if (scroll && p && wide.value) box.current?.scrollTo({ x: Math.max(0, slot(order.value, all.current, value, gap) + p.w / 2 - wide.value / 2), animated: true });
+  }, [value]); // only a new choice moves the row
   const place = () => {
     'worklet';
     const k = held.value;

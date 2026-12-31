@@ -7,6 +7,7 @@ import { isDone, isPre } from '../lib/game';
 import { isOnline, onNet } from '../lib/net';
 import { onPicked, picksReady } from '../store/picks';
 import { ask } from './asks';
+import { league } from './league';
 import { facePic, flagPic, leaguePic, teamPic } from './client';
 import { readDisk, sweep, writeDisk } from './disk';
 import { found } from './found';
@@ -74,7 +75,7 @@ const gameJobs = (g: Game): Job[] => {
 };
 const teamJobs = (id: number): Job[] => [job(ask.team(id), 12 * HOUR), job(ask.results('competitors', id), 15 * MIN), job(ask.fixtures('competitors', id), 15 * MIN), job(ask.squad(id), 12 * HOUR), job(ask.teamStats(id), 6 * HOUR), job(ask.moves(id), 12 * HOUR)];
 const tableOf = (team: number): Job[] => { const c = peek<{ mainCompetitionId?: number } | null>(ask.team(team).key)?.mainCompetitionId; return c ? [job(ask.standings(c), 30 * MIN)] : []; };
-const leagueJobs = (id: number): Job[] => [job(ask.league(id), 24 * HOUR), job(ask.results('competitions', id), 15 * MIN), job(ask.fixtures('competitions', id), 15 * MIN), job(ask.standings(id), 30 * MIN), job(ask.leagueStats(id), 6 * HOUR)];
+const leagueJobs = (id: number): Job[] => [job(league.info(id), 24 * HOUR), job(league.main(id), HOUR), job(league.week(id), 12 * HOUR), job(league.history(id), 7 * 24 * HOUR), job(ask.results('competitions', id), 15 * MIN), job(ask.fixtures('competitions', id), 15 * MIN), job(ask.standings(id), 30 * MIN), job(ask.leagueStats(id), 6 * HOUR)];
 
 /* ---------- when ---------- */
 const front = () => isOnline() && AppState.currentState === 'active';

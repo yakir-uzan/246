@@ -4,8 +4,8 @@ export type Competitor = Named & {
   popularityRank?: number; shortName?: string; /** 2: a women's team. */ gender?: number; countryId?: number; sportId?: number; score?: number; isWinner?: boolean; /** Went through to the next round. */ isQualified?: boolean; toQualify?: boolean; redCards?: number; color?: string; awayColor?: string;
   nameForURL?: string; type?: number; mainCompetitionId?: number; lineups?: Lineups; recentGames?: Game[];
 };
-export type Competition = Named & { countryId: number; sportId: number; hasStandings?: boolean; hasStats?: boolean; popularityRank?: number; color?: string };
-export type Country = Named;
+export type Competition = Named & { countryId: number; sportId: number; hasStandings?: boolean; hasStats?: boolean; hasHistory?: boolean; currentSeasonNum?: number; seasons?: { num: number; name: string }[]; popularityRank?: number; color?: string };
+export type Country = Named & { isInternational?: boolean };
 export type TvNetwork = Named & { countryId?: number; website?: string };
 export type Stat = { type?: number; name: string; shortName?: string; value: string; isTop?: boolean; order?: number };
 export type LineupMember = {
@@ -70,3 +70,7 @@ export type TransferAnswer = {
   athletes?: Athlete[]; competitors?: Competitor[];
 };
 export type SearchAnswer = { athletes?: Athlete[]; competitors?: Competitor[]; competitions?: Competition[]; countries?: Country[] };
+/** Who won a competition, year by year. */
+export type HistoryAnswer = { table?: { columns?: { num: number; name?: string }[]; rows?: { entityId?: number; title?: string; secondaryTitle?: string; values?: { columnNum: number; value: string }[] }[] }; competitors?: Competitor[] };
+/** The best eleven of the last round. */
+export type WeekAnswer = { teamOfTheWeek?: { key?: string; lineup?: { formation?: string; members?: (LineupMember & { athleteId?: number; competitorId?: number; name: string; shortName?: string })[] } }; teamOfTheWeekList?: { key: string; name: string }[] };

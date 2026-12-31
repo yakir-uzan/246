@@ -16,7 +16,7 @@ type PageApi = { /** Opens the page with this place of its content right under t
 const Ctx = createContext<PageApi>({ place: () => {}, above: () => {}, ends: () => {} });
 export const usePage = () => useContext(Ctx);
 
-const TABS = 38, SMALL = 44 + TABS;
+const TABS = 38;
 type Props<K extends string> = {
   color?: string; sport?: number; name: string; sub?: string; picture: (small: boolean) => ReactNode; /** The height of the large picture. */ tall: number;
   tabs: { k: K; t: string; dot?: boolean }[]; tab: K; onTab: (k: K) => void; actions?: ReactNode;
@@ -28,7 +28,7 @@ type Props<K extends string> = {
 /** The page of a team, a player or a competition: a coloured head that shrinks to one line and keeps its tabs. */
 export function Page<K extends string>({ color, sport, name, sub, picture, tall, tabs, tab, onTab, actions, bar, barH = 0, view, way, days, children }: Props<K>) {
   const { top, bottom } = useSafeAreaInsets();
-  const full = 8 + tall + 5 + 21 + (sub ? 16 : 0) + 6 + TABS, range = full - SMALL, roof = top + full + barH;
+  const strip = tabs.length > 1 ? TABS : 0, full = 8 + tall + 5 + 21 + (sub ? 16 : 0) + 6 + strip, range = full - 44 - strip, roof = top + full + barH;
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const y = useRef(new Animated.Value(0)).current, base = useRef(new Animated.Value(0)).current;
   const at = useRef({ roof, y: 0, base: 0, box: 0, all: 0, above: false, want: null as number | null, ends: null as Ends | null }).current;
@@ -71,7 +71,7 @@ export function Page<K extends string>({ color, sport, name, sub, picture, tall,
         <Swipe keys={way?.keys ?? tabs.map((x) => x.k as string)} value={way?.at ?? tab} onChange={(k) => (way ? way.go(k) : onTab(k as K))} style={{ flex: 1 }}><Animated.ScrollView ref={ref} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} maintainVisibleContentPosition={days ? { minIndexForVisible: 0 } : undefined}
           onLayout={(e) => { at.box = e.nativeEvent.layout.height; }}
           onContentSizeChange={(_, h) => { if (at.above && h > at.all) { at.above = false; rebase(at.base + h - at.all); } at.all = h; }}
-          contentContainerStyle={{ paddingTop: roof, paddingBottom: bottom + 20 }}>{days ? children : <Swap view={view} at={tabs.findIndex((x) => x.k === tab)}>{children}</Swap>}</Animated.ScrollView></Swipe>
+          contentContainerStyle={{ paddingTop: roof, paddingBottom: bottom + 20 }}>{days ? children : <Swap view={view} at={way ? way.keys.indexOf(way.at) : tabs.findIndex((x) => x.k === tab)}>{children}</Swap>}</Animated.ScrollView></Swipe>
         <Animated.View style={[s.head, { transform: [{ translateY: shift }] }]}>
           <LinearGradient colors={heroColors(color)} style={{ height: top + full, paddingTop: top, overflow: 'hidden' }}>
             <View pointerEvents="none" style={StyleSheet.absoluteFill}>{MARKS.map(([x, v, z], i) => <View key={i} style={[s.mark, { start: `${x}%`, top: top + v }]}><Sport size={z} /></View>)}</View>
@@ -79,7 +79,7 @@ export function Page<K extends string>({ color, sport, name, sub, picture, tall,
               <View style={{ height: tall, justifyContent: 'center' }}>{picture(false)}</View>
               <T size={15.5} lh={21} center numberOfLines={1} style={{ marginTop: 5 }}>{name}</T>{sub ? <T size={12} lh={16} center numberOfLines={1}>{sub}</T> : null}
             </Animated.View>
-            <View style={{ height: TABS }}><Tabs items={tabs} value={tab} onChange={onTab} onColor /></View>
+            {strip ? <View style={{ height: TABS }}><Tabs items={tabs} value={tab} onChange={onTab} onColor /></View> : null}
           </LinearGradient>
           {bar ? <View style={{ height: barH, backgroundColor: C.bg }}>{bar}</View> : null}
         </Animated.View>
