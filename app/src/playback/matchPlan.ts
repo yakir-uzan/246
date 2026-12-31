@@ -1,3 +1,4 @@
+import { allowedFeed } from '../streaming/hls.ts';
 import type { ContentId, PlaybackSource } from './types.ts';
 import { type Plan } from './select.ts';
 import type { EventLink } from '../streaming/events.ts';
@@ -16,7 +17,7 @@ export function matchPlan(content: ContentId, film: OfficialFilm | null | undefi
     if (link.hls !== true || link.channel) return [];
     try {
       const url = new URL(link.url);
-      if (url.protocol !== 'https:' || !url.pathname.endsWith('.m3u8')) return [];
+      if (url.protocol !== 'https:' || (!url.pathname.endsWith('.m3u8') && !allowedFeed(link.name, link.url))) return [];
       return [{kind:'stream',provider:link.name,content,format:'hls',url:link.url,live:true}];
     } catch { return []; }
   });

@@ -1,4 +1,4 @@
-import { liveballSport } from './liveball.ts';
+import { liveballName, liveballSport } from './liveball.ts';
 import { allowedFeed, livePlaylist } from './hls.ts';
 import type { Game } from '../api/types';
 import { clean } from '../video/pick.ts';
@@ -31,7 +31,10 @@ export function eventLinks(game: Game, data: Schedule[]): EventLink[] {
     }
     const feed = match?.feed;
     if (feed && allowedFeed(schedule.page, feed)) {
-      if (!found.has(feed)) found.set(feed, { url: feed, name: schedule.page, hls: true });
+      for (const url of [feed, ...(match.alternatives ?? [])]) {
+        if (allowedFeed(schedule.page, url) && !found.has(url))
+          found.set(url, { url, name: schedule.page, hls: true });
+      }
       continue;
     }
     if (!match?.path) continue;
@@ -48,14 +51,14 @@ export async function checkEvents(game: Game, data: Schedule[], read: (url: stri
   const links = eventLinks(game, data);
   const results = await Promise.allSettled(links.map(async link => {
     const html = await read(link.url);
-    if (link.hls) return livePlaylist(html);
+    if (link.hls) return livePlaylist(html, link.url);
     const title = clean(html.match(/<title[^>]*>([^<]{1,500})<\/title>/i)?.[1] ?? '');
     if (liveballSport(link.url)) {
       const date = html.match(/"startDate"\s*:\s*"([^"]{10,40})"/)?.[1];
       if (date && !(Math.abs(Date.parse(date) - Date.parse(game.startTime)) <= 90 * 60000)) return false;
-      if (/finished|full time|סיום|הסתיים|שידור חוזר|נערים|נשים|נוער|\bu ?\d{2}\b/i.test(title)) return false;
+      if (/finished|завершен|завершён|full time|סיום|הסתיים|שידור חוזר|נערים|נשים|נוער|\bu ?\d{2}\b/i.test(title)) return false;
     }
-    const team = (c: Game['homeCompetitor']) => [c.name, c.nameForURL?.replace(/-/g, ' ')]
+    const team = (c: Game['homeCompetitor']) => [c.name, c.nameForURL?.replace(/-/g, ' '), liveballSport(link.url) ? liveballName(game.competitionId, c.nameForURL) : undefined]
       .some(n => n && title.includes(clean(n)));
     return team(game.homeCompetitor) && team(game.awayCompetitor) && !/highlights|replay|תקציר|women|youth/i.test(title);
   }));

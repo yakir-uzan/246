@@ -67,12 +67,12 @@ test('public posts stay on their original channel and stale posts are rejected',
   }
 });
 
-test('a known redirect does not generate another request', async () => {
+test('all 20 requested sources are probed independently', async () => {
   const calls = new Set<string>();
   const results = await scan(async page => { calls.add(page); return ''; });
-  assert.equal(calls.size, 19);
-  assert.ok(!calls.has('site06.superabbit77.my'));
-  assert.equal(results.find(r => r.page === 'site06.superabbit77.my')?.state, 'mirror');
+  assert.equal(calls.size, 20);
+  assert.ok(calls.has('site06.superabbit77.my'));
+  assert.equal(results.find(r => r.page === 'site06.superabbit77.my')?.state, 'unknown');
 });
 
 test('NBA schedule recognizes duplicate LiveTV entries for Brooklyn and New Orleans', () => {
@@ -185,4 +185,117 @@ test('match playback cannot select a generic channel or an entire website', asyn
   assert.deepEqual(inlineMatchLinks([channel, page], [channel, page]), []);
   assert.deepEqual(inlineMatchLinks([feed], undefined), []);
   assert.deepEqual(inlineMatchLinks([feed], [{ ...feed, hls: false }]), []);
+});
+
+test('FiveBet keeps both exact same-day feeds, validates dated segments and rejects lookalikes', async () => {
+  const { checkEvents, inlineMatchLinks, eventLinks } = await import('../src/streaming/events.ts');
+  const { matchPlan } = await import('../src/playback/matchPlan.ts');
+  const url = 'https://cdn.neuronmatrixz1.xyz/v/324050506116833280/index.css';
+  const other = 'https://tetz.kalimajuju09.lol/stream/123.m3u8';
+  const html = (u: string) => row.replace('https://invalid.example', u);
+  const schedules = [parseSchedule('fivebet777.tv', html(url) + html(other) + html(url))];
+  const links = eventLinks(game, schedules);
+  assert.deepEqual(links.map(l => l.url), [url, other]);
+  const manifest = '#EXTM3U\n#EXT-X-TARGETDURATION:7\n#EXTINF:5.000,\n2026/12/27/03/30/07-05000.jpeg';
+  const checked = await checkEvents(game, schedules, async u => u === url ? manifest : 'Forbidden');
+  const plan = matchPlan({kind:'game',id:'1'}, { play: { youtube: 'abcdefghijk' } }, undefined, inlineMatchLinks(links, checked));
+  assert.deepEqual(plan.sources.map(s => s.kind === 'stream' ? s.url : s.id), ['abcdefghijk', url]);
+  for (const bad of ['../12', 'https://example.test', '2026/..'])
+    assert.deepEqual(await checkEvents(game,schedules,async () => manifest.replace('2026/12',bad)),[]);
+  assert.deepEqual(eventLinks(game,[parseSchedule('fivebet777.tv',html(url.replace('.xyz','.xyz.invalid')))]),[]);
+  assert.deepEqual(eventLinks({...game,startTime:'2026-12-27T01:30:00Z'},[parseSchedule('fivebet777.tv',html(url)+html(other).replace('12-27','12-26'))]),[]);
+});
+
+test('college team mascots match only the NCAA basketball competition', () => {
+  const college = {...game, competitionId:7630,
+    homeCompetitor:{id:1589,name:'נייבי',nameForURL:'navy'},
+    awayCompetitor:{id:1697,name:'לאפאייט',nameForURL:'lafayette'}};
+  const fixture = row.replace('Utah Jazz','Navy Midshipmen').replace('Indiana Pacers','Lafayette Leopards');
+  const schedule = parseSchedule('fivebet777.tv', fixture);
+  assert.ok(listing(college,schedule));
+  assert.equal(listing({...college,competitionId:103},schedule),undefined);
+});
+
+test('provider markup changes keep the right row, including numbered alternatives', async () => {
+  const {eventLinks} = await import('../src/streaming/events.ts');
+  const url = 'https://tetz.kalimajuju09.lol/stream/123.m3u8';
+  const original = row.replace('https://invalid.example',url);
+  const links = (s: string) => eventLinks(game,[parseSchedule('fivebet777.tv',s)]).map(l=>l.url);
+  for (const html of [original.replaceAll('"',"'"),original.replaceAll('=',' = '),
+      original.replace('single-match show ','show single-match'),original.replace('Pacers','Pacers |1|')])
+    assert.deepEqual(links(html),[url]);
+  assert.deepEqual(links(original.replace('Indiana Pacers','')+original.replace('Jazz','Heat')),[]);
+  assert.deepEqual(links(original.replace('NBA','Women U19')),[]);
+  assert.deepEqual(links(original.replace('data-stream','other-data-stream')),[]);
+});
+
+test('invalid or zero duration manifests do not enter the queue', async () => {
+  const {livePlaylist} = await import('../src/streaming/hls.ts');
+  const valid = '#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:4.000,\nseg.ts';
+  for (const bad of [valid.replace(':6',':0'),valid.replace('4.000','0.000'),valid.replace('4.000','0'),
+    valid.replace('seg.ts','//external/seg.ts'),valid.replace('seg.ts','../seg.ts'),valid+'\n#EXT-X-ENDLIST'])
+    assert.equal(livePlaylist(bad),false);
+});
+
+test('women’s college matches require matching competition and two marked teams',async()=>{
+  const {eventLinks}=await import('../src/streaming/events.ts');
+  const url='https://cdn.neuronmatrixz1.xyz/v/324050506116833280/index.css';
+  const html=row.replace('NBA','ABD WNCAA Basketbol').replace('Utah Jazz','Yale Bulldogs (K)').replace('Indiana Pacers','New Haven Chargers (W)').replace('https://invalid.example',url);
+  const women={...game,competitionId:7930,competitionDisplayName:'NCAA Basketball (W)',
+    homeCompetitor:{id:1,name:'Yale (W)',nameForURL:'yale-(w)'},awayCompetitor:{id:2,name:'New Haven (W)',nameForURL:'new-haven-(w)'}};
+  const find=(s:string,g=women)=>eventLinks(g,[parseSchedule('fivebet777.tv',s)]);
+  assert.equal(find(html)[0]?.url,url);
+  for(const bad of [html.replace('(W)',''),html.replace('WNCAA','NCAA'),html.replace('Haven','England'),html.replace('Yale','Yale State')])
+    assert.deepEqual(find(bad),[]);
+  assert.deepEqual(find(html,{...women,competitionId:7630}),[]);
+});
+
+test('LPB club suffixes and numbered mirrors retain both players without general substring matching',async()=>{
+  const {eventLinks}=await import('../src/streaming/events.ts');
+  const g={...game,competitionId:410,homeCompetitor:{id:1,name:'אוליביירנסה',nameForURL:'ud-oliveirense'},
+    awayCompetitor:{id:2,name:'Portimonense',nameForURL:'portimonense'}};
+  const one=row.replace('NBA','Portekiz LPB').replace('Utah Jazz','Oliveirense Basquetebol').replace('Indiana Pacers','Portimonense').replace('https://invalid.example','https://cdn.neuronmatrixz1.xyz/v/324050506116833280/index.css');
+  const two=one.replace('Oliveirense Basquetebol','UD Oliveirense').replace('cdn.neuronmatrixz1.xyz/v/324050506116833280/index.css','tetz.kalimajuju09.lol/stream/123.m3u8');
+  const find=(html:string)=>eventLinks(g,[parseSchedule('fivebet777.tv',html)]);
+  assert.equal(find(one+two).length,2);
+  assert.equal(find(one.replace('Oliveirense','Oliveirense II')).length,0);
+  assert.equal(find(one.replace('LPB','U19')).length,0);
+});
+
+test('Australian NBL uses the SE Phoenix alias only in its own league', () => {
+  const nbl = {...game,competitionId:5486,homeCompetitor:{id:56883,name:'Illawarra Hawks',nameForURL:'illawarra-hawks'},
+    awayCompetitor:{id:56884,name:'South East Melbourne',nameForURL:'south-east-melbourne'}};
+  const schedule=parseSchedule('fivebet777.tv',row.replace('NBA','Avustralya NBL').replace('Utah Jazz','Illawarra Hawks').replace('Indiana Pacers','SE Melbourne Phoenix'));
+  assert.ok(listing(nbl,schedule));
+  assert.equal(listing({...nbl,competitionId:103},schedule),undefined);
+});
+
+test('VIPLeague Australian football listings can append FC to both team names', () => {
+  const fixture={...game,sportId:1,competitionId:151,homeCompetitor:{id:1,name:'סנטרל קואסט מארינרס',nameForURL:'central-coast-mariners'},awayCompetitor:{id:2,name:'מלבורן סיטי',nameForURL:'melbourne-city'}};
+  const path='/now-playing/football/central-coast-mariners-fc-vs-melbourne-city-fc';
+  const find=(suffix:string)=>listing(fixture,parseSchedule('vipleague.li/watch-now',`<div class="event-summary" title="Central Coast Mariners FC - Melbourne City ${suffix}"><a href="${path}">`));
+  assert.equal(find('FC'),'https://vipleague.li'+path);
+  assert.equal(find('FC Women'),undefined);
+  assert.equal(find('Youth FC'),undefined);
+  assert.equal(find('United FC'),undefined);
+});
+
+test('Russian Liveball listings and page titles need both clubs in the right competition', async()=>{
+  const {checkEvents}=await import('../src/streaming/events.ts');
+  const match={...game,sportId:1,competitionId:151,homeCompetitor:{id:1,name:'סנטרל',nameForURL:'central-coast-mariners'},awayCompetitor:{id:2,name:'מלבורן',nameForURL:'melbourne-city'}};
+  const title='Сентрал Кост Маринерс 2 : 5 Мельбурн Сити';
+  const schedule=parseSchedule('liveball.sx','<a href="/match/1234">'+title+'</a>');
+  const check=(g:typeof match,t:string)=>checkEvents(g,[schedule],async()=>'<title>'+t+'</title>');
+  assert.equal((await check(match,title)).length,1);
+  assert.deepEqual(await check({...match,competitionId:1},title),[]);
+  assert.deepEqual(await check(match,title.replace('Сити','Виктори')),[]);
+  assert.deepEqual(await check(match,'Завершен '+title),[]);
+});
+
+test('Welsh club aliases stay scoped to the competition and full team names',()=>{
+  const match={...game,sportId:1,competitionId:5577,homeCompetitor:{id:1,name:'Cardiff Metropolitan',nameForURL:'cardiff-metropolitan'},awayCompetitor:{id:2,name:'Barry Town',nameForURL:'barry-town'}};
+  const schedule=parseSchedule('1nextbet7.tv',row.replace('Basketbol','Futbol').replace('Utah Jazz','Cardiff Metropolitan University').replace('Indiana Pacers','Barry Town'));
+  assert.ok(listing(match,schedule));
+  assert.equal(listing({...match,competitionId:27},schedule),undefined);
+  assert.equal(listing({...match,awayCompetitor:game.awayCompetitor},schedule),undefined);
 });

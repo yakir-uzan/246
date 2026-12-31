@@ -1,5 +1,5 @@
 import type { AthleteAnswer, Competition, Competitor, Game, GamesAnswer, NewsAnswer, SearchAnswer, SquadAnswer, Standing, StatsAnswer, TeamStat, TransferAnswer } from './types';
-import { inHebrew } from './words';
+import { inHebrew } from './words.ts';
 
 const HOST = 'https://webws.365scores.com';
 const BASE = 'appTypeId=5&langId=2&timezoneName=Asia/Jerusalem&userCountryId=6';

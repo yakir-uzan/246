@@ -8,6 +8,7 @@
     "tunnel": "expo start --tunnel",
     "typecheck": "tsc --noEmit",
     "check:text": "node ../scripts/check-text.cjs",
+    "check:live": "node --experimental-strip-types ../scripts/check-live.mjs",
     "test": "node ../scripts/check-text.cjs && node --experimental-strip-types --test test/*.test.ts"
   },
   "dependencies": {

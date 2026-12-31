@@ -10,8 +10,8 @@ import { have, peek, savedAt, type Ask } from './store';
 
 export type By = 'competitors' | 'competitions';
 const MIN = 60_000, HOUR = 60 * MIN;
-const scheduleKey = 'public-schedules-v6';
-const nextbet = { key: 'nextbet-v1', get: readNextbet, every: MIN, fresh: MIN, honest: true };
+const scheduleKey = 'public-schedules-v8';
+const nextbet = { key: 'nextbet-v2', get: readNextbet, every: MIN, fresh: MIN, honest: true };
 
 /** Every question the app asks. The screens and the loading ahead use the same ones, so what was loaded ahead is what a screen finds. */
 export const ask = {
@@ -22,7 +22,7 @@ export const ask = {
   }),
   schedules: () => ({ key: scheduleKey, get: () => readSchedules(() => have(nextbet)), every: 5 * MIN, fresh: 5 * MIN }),
   events: (g: Game, data: Schedule[]) => ({
-    key: `event-pages-v4-${g.id}-${Date.parse(g.startTime)}-${g.homeCompetitor.id}-${g.awayCompetitor.id}-${savedAt(scheduleKey)}`,
+    key: `event-pages-v5-${g.id}-${Date.parse(g.startTime)}-${g.homeCompetitor.id}-${g.awayCompetitor.id}-${savedAt(scheduleKey)}`,
     get: () => readEvents(g, data), every: 2 * MIN, fresh: MIN, honest: true,
   }),
   day: (d: Date): Ask<GamesAnswer> => ({ key: dayKey(d), get: () => api.day(d), every: dayEvery, fresh: isOld(d) ? HOUR / 2 : 15_000 }),

@@ -16,3 +16,16 @@ export function liveballLinks(html: string, host?: 'liveball.sx' | 'liveball.to'
   }
   return found;
 }
+
+// Provider translations apply only within the matching competition.
+export function liveballName(competition: number, slug?: string) {
+  if (competition === 151) {
+    if (slug === 'central-coast-mariners') return 'Сентрал Кост Маринерс';
+    if (slug === 'melbourne-city') return 'Мельбурн Сити';
+  }
+  if (competition === 649) {
+    if (slug === 'al-ettifaq') return 'Аль-Иттифак';
+    if (slug === 'al-feiha') return 'Аль-Фейха';
+  }
+  return undefined;
+}

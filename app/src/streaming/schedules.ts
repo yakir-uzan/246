@@ -1,4 +1,4 @@
-import { liveballLinks, liveballSport } from './liveball.ts';
+import { liveballName, liveballLinks, liveballSport } from './liveball.ts';
 import { allowedFeed } from './hls.ts';
 import type { Game } from '../api/types';
 import { clean, names } from '../video/pick.ts';
@@ -12,10 +12,13 @@ export const pages = [
   't.me/s/deellsport', 't.me/s/UltrasTVIL', 'site06.superabbit77.my', '912acsss8af382.siiir.online',
 ] as const;
 export type Page = typeof pages[number];
-type Listing = { liveball?: string; feed?: string; sport: number; home: string; away: string; day?: string; at?: number; post?: string; path?: string };
+type Listing = { competition?: number; alternatives?: string[]; liveball?: string; feed?: string; sport: number; home: string; away: string; day?: string; at?: number; post?: string; path?: string };
 export type Schedule = { page: Page; entries: Listing[]; state: 'list' | 'channels' | 'unknown' | 'offline' | 'mirror' };
 const plain = (text = '') => text.replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '״').replace(/&#(?:39|8217);/g, "'").trim().slice(0, 220);
-const wrong = /women|youth|feminin|נערות|נערים|נוער|נשים|kadın|bayan|\bu[- ]?\d\d\b|e-sport|espor|virtual|simulated/i;
+const wrongAgeOrEvent = /youth|נערות|נערים|נוער|\bu[- ]?\d\d\b|e-sport|espor|virtual|simulated/i;
+
+const women = /women|feminin|נשים|kadın|bayan|\([KW]\)/i;
+const wrong = new RegExp(women.source + '|' + wrongAgeOrEvent.source, 'i');
 
 export function parseSchedule(page: Page, html: string): Schedule {
   const entries: Listing[] = [];
@@ -24,22 +27,29 @@ export function parseSchedule(page: Page, html: string): Schedule {
     for (const [url, body] of liveballLinks(html, page)) {
       recognized = true;
       const text = plain(body);
-      if (text && !wrong.test(text) && !/highlights|replay|תקציר|סיום|finished/i.test(text))
+      if (text && !wrong.test(text) && !/highlights|replay|תקציר|סיום|finished|завершен|завершён/i.test(text))
         entries.push({sport:liveballSport(url),home:text,away:text,liveball:url});
     }
   } else if (['1nextbet7.tv', 'nextbet7.tv', 'fivebet777.tv', 'hamalsport.tv'].includes(page)) {
-    const rows = html.split('class="single-match ', 1801).slice(1);
+    // Split before reading fields so a missing side cannot borrow the next match's name.
+    const rows = (' ' + html).split(/(?=<[a-z][^<>]{0,1800}?\sclass\s*=\s*["'][^"'<>]{0,120}\bsingle-match\b[^"'<>]*["'])/i, 1801).slice(1);
     recognized = rows.length > 0;
     for (const row of rows) {
       const tag = row.split('>', 1)[0] ?? '';
-      const feed = tag.match(/\sdata-stream="([^"]{1,180})"/)?.[1];
-      const kind = row.match(/data-matchtype="(Futbol|Basketbol)"/)?.[1];
-      const day = row.match(/data-seolink="[^"]*-(\d{4}-\d\d-\d\d)"/)?.[1];
-      const home = plain(row.match(/class="home">([^<]+)/)?.[1]);
-      const away = plain(row.match(/class="away">([^<]+)/)?.[1]);
-      const event = row.match(/class="event">([^<]+)/)?.[1] ?? '';
-      if (kind && day && home && away && !/cyber|short football|table basketball|amatör|\bNBA 2K|\. W\b|\+/i.test([event,home,away].join(' ')) && !wrong.test([home, away, event].join(' ')))
-        entries.push({ sport: kind === 'Futbol' ? 1 : 2, home, away, day, feed: feed && allowedFeed(page,feed) ? feed : undefined });
+      const feed = tag.match(/\sdata-stream\s*=\s*["']([^"'<>]{1,180})["']/i)?.[1];
+      const kind = tag.match(/\sdata-matchtype\s*=\s*["'](Futbol|Basketbol)["']/)?.[1];
+      const day = tag.match(/\sdata-seolink\s*=\s*["'][^"'<>]*-(\d{4}-\d\d-\d\d)["']/)?.[1];
+      const home = plain(row.match(/\sclass\s*=\s*["']home["'][^<>]*>([^<]+)/i)?.[1]);
+      const rawAway = plain(row.match(/\sclass\s*=\s*["']away["'][^<>]*>([^<]+)/i)?.[1]);
+      const away = page === 'fivebet777.tv' ? rawAway.replace(/\s+\|\d{1,2}\|$/, '') : rawAway;
+      const event = row.match(/\sclass\s*=\s*["']event["'][^<>]*>([^<]+)/i)?.[1] ?? '';
+      const competition = kind !== 'Basketbol' ? undefined
+        : /\bWNCAA\b/i.test(event) ? 7930 : /\bLPB\b/i.test(event) ? 410
+        : /\bN[CС][AА][AА](?!\w)/i.test(event) ? 7630 : undefined;
+      if (competition === 7930 && ![home, away].every(t => /\([KW]\)$/i.test(t))) continue;
+      if (competition !== 7930 && [home, away].some(t => /\([KW]\)$/i.test(t))) continue;
+      if (kind && day && home && away && !/cyber|short football|table basketball|amatör|\bNBA 2K|\. W\b|\+/i.test([event,home,away].join(' ')) && !(competition === 7930 ? wrongAgeOrEvent : wrong).test([home, away, event].join(' ')))
+        entries.push({ sport: kind === 'Futbol' ? 1 : 2, home, away, day, ...(competition ? { competition } : {}), feed: feed && allowedFeed(page,feed) ? feed : undefined });
     }
   } else if (page === 'livetv.sx/enx/') {
     for (const m of html.matchAll(/alt="(Basketball|Football)(?:\. ([^"]{1,100}))?"[^>]{0,300}>\s*<\/td>\s*<td>\s*<a class="live" href="(\/enx\/eventinfo\/\d+_[a-z0-9_-]+\/)">([^<]{1,150}) &ndash;\s*([^<]{1,150})<\/a>/gi)) {
@@ -106,6 +116,25 @@ const bLeague: Record<string, string> = {
   'ryukyu-golden-kings': 'Ryukyu Golden Kings Okinawa',
 };
 
+const collegeTeams: Record<string, string> = {
+  navy: 'Navy Midshipmen', lafayette: 'Lafayette Leopards',
+  'north-carolina': 'North Carolina Tar Heels', california: 'California Golden Bears',
+  depaul: 'DePaul Blue Demons', 'seton-hall': 'Seton Hall Pirates',
+  'ohio-state': 'Ohio State Buckeyes', oregon: 'Oregon Ducks',
+  lehigh: 'Lehigh Mountain Hawks', 'american-university': 'American Eagles',
+};
+
+const providerNames: Record<number, Record<string, string[]>> = {
+  5577: {'cardiff-metropolitan':['Cardiff Metropolitan University','Cardiff MU'], 'airbus-uk':['Airbus UK Broughton FC'],
+    "gap-connah's-quay":["Connah's Quay Nomads","Connah's Quay"], 'the-new-saints':['The New Saints FC'], 'holywell-town':['Holywell Town FC']},
+  553: {'el-zamalek':['Zamalek SC'], enppi:['ENPPI Club']},
+  5480: {sur:['Sur Club'], 'dhofar-salalah':['Dhofar','Dhofar SCSC']},
+  6822: {'karkh-sc':['Al-Karkh SC','Al-Karkh']},
+  565: {doqarah:['Doqara','Doqarah FC']},
+  401: {'seoul-samsung-thunders':['Seoul Thunders']},
+  27: {'rostock-seawolves':['Rostock Sewolves']},
+};
+
 const aliases = (c: Game['homeCompetitor']) =>
   [...names({ name: c.name, short: c.shortName, url: c.nameForURL }, false), c.nameForURL ?? ''].map(clean)
     .filter(n => n.trim().length >= 3 && (!c.nameForURL || !c.nameForURL.startsWith(n.trim() + '-')));
@@ -114,25 +143,64 @@ const aliases = (c: Game['homeCompetitor']) =>
 export function matched(game: Game, schedule: Schedule): Listing | undefined {
   const start = Date.parse(game.startTime);
   if (/נדחה|בוטל|הופסק|postponed|cancelled|abandoned/i.test(game.statusText) ||
-      wrong.test([game.competitionDisplayName, game.homeCompetitor.name, game.awayCompetitor.name].join(' ')) ||
+      (game.competitionId === 7930 && game.sportId === 2 ? wrongAgeOrEvent : wrong).test([game.competitionDisplayName, game.homeCompetitor.name, game.awayCompetitor.name].join(' ')) ||
       game.statusGroup !== 3 || !Number.isFinite(start) || schedule.state !== 'list') return;
   const home = aliases(game.homeCompetitor), away = aliases(game.awayCompetitor);
+  const direct = ['1nextbet7.tv','nextbet7.tv','hamalsport.tv','fivebet777.tv'].includes(schedule.page);
+  const extra = (slug?: string) => {
+    if (schedule.page === 'liveball.sx' || schedule.page === 'liveball.to') {
+      const translated = liveballName(game.competitionId, slug);
+      return translated ? [clean(translated)] : [];
+    }
+    const table = direct && providerNames[game.competitionId];
+    return table && slug && Object.hasOwn(table,slug) ? table[slug]!.map(clean) : [];
+  };
+  const homeExtra = extra(game.homeCompetitor.nameForURL), awayExtra = extra(game.awayCompetitor.nameForURL);
+  home.push(...homeExtra);
+  away.push(...awayExtra);
+  if (schedule.page === 'vipleague.li/watch-now' && game.sportId === 1 && game.competitionId === 151) {
+    const withFC = (slug: string | undefined, options: string[]) => {
+      if (slug && !slug.endsWith('-fc')) options.push(clean(slug.replace(/-/g, ' ') + ' FC'));
+    };
+    withFC(game.homeCompetitor.nameForURL, home);
+    withFC(game.awayCompetitor.nameForURL, away);
+  }
   if (schedule.page === 'livetv.sx/enx/' && game.competitionId === 103 && game.sportId === 2) {
     if (game.homeCompetitor.nameForURL === 'new-orleans-pelicans') home.push(clean('New Orleans'));
     if (game.awayCompetitor.nameForURL === 'new-orleans-pelicans') away.push(clean('New Orleans'));
   }
-  if (game.sportId === 2 && game.competitionId === 8361 &&
-      ['1nextbet7.tv','nextbet7.tv','hamalsport.tv'].includes(schedule.page)) {
+  if (game.sportId === 2 && game.competitionId === 5486) {
+    if (game.homeCompetitor.nameForURL === "south-east-melbourne") home.push(clean("SE Melbourne Phoenix"));
+    if (game.awayCompetitor.nameForURL === "south-east-melbourne") away.push(clean("SE Melbourne Phoenix"));
+  }
+  const league = game.competitionId === 7630 ? collegeTeams : game.competitionId === 8361 ? bLeague : undefined;
+  if (game.sportId === 2 && league &&
+      ['1nextbet7.tv','nextbet7.tv','hamalsport.tv','fivebet777.tv'].includes(schedule.page)) {
     const add = (team: Game['homeCompetitor'], options: string[]) => {
       const key = team.nameForURL ?? '';
-      if (Object.hasOwn(bLeague, key)) options.push(clean(bLeague[key]!));
+      if (Object.hasOwn(league, key)) options.push(clean(league[key]!));
     };
     add(game.homeCompetitor, home);
     add(game.awayCompetitor, away);
   }
   const days = [-3, 0, 3].map(h => new Date(start + h * 3600000).toISOString().slice(0, 10));
+  const teamKey = (team: string, competition?: number) => {
+    if (competition === 410) return clean(team.replace(/^UD\s+|\s+Basquetebol$/gi, ''));
+    if (competition === 7930) return clean(team.replace(/\s*\([KW]\)$/i, '').replace(/\s+(Bulldogs|Chargers|Eagles|Wildcats|Tigers|Hawks|Panthers|Bears|Lions|Cardinals|Huskies)$/i, ''));
+    const key = clean(team);
+    if (direct && homeExtra.includes(key)) return homeExtra[0]!;
+    if (direct && awayExtra.includes(key)) return awayExtra[0]!;
+    return key;
+  };
   const matches = schedule.entries.filter(e => {
+    if (e.competition !== undefined && e.competition !== game.competitionId) return false;
+    if (game.competitionId === 7930 && e.competition !== 7930) return false;
     if ((e.sport !== game.sportId && !(e.post && e.sport === 0)) || (e.day && !days.includes(e.day))) return false;
+    if (e.competition === 410 || e.competition === 7930) {
+      const h = game.homeCompetitor.nameForURL, a = game.awayCompetitor.nameForURL;
+      const key = (url: string) => teamKey(url.replace(/-/g, ' '), e.competition);
+      return !!h && !!a && key(h) !== key(a) && key(h) === teamKey(e.home, e.competition) && key(a) === teamKey(e.away, e.competition);
+    }
     const normalize = (team: string) => clean(e.sport === 1 ? team.replace(/\bF\.\s*C\.(?=\s|$)/gi, 'FC') : team);
     const h = normalize(e.home), a = normalize(e.away);
     if (e.post || e.liveball) return (!e.post || (e.at !== undefined && Math.abs(e.at - start) <= 3 * 3600000)) &&
@@ -140,6 +208,14 @@ export function matched(game: Game, schedule: Schedule): Listing | undefined {
     return h !== a && home.includes(h) && away.includes(a);
   });
   const first = matches[0];
+  // FiveBet lists the same fixture once per player. Keep ambiguous dates or aliases out.
+  if (schedule.page === 'fivebet777.tv' && first?.day && matches.length > 1 &&
+      matches.every(m => m.day === first.day && m.competition === first.competition &&
+        teamKey(m.home, m.competition) === teamKey(first.home, first.competition) &&
+        teamKey(m.away, m.competition) === teamKey(first.away, first.competition))) {
+    const [feed, ...alternatives] = [...new Set(matches.flatMap(m => m.feed ? [m.feed] : []))];
+    if (feed) return { ...first, feed, alternatives };
+  }
   return first && (matches.length === 1 || (first.path && matches.every(m => m.path === first.path))) ? first : undefined;
 }
 
@@ -169,10 +245,6 @@ export async function scan(read: (page: Page) => Promise<string>, primary?: () =
   const results: Schedule[] = [];
   async function worker() {
     for (let page = pending.shift(); page; page = pending.shift()) {
-      if (page === 'site06.superabbit77.my') {
-        results.push({ page, entries: [], state: 'mirror' });
-        continue;
-      }
       try {
         results.push(primary && page === pages[0] ? await primary() : parseSchedule(page, await read(page)));
       }
