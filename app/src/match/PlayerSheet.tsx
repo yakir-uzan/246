@@ -8,7 +8,7 @@ import { Star } from '../ui/Icon';
 import { Pic } from '../ui/Pic';
 import { T } from '../ui/T';
 import { C, ltr } from '../ui/theme';
-import { Rating } from './Lineups';
+import { Rating } from './Field';
 import { useMatch } from './shared';
 
 /** A tap on a player anywhere in the match: what he did in it, his team-mates on both sides, and the way to his full page. */
