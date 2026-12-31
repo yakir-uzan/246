@@ -206,19 +206,21 @@ function LiveStage({ g, live, film, onPlaying, officialBusy, officialFailed, onR
     : { label: 'לנסות שוב', onPress: replay };
   return <>
     <View style={[s.box, { height: size === 'in' ? win.width * 9 / 16 : win.height }]}>
-      {broke ? again.waiting ? <State compact showLogo={false} mood="search" title="מתחברים מחדש" note={sayFault(broke.why)} />
-        : <State compact showLogo={false} mood="broken" title={live ? sayFault(broke.why) : 'המשחק הסתיים'} note={live ? undefined : sayFault(broke.why)} action={way} />
-      : plan.sources.length ? <>
-        <Press label="שידור חי" onPress={play} style={s.play}><Play size={30} color="#000" /></Press>
-        <View style={s.low}><T size={12}>שידור חי</T></View>
-      </> : busy ? <State compact showLogo={false} mood="search" title="מחפשים את השידור" />
-        : <State compact showLogo={false} mood="link" title={plan.empty === 'unauthorized' ? 'נדרשת התחברות לספק' : officialFailed ? 'בדיקת השידור לא הצליחה' : 'לא נמצא שידור למשחק'} note={official ? 'אפשר לבדוק זמינות אצל המשדר הרשמי למטה' : 'התאמה בלוח אינה אישור לווידאו'}
-            action={{ label: 'בדיקה חוזרת', onPress: retry }} />}
-      <View pointerEvents="none" style={s.top}>
-        {c ? <ChannelChip c={c} h={26} /> : <View />}
-        {live && !broke ? <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View> : null}
-      </View>
-      {broke ? <View style={[s.close, { top: size === 'in' ? 8 : pad.top + 8 }]}><IconButton label="סגירת השידור" onPress={() => stop()}><Close size={22} /></IconButton></View> : null}
+      {!active && <>
+        {broke ? again.waiting ? <State compact showLogo={false} mood="search" title="מתחברים מחדש" note={sayFault(broke.why)} />
+          : <State compact showLogo={false} mood="broken" title={live ? sayFault(broke.why) : 'המשחק הסתיים'} note={live ? undefined : sayFault(broke.why)} action={way} />
+        : plan.sources.length ? <>
+          <Press label="שידור חי" onPress={play} style={s.play}><Play size={30} color="#000" /></Press>
+          <View style={s.low}><T size={12}>שידור חי</T></View>
+        </> : busy ? <State compact showLogo={false} mood="search" title="מחפשים את השידור" />
+          : <State compact showLogo={false} mood="link" title={plan.empty === 'unauthorized' ? 'נדרשת התחברות לספק' : officialFailed ? 'בדיקת השידור לא הצליחה' : 'לא נמצא שידור למשחק'} note={official ? 'אפשר לבדוק זמינות אצל המשדר הרשמי למטה' : 'התאמה בלוח אינה אישור לווידאו'}
+              action={{ label: 'בדיקה חוזרת', onPress: retry }} />}
+        <View pointerEvents="none" style={s.top}>
+          {c ? <ChannelChip c={c} h={26} /> : <View />}
+          {live && !broke && plan.sources.length > 0 ? <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View> : null}
+        </View>
+        {broke ? <View style={[s.close, { top: size === 'in' ? 8 : pad.top + 8 }]}><IconButton label="סגירת השידור" onPress={() => stop()}><Close size={22} /></IconButton></View> : null}
+      </>}
       {focused && active ? <PlaybackView plan={active.plan} allowed={active.allowed} watched={watched} onClose={() => stop()} onState={again.watch} onFate={fate} onGaveUp={gaveUp} /> : null}
     </View>
     {size === 'in' && official ? <Press label={official.label} role="link" onPress={() => router.push({ pathname: '/web', params: { url: official.url, label: official.name, ...seen } })} style={s.official}>
