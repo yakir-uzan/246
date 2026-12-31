@@ -25,20 +25,38 @@ export function StreamView({ source, state, onEvent, onLook, onAudio }: {
   /** How the player stands, once a second. */ onLook: (l: Look) => void;
   /** What is known about the sound: only whether the stream carries it. Whether it is heard cannot be known from here. */ onAudio: (a: Audio) => void;
 }) {
-  const player = useVideoPlayer({ uri: source.url, headers: source.headers, contentType: source.format }, (p) => { p.timeUpdateEventInterval = 1; p.play(); });
+  const view = useRef<VideoView>(null);
+  const player = useVideoPlayer({ uri: source.url, headers: source.headers, contentType: source.format }, (p) => { p.timeUpdateEventInterval = 1; if (Platform.OS !== 'web') p.play(); });
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   // What the viewer asked for. The engine says "not playing" also while it waits for data, and that is not a pause.
   const wanted = useRef(true), front = useRef(foreground);
+  const [needsTap, setNeedsTap] = useState(false);
+  // Expo's web play() discards the promise. Media failures already arrive via statusChange.
+  const start = () => {
+    if (Platform.OS !== 'web') return player.play();
+    const video: HTMLVideoElement | undefined = view.current?.nativeRef.current;
+    if (!video) return;
+    void video.play().then(() => setNeedsTap(false), (error: DOMException) => {
+      if (video !== view.current?.nativeRef.current || !wanted.current || error.name === 'AbortError') return;
+      if (error.name === 'NotAllowedError') {
+        wanted.current = false;
+        setNeedsTap(true);
+        setShown(true);
+      } else if (!video.error) {
+        onEvent({ e: 'error', error: error.message, code: 'PLAYER_ERROR', fatal: true });
+      }
+    });
+  };
   front.current = foreground;
   useEffect(() => {
     const sub = AppState.addEventListener('change', value => {
       setForeground(value === 'active');
       // The player library stops the film when the app goes to the back, and does not start it again by itself.
-      if (value === 'active' && wanted.current && player.status !== 'error') player.play();
+      if (value === 'active' && wanted.current && player.status !== 'error') start();
     });
     return () => sub.remove();
   }, [player]);
-  const ask = (on: boolean) => { wanted.current = on; if (on) player.play(); else { player.pause(); onEvent({ e: 'pause' }); } };
+  const ask = (on: boolean) => { wanted.current = on; if (on) start(); else { player.pause(); onEvent({ e: 'pause' }); } };
   const size = useSize(), [shown, setShown] = useState(true), [drag, setDrag] = useState<number | null>(null);
   const time = useEvent(player, 'timeUpdate', { currentTime: 0, currentLiveTimestamp: null, currentOffsetFromLive: null, bufferedPosition: 0 });
 
@@ -77,54 +95,60 @@ export function StreamView({ source, state, onEvent, onLook, onAudio }: {
     // An error that came before we listened still counts.
     if (player.status === 'error') onEvent({ e: 'error', error: 'error', code: 'PLAYER_ERROR', fatal: true });
     // Once the view is there, start: on the web a start asked before it was mounted is lost.
-    else player.play();
+    else start();
     return () => { clearTimeout(settle); subs.forEach((x) => x.remove()); };
     // onEvent is stable for the life of one source (PlaybackView keys this view by source).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player]);
-  // On the web the library can miss the first frame when the page loads quickly; there, a picture whose time
-  // really runs stands for it. On the phone only the engine's own first-frame report counts.
+  // Web loadeddata also fires for audio-only files. A running clock alone is not a picture.
+  const picture = () => {
+    if (Platform.OS === 'web') {
+      const video = view.current?.nativeRef.current;
+      if (!(video?.videoWidth > 0 && video.videoHeight > 0 && video.readyState >= 2)) return;
+    }
+    onEvent({ e: 'first-frame' });
+  };
   useEffect(() => {
-    if (Platform.OS === 'web' && state.s === 'loading' && time.currentTime > 0.5 && player.status === 'readyToPlay') onEvent({ e: 'first-frame' });
+    if (Platform.OS === 'web' && state.s === 'loading' && time.currentTime > 0.5) picture();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [time.currentTime]);
   // No picture at all for this long is a real failure, even if the engine never says so.
   useEffect(() => {
-    if (state.s !== 'loading' || !foreground) return;
+    if (state.s !== 'loading' || !foreground || needsTap) return;
     const t = setTimeout(() => onEvent({ e: 'error', error: 'no picture', code: player.currentTime > 1 ? 'VIDEO_MISSING' : 'NO_START', fatal: true }), FIRST_FRAME_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.s, foreground]);
-  useEffect(() => { if (!shown || state.s !== 'playing' || drag !== null) return; const t = setTimeout(() => setShown(false), 3200); return () => clearTimeout(t); }, [shown, state.s, drag]);
+  }, [state.s, foreground, needsTap]);
+  useEffect(() => { if (needsTap || !shown || state.s !== 'playing' || drag !== null) return; const t = setTimeout(() => setShown(false), 3200); return () => clearTimeout(t); }, [shown, state.s, drag, needsTap]);
 
-  const busy = state.s === 'loading' || state.s === 'buffering', on = state.s === 'playing' || state.s === 'buffering';
+  const busy = !needsTap && (state.s === 'loading' || state.s === 'buffering'), on = !needsTap && (state.s === 'playing' || state.s === 'buffering');
   const big = size === 'full', all = player.duration, at = drag ?? time.currentTime;
   return (
     <View style={StyleSheet.absoluteFill}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} surfaceType="textureView" onFirstFrameRender={() => onEvent({ e: 'first-frame' })} />
+      <VideoView ref={view} player={player} style={s.video} contentFit="contain" nativeControls={false} surfaceType="textureView" onFirstFrameRender={picture} />
       {busy ? <View pointerEvents="none" style={s.center}><ActivityIndicator color="#fff" size="large" /></View> : null}
-      <Pressable accessible={!shown} accessibilityRole="button" accessibilityLabel="הצגת הכפתורים" onPress={() => setShown(!shown)} style={StyleSheet.absoluteFill}>
-        {shown ? <View style={s.over} pointerEvents="box-none">
-          <View style={s.center} pointerEvents="box-none">
-            {busy ? null : <Press label={on ? 'השהיה' : 'ניגון'} onPress={() => ask(!on)} style={s.big}>{on ? <Pause size={28} color="#000" /> : <Play size={28} color="#000" />}</Press>}
-          </View>
-          <View style={[s.foot, LTR]}>
-            <IconButton label={big ? 'הקטנה' : 'הגדלה למסך מלא'} onPress={() => setSize(big ? 'in' : 'full')}>{big ? <Small size={22} /> : <Full size={22} />}</IconButton>
-            {source.live || !(all > 0) ? <View style={s.liveRow}><View style={s.dot} /><T size={12} w={700}>שידור חי</T></View> : <>
-              <T size={12}>{ltr(clock(at))}</T>
-              <Seek at={at} all={all} onDrag={setDrag} onDone={(t) => { setDrag(null); player.currentTime = t; }} />
-              <T size={12}>{ltr(clock(all))}</T>
-            </>}
-          </View>
-        </View> : null}
-      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={shown ? "הסתרת הכפתורים" : "הצגת הכפתורים"} onPress={() => setShown(!shown)} style={StyleSheet.absoluteFill} />
+      {shown ? <View style={s.over} pointerEvents="box-none">
+        <View style={s.center} pointerEvents="box-none">
+          {busy ? null : <Press label={on ? 'השהיה' : 'ניגון'} onPress={() => ask(!on)} style={s.big}>{on ? <Pause size={28} color="#000" /> : <Play size={28} color="#000" />}</Press>}
+        </View>
+        <View style={s.foot}>
+          <IconButton label={big ? 'הקטנה' : 'הגדלה למסך מלא'} onPress={() => setSize(big ? 'in' : 'full')}>{big ? <Small size={22} /> : <Full size={22} />}</IconButton>
+          {source.live || !(all > 0) ? <View style={s.liveRow}><View style={s.dot} /><T size={12} w={700}>שידור חי</T></View> : <>
+            <T size={12}>{ltr(clock(at))}</T>
+            <Seek at={at} all={all} onDrag={setDrag} onDone={(t) => { setDrag(null); player.currentTime = t; }} />
+            <T size={12}>{ltr(clock(all))}</T>
+          </>}
+        </View>
+      </View> : null}
     </View>
   );
 }
 const s = StyleSheet.create({
   center: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
-  over: { flex: 1, backgroundColor: '#00000059', justifyContent: 'flex-end' },
+  video: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
+  over: { ...StyleSheet.absoluteFill, backgroundColor: '#00000059', justifyContent: 'flex-end' },
   big: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  foot: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingEnd: 12 },
+  foot: { ...LTR, flexDirection: Platform.OS === 'web' ? 'row-reverse' : 'row', alignItems: 'center', gap: 9, paddingEnd: 12 },
   liveRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }, dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.red },
 });
