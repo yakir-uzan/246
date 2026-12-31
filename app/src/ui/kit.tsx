@@ -77,9 +77,9 @@ export function Tabs<K extends string>({ items, value, onChange, onOrder, pin, s
 }
 /** The outlined pills under the video and on player, team and league pages. */
 export const PILLS_H = 49;
-export function Pills<K extends string>({ items, value, onChange }: Choice<K>) {
+export function Pills<K extends string>({ items, value, onChange, onOrder, pin }: Choice<K>) {
   const name = new Map(items.map((i) => [i.k, i.t])), now = new Set(items.filter((i) => i.dot).map((i) => i.k));
-  return <View style={s.pills}><Strip scroll keys={items.map((i) => i.k)} value={value} gap={4} row={s.pillRow} mark={s.pill} render={(k) => (
+  return <View style={s.pills}><Strip scroll onOrder={onOrder} pin={pin} keys={items.map((i) => i.k)} value={value} gap={4} row={s.pillRow} mark={s.pill} render={(k) => (
     <Press role="tab" selected={k === value} onPress={() => onChange(k)} style={s.pillHit}><T size={13.5} lh={18} color={k === value ? C.text : C.dim}>{name.get(k)}</T>{now.has(k) ? <View style={s.pillDot} /> : null}</Press>
   )} /></View>;
 }

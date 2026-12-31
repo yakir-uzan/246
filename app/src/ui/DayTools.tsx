@@ -4,14 +4,14 @@ import { dayName } from '../lib/day';
 import { Down, Up } from './Icon';
 import { IconButton, Press } from './kit';
 import Animated from 'react-native-reanimated';
-import { GO, RISE, soft } from './motion';
+import { COME, GO, soft } from './motion';
 import { T } from './T';
 import { C } from './theme';
 
 /** The calendar and the live switch of the screens that list a day's games. */
-export const DayButton = ({ day, onPress }: { day: Date; onPress: () => void }) => (
-  <IconButton label={`בחירת יום, ${dayName(day)}`} onPress={onPress}>
-    <View style={s.cal}><Svg width={20} height={20} viewBox="0 0 20 20" fill="none" stroke="#fff"><Path d="M.6.6h18.800v18.800H.6z" strokeWidth={1.200} /><Path d="M0 2.200h20" strokeWidth={4.400} /></Svg><T size={9.5} lh={12} style={s.calN}>{day.getDate()}</T></View>
+export const DayButton = ({ day, open, onPress }: { day: Date; /** The calendar is open. */ open: boolean; onPress: () => void }) => (
+  <IconButton selected={open} label={`בחירת יום, ${dayName(day)}`} onPress={onPress}>
+    <View style={s.cal}><Svg width={20} height={20} viewBox="0 0 20 20" fill="none" stroke={open ? C.blue : '#fff'}><Path d="M.6.6h18.800v18.800H.6z" strokeWidth={1.200} /><Path d="M0 2.200h20" strokeWidth={4.400} /></Svg><T size={9.5} lh={12} color={open ? C.blue : C.text} style={s.calN}>{day.getDate()}</T></View>
   </IconButton>
 );
 /** count: how many games are being played now. */
@@ -25,10 +25,10 @@ export const DayBar = ({ day, total }: { day: Date; total: number }) => <View st
 export const DayBreak = ({ day, total }: { day: Date; total: number }) => (
   <View style={s.brk}><View style={s.brkRow}><View style={s.dash} /><T size={16} lh={21} color={C.dim}>{dayName(day)}</T><View style={s.dash} /></View><Total n={total} size={12.5} /></View>
 );
-/** Back to today, from any other day. */
+/** Back to today, from any other day. At the far side of the top, beside the title of the part that is held there. */
 export const TodayButton = ({ day, onPress }: { day: Date; onPress: () => void }) => {
   const Arrow = day > new Date() ? Up : Down;
-  return <Animated.View entering={RISE} exiting={GO} pointerEvents="box-none" style={s.todayBox}><Press label="חזרה להיום" slop={11} onPress={onPress} style={s.today}><T size={13.5} lh={18}>היום</T><Arrow size={13} /></Press></Animated.View>;
+  return <Animated.View entering={COME} exiting={GO} pointerEvents="box-none" style={s.todayBox}><Press label="חזרה להיום" slop={11} onPress={onPress} style={s.today}><T size={13.5} lh={18}>היום</T><Arrow size={13} /></Press></Animated.View>;
 };
 const s = StyleSheet.create({
   cal: { width: 20, height: 20 }, calN: { position: 'absolute', start: 0, end: 0, top: 5.500, textAlign: 'center' },
@@ -36,5 +36,5 @@ const s = StyleSheet.create({
   count: { position: 'absolute', top: 1, start: -8, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 2, borderWidth: 1, borderColor: '#fff', backgroundColor: '#9da0a2', justifyContent: 'center' },
   bar: { height: 32, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
   brk: { alignItems: 'center', gap: 1.500, paddingTop: 33, paddingBottom: 17 }, brkRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, dash: { width: 12, height: 1, backgroundColor: '#4a5357' },
-  todayBox: { position: 'absolute', start: 0, end: 0, bottom: 7, alignItems: 'center' }, today: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 22, minWidth: 66, paddingHorizontal: 11, borderRadius: 11, backgroundColor: C.blue },
+  todayBox: { position: 'absolute', start: 8, end: 8, top: 9, alignItems: 'flex-end' }, today: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 22, minWidth: 66, paddingHorizontal: 11, borderRadius: 11, backgroundColor: C.blue },
 });

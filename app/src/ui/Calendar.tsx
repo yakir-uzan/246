@@ -4,13 +4,13 @@ import { addDays, MONTHS } from '../lib/day';
 import { sameDay } from '../lib/game';
 import { IconButton, Press } from './kit';
 import { Right } from './Icon';
-import { Sheet, Swap } from './motion';
+import { Drop, Swap } from './motion';
 import { T } from './T';
 import { C } from './theme';
 
-/** Picking a day: one month at a time, today marked. */
+/** Picking a day: one month at a time, today marked. It comes down over the list, right under the tabs. */
 export function Calendar({ open, value, onPick, onClose }: { open: boolean; value: Date; onPick: (d: Date) => void; onClose: () => void }) {
-  return <Sheet open={open} onClose={onClose}><Month value={value} onPick={onPick} /></Sheet>;
+  return <Drop open={open} onClose={onClose}><Month value={value} onPick={onPick} /></Drop>;
 }
 function Month({ value, onPick }: { value: Date; onPick: (d: Date) => void }) {
   const [m, setM] = useState(() => new Date(value.getFullYear(), value.getMonth(), 1, 12));
@@ -34,13 +34,11 @@ function Month({ value, onPick }: { value: Date; onPick: (d: Date) => void }) {
             </Press>
           ) : <View key={i} style={s.cell} />)}</View>
         ))}</Swap>
-        <Press onPress={() => onPick(today)} style={s.today}><T color={C.blue} size={13} w={500}>היום</T></Press>
       </View>
   );
 }
 const s = StyleSheet.create({
-  box: { backgroundColor: C.card, borderRadius: 16, padding: 10 },
+  box: { backgroundColor: C.card, borderBottomStartRadius: 16, borderBottomEndRadius: 16, padding: 10 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, week: { flexDirection: 'row' }, cell: { flex: 1 },
   day: { height: 46, alignItems: 'center', justifyContent: 'center' }, dot: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  today: { minHeight: 46, alignItems: 'center', justifyContent: 'center' },
 });

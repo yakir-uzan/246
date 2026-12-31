@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { BackHandler, Modal, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier, Easing, FadeIn, FadeOut, Keyframe, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 /** How everything in the app moves: starts at once, lands softly, never bounces. The one place for times and curves. */
@@ -52,6 +52,27 @@ export function Fold({ open = true, now, children }: { open?: boolean; now?: str
 /** Half a turn of a small arrow, for a part that folds. */
 export const Turn = ({ on, children }: { on: boolean; children: ReactNode }) => <Animated.View style={[{ transform: [{ rotate: on ? '180deg' : '0deg' }] }, soft(['transform'])]}>{children}</Animated.View>;
 
+/** A part that comes down from the bar above it and lies over the list, which stays where it was. A touch outside, or back, closes it. */
+export function Drop({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  const [up, setUp] = useState(open), t = useSharedValue(0), close = useRef(onClose);
+  close.current = onClose;
+  if (open && !up) setUp(true);
+  useEffect(() => {
+    t.value = withTiming(open ? 1 : 0, { duration: open ? MS.swap : MS.out, easing: SOFT });
+    if (open) { const b = BackHandler.addEventListener('hardwareBackPress', () => { close.current(); return true; }); return () => b.remove(); }
+    const x = setTimeout(() => setUp(false), MS.out + 30);
+    return () => clearTimeout(x);
+  }, [open, t]);
+  const box = useAnimatedStyle(() => ({ opacity: t.value, transform: [{ translateY: (t.value - 1) * 28 }] }));
+  if (!up) return null;
+  return (
+    <View pointerEvents={open ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, s.drop]}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="סגירה" />
+      <Animated.View style={box}>{children}</Animated.View>
+    </View>
+  );
+}
+
 /** Everything that opens over the page. The dark comes in, the box rises into its place; a touch outside closes it. */
 export function Sheet({ open, onClose, over, children }: { open: boolean; onClose: () => void; /** The room around the box. */ over?: StyleProp<ViewStyle>; children: ReactNode }) {
   const [up, setUp] = useState(open), t = useSharedValue(0), kept = useRef(children);
@@ -74,4 +95,4 @@ export function Sheet({ open, onClose, over, children }: { open: boolean; onClos
     </Modal>
   );
 }
-const s = StyleSheet.create({ free: { position: 'absolute', top: 0, start: 0, end: 0 }, dark: { backgroundColor: '#000000b3' }, over: { flex: 1, justifyContent: 'center', padding: 22 } });
+const s = StyleSheet.create({ drop: { overflow: 'hidden' }, free: { position: 'absolute', top: 0, start: 0, end: 0 }, dark: { backgroundColor: '#000000b3' }, over: { flex: 1, justifyContent: 'center', padding: 22 } });

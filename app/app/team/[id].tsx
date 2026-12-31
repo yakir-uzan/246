@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ask } from '../../src/api/asks';
 import { near } from '../../src/api/fill';
 import { useLive } from '../../src/api/useLive';
-import { shortDay } from '../../src/lib/game';
+import { MoveRow } from '../../src/news/MoveRow';
 import { picks, usePicks } from '../../src/store/picks';
 import { Days, PICK_H, PickCompetition, useSchedule } from '../../src/ui/Days';
 import { openPlayer } from '../../src/ui/games';
@@ -16,7 +16,7 @@ import { Leaders } from '../../src/ui/Leaders';
 import { Page } from '../../src/ui/Page';
 import { LeagueTable, useTableLive } from '../../src/ui/Standings';
 import { T } from '../../src/ui/T';
-import { C, ltr } from '../../src/ui/theme';
+import { C } from '../../src/ui/theme';
 
 type Tab = 'info' | 'squad' | 'moves';
 type Part = 'games' | 'table' | 'stats';
@@ -60,7 +60,7 @@ function Moves({ id }: { id: number }) {
   const l = (a?.transfers ?? []).filter((t) => who.has(t.athleteId));
   return <Gate live={live} empty={!l.length} title="אין העברות"><Box>{l.map((t, i) => {
     const other = t.target === id ? t.origin : t.target;
-    return <Press key={t.id} onPress={() => openPlayer(t.athleteId)} style={[s.row, !i && { borderTopWidth: 0 }]}><Face id={t.athleteId} size={40} /><View style={{ flex: 1 }}><T>{who.get(t.athleteId)?.name}</T><T size={11} color={C.dim}>{[other === id ? '' : `${t.target === id ? 'הגיע מ' : 'עבר ל'}${clubs.get(other) ?? ''}`, t.statusName, ltr(shortDay(t.time))].filter(Boolean).join(' · ')}</T></View>{t.price ? <T size={11} style={{ maxWidth: 100 }}>{/^[\d€$£.]/.test(t.price) ? ltr(t.price) : t.price}</T> : null}</Press>;
+    return <MoveRow key={t.id} t={t} first={!i} name={who.get(t.athleteId)?.name ?? ''} way={other === id ? '' : `${t.target === id ? 'הגיע מ' : 'עבר ל'}${clubs.get(other) ?? ''}`} />;
   })}</Box></Gate>;
 }
 const s = StyleSheet.create({ row: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 58, paddingHorizontal: 12, borderTopWidth: 1, borderColor: C.line } });

@@ -5,6 +5,7 @@ import { isMine } from '../data/home';
 import { addDays } from '../lib/day';
 import { isDone, isPre } from '../lib/game';
 import { isOnline, onNet } from '../lib/net';
+import { more } from '../news/more';
 import { onPicked, picksReady } from '../store/picks';
 import { ask } from './asks';
 import { league } from './league';
@@ -79,7 +80,7 @@ const leagueJobs = (id: number): Job[] => [job(league.info(id), 24 * HOUR), job(
 
 /* ---------- when ---------- */
 const front = () => isOnline() && AppState.currentState === 'active';
-let running: Promise<void> | null = null, more = false;
+let running: Promise<void> | null = null, another = false;
 
 async function round(go: () => boolean): Promise<void> {
   const mine = await picksReady(), today = new Date(), day = (n: number) => addDays(today, n);
@@ -95,6 +96,8 @@ async function round(go: () => boolean): Promise<void> {
   await step([...teams.flatMap(teamJobs), ...mine.players.map((p) => job(ask.player(p.id), 6 * HOUR))]);
   await step([...teams.flatMap(tableOf), ...mine.leagues.flatMap((l) => leagueJobs(l.id))]);
   await step([1, -1].flatMap((n) => close(n).flatMap(gameJobs)));
+  const moves = more.moves(mine);
+  await step([job(more.highlights(mine), 15 * MIN), moves && job(moves, HOUR)]);
   // The rest is one tap further away: only over Wi-Fi.
   if (!go()) return;
   if ((await Network.getNetworkStateAsync().catch(() => null))?.type !== Network.NetworkStateType.WIFI) return draw(go);
@@ -108,9 +111,9 @@ async function round(go: () => boolean): Promise<void> {
 /** One round at a time. behind: the phone woke the app while it is closed. */
 export function fill(behind = false): Promise<void> {
   if (Platform.OS === 'web') return Promise.resolve();
-  if (running) { more = true; return running; }
+  if (running) { another = true; return running; }
   const end = Date.now() + 4 * MIN, go = behind ? () => isOnline() && Date.now() < end : front;
-  running = round(go).catch(() => {}).finally(() => { running = null; if (more && front()) { more = false; void fill(); } });
+  running = round(go).catch(() => {}).finally(() => { running = null; if (another && front()) { another = false; void fill(); } });
   return running;
 }
 /** What is one tap away from an open page: its other tabs and the teams in it. */
