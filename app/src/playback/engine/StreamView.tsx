@@ -1,3 +1,4 @@
+import { resumeStream } from '../resumeStream';
 import { useEffect, useRef, useState } from 'react';
 import { Morph } from '../../ui/Morph';
 import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -35,11 +36,11 @@ export function StreamView({ source, state, onEvent, onLook, onAudio }: {
     const sub = AppState.addEventListener('change', value => {
       setForeground(value === 'active');
       // The player library stops the film when the app goes to the back, and does not start it again by itself.
-      if (value === 'active' && wanted.current && player.status !== 'error') player.play();
+      if (value === 'active' && player.status !== 'error') resumeStream(player, Platform.OS === 'android' && source.live, !wanted.current);
     });
     return () => sub.remove();
-  }, [player]);
-  const ask = (on: boolean) => { wanted.current = on; if (on) player.play(); else { player.pause(); onEvent({ e: 'pause' }); } };
+  }, [player, source.live]);
+  const ask = (on: boolean) => { wanted.current = on; if (on) resumeStream(player, Platform.OS === 'android' && source.live, false); else { player.pause(); onEvent({ e: 'pause' }); } };
   const size = useSize(), [shown, setShown] = useState(true), [drag, setDrag] = useState<number | null>(null);
   const time = useEvent(player, 'timeUpdate', { currentTime: 0, currentLiveTimestamp: null, currentOffsetFromLive: null, bufferedPosition: 0 });
 

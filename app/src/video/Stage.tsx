@@ -6,7 +6,7 @@ import { sayFault, type Fault } from '../playback/fault';
 import { outcome } from '../trace/server';
 import { begin as beginTrace, end as endTrace, follow, log, session, ticket, useWish, type Followed } from '../trace/trace';
 import { setWatching } from '../lib/autoUpdate';
-import { matchPlan } from '../playback/matchPlan';
+import { appendBackups, matchPlan } from '../playback/matchPlan';
 import { fresh, join, type Plan } from '../playback/select';
 import type { PlaybackSource } from '../playback/types';
 import { useBroadcastCandidates } from '../streaming/useBroadcast';
@@ -131,7 +131,7 @@ export function Stage({ g, onPlaying }: { g: Game; onPlaying?: (on: boolean) => 
 function LiveStage({ g, live, film, onPlaying, officialBusy, officialFailed, onRetryOfficial }: { g: Game; /** The game still runs. */ live: boolean; film?: Film | null; onPlaying?: (on: boolean) => void; officialBusy: boolean; officialFailed: boolean; onRetryOfficial: () => void }) {
   const content = {kind: 'game' as const, id: String(g.id)};
   const [attempt, setAttempt] = useState(0);
-  const [active, setActive] = useState<{ plan: Plan; allowed: Plan } | null>(null);
+  const [active, setActive] = useState<{ plan: Plan; allowed: Plan; manual?: boolean } | null>(null);
   /** Why the picture stopped. The place stays open with the reason until the person decides. */
   const [broke, setBroke] = useState<{ why: Fault; final: boolean } | null>(null);
   const focused = useIsFocused(), {debug} = useWish();
@@ -141,6 +141,14 @@ function LiveStage({ g, live, film, onPlaying, officialBusy, officialFailed, onR
   const registered = inApp && server ? join(fresh(server.plan, bad.current), inApp) : inApp ?? server?.plan;
   const existing = useBroadcastCandidates(g);
   const allowed = matchPlan(content, film, registered), plan = matchPlan(content, film, registered, existing.choices);
+  // Automatic retry rounds keep their original restricted list.
+  useEffect(() => {
+    if (!active?.manual || !focused) return;
+    const next = appendBackups(active.plan, plan);
+    const trusted = appendBackups(active.allowed, allowed, active.plan.sources[0]?.content);
+    if (next !== active.plan || trusted !== active.allowed)
+      setActive(current => current === active ? { ...active, plan: next, allowed: trusted } : current);
+  }, [active, focused, plan, allowed]);
   const {data} = existing;
   const size = useSize(), pad = useSafeAreaInsets(), win = useWindowDimensions(), c = gameChannels(g)[0];
   const official = officialSource(g);
@@ -186,8 +194,8 @@ function LiveStage({ g, live, film, onPlaying, officialBusy, officialFailed, onR
   useEffect(() => { if (!nothing || looked.current) return; looked.current = true; beginTrace(g.id, name); found(); endTrace(); }, [nothing]);
   const refresh = () => { again.cancel(); setAttempt(n => n + 1); onRetryOfficial(); existing.refresh(); };
   const retry = () => { looked.current = false; refresh(); };
-  // Snapshot the selected plan for this play attempt; refreshes and score updates cannot replace it.
-  const play = () => { again.cancel(); setBroke(null); beginTrace(g.id, name); log('INFO', 'play_pressed'); found(); watched.current = 0; setActive({ plan: fresh(plan, bad.current), allowed }); };
+  // Later lookups can append backups but never replace this selection.
+  const play = () => { again.cancel(); setBroke(null); beginTrace(g.id, name); log('INFO', 'play_pressed'); found(); watched.current = 0; setActive({ plan: fresh(plan, bad.current), allowed, manual: true }); };
   const replay = () => {
     refresh();
     if (plan.sources.length) { endTrace(); play(); return; }

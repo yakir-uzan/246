@@ -39,8 +39,8 @@ export function PlaybackView({ plan, allowed, onState, onGaveUp, onFate, onClose
   const [at, setAt] = useState(0), [tries, setTries] = useState(0), [broken, setBroken] = useState<Fault | null>(null);
   const [m, act] = useReducer(reduce, START);
   const source = plan.sources[at], run = `${at} ${tries}`;
-  // What is known stays as it was when the play began, also when a refresh changes the list outside.
-  const [known] = useState(() => new Set(allowed.sources.map(keyOf)));
+  // Only the trusted subset may reconnect to the same source.
+  const known = useMemo(() => new Set(allowed.sources.map(keyOf)), [allowed]);
   const who = (s: PlaybackSource) => ({ provider: known.has(keyOf(s)) ? s.provider : 'external', adapter: adapter(s), mode: mode(s) });
   const now = useRef({ run, m, onState, onGaveUp, onFate });
   now.current = { run, m, onState, onGaveUp, onFate };

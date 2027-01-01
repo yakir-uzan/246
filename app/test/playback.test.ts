@@ -83,7 +83,7 @@ test('no providers: nothing to play', async () => {
   assert.equal(p.empty, 'no-source');
 });
 
-import { matchPlan } from '../src/playback/matchPlan.ts';
+import { appendBackups, matchPlan } from '../src/playback/matchPlan.ts';
 test('match screen routes matched official embeds to the new engine, never full pages', () => {
   const film = {
     play: { youtube: 'abcdefghijk' },
@@ -123,4 +123,46 @@ test('legacy compatibility does not admit webpages, generic channel or HTTP inpu
     {name:'insecure',url:'http://example.test/a.m3u8',hls:true}
   ]);
   assert.equal(p.sources.length,0);assert.equal(p.empty,'no-source');
+});
+
+test('late official video joins the fallback queue without interrupting playback', () => {
+  const active = matchPlan(GAME, null, undefined, [{name:'feed',url:'https://example.test/live.m3u8',hls:true}]);
+  const film = {play:{youtube:'abcdefghijk'}};
+  const fresh = matchPlan(GAME, film);
+  const updated = appendBackups(active, fresh);
+  assert.equal(updated.sources[0], active.sources[0]);
+  assert.equal(updated.sources[1], fresh.sources[0]);
+  assert.equal(appendBackups(updated, fresh), updated);
+  assert.equal(appendBackups(active, matchPlan({...GAME,id:'other'}, film)), active);
+});
+import { resumeStream } from '../src/playback/resumeStream.ts';
+test('return from background recovers an expired live frame and respects manual pause', () => {
+  const player = {currentTime:-14, duration:12, calls:0, play(){this.calls++}};
+  resumeStream(player,true,true);
+  assert.deepEqual([player.currentTime,player.calls],[-14,0]);
+  resumeStream(player,true,false);
+  assert.deepEqual([player.currentTime,player.calls],[7,1]);
+  player.currentTime=3;
+  resumeStream(player,true,false);
+  assert.deepEqual([player.currentTime,player.calls],[3,2]);
+});
+
+test('late HLS results cannot duplicate a stream under another provider or replace a playing source', () => {
+  const first = { name:'feed', url:'https://example.test/a.m3u8', hls:true };
+  const active = matchPlan(GAME, null, undefined, [first]);
+  const incoming = matchPlan(GAME, null, undefined, [
+    {...first,name:'mirror'}, {...first,url:'https://example.test/b.m3u8'},
+  ]);
+  const result = appendBackups(active, incoming);
+  assert.equal(result.sources.length, 2);
+  assert.equal(result.sources[0], active.sources[0]);
+  assert.equal(result.sources[1], incoming.sources[1]);
+  assert.equal(appendBackups(result, incoming), result);
+});
+
+test('unseekable Android live playback can resume without a seek', () => {
+  let played = false;
+  resumeStream({get currentTime(){return -1;}, set currentTime(_t:number){throw Error('not seekable');},
+    duration:20, play(){played=true;}},true,false);
+  assert.equal(played,true);
 });
