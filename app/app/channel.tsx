@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CHANNELS } from '../src/data/channels';
 import { channelSources, retryDelay } from '../src/streaming/channels';
 import { PageHead, goBack } from '../src/ui/kit';
+import { Morph } from '../src/ui/Morph';
 import { State } from '../src/ui/State';
 import { Player } from '../src/video/Player';
 import { useSize } from '../src/video/size';
@@ -53,8 +54,8 @@ export default function ChannelScreen() {
           src={{live:{...source,name:c.name},close:goBack}}
           onSee={x => { if (x === 'picture') trace.current?.picture(true); else if (x === 'surface') trace.current?.picture(false, 'the page is shown; what plays inside it cannot be checked from the app'); }}
           onError={(_gone, code, said) => { trace.current?.failed(code, said); setIndex(index+1); }} />
-          : <State compact mood="link" title="אין שידור זמין כרגע" note={delay ? 'ננסה שוב אוטומטית' : undefined}
-            action={sources.length ? {label:'ניסיון חוזר',onPress:restart} : undefined} />}
+          : delay !== null ? <View style={s.loading} accessible accessibilityRole="progressbar" accessibilityLabel="מתחברים לשידור"><Morph width={92} /></View>
+          : <State compact mood="link" title="אין שידור זמין כרגע" />}
       </View>
     </View>
     {!full && <View style={{paddingTop:top}}><PageHead title={c.name} /></View>}
@@ -62,4 +63,5 @@ export default function ChannelScreen() {
 }
 const s = StyleSheet.create({
   middle: { ...StyleSheet.absoluteFill as object, justifyContent: 'center' },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });
