@@ -70,9 +70,9 @@ test('one play request retries muted only when autoplay is denied', async () => 
   }
 });
 
-test('original controls drive the live video without reloading the provider', () => {
+for (const controls of [true, false]) test('retain provider fullscreen controls during playback sync, controls=' + controls, () => {
   const video = {
-    paused:false, muted:false, controls:true, style:{objectFit:'contain'}, readyState:3, currentTime:1,
+    paused:false, muted:false, controls, style:{objectFit:'contain'}, readyState:3, currentTime:1,
     pause(){this.paused=true;}, play(){this.paused=false;}, scrollIntoView(){},
     getBoundingClientRect:()=>({width:640,height:360}),
   };
@@ -80,7 +80,7 @@ test('original controls drive the live video without reloading the provider', ()
   new Function('window','document','setInterval',observePlayer)(page,
     {hidden:false,querySelectorAll:()=>[video]},()=>1);
   page.control246(true,true,true);
-  assert.deepEqual([video.paused,video.muted,video.controls,video.style.objectFit],[true,true,false,'cover']);
+  assert.deepEqual([video.paused,video.muted,video.controls,video.style.objectFit],[true,true,controls,'cover']);
   page.control246(false,false,false);
   assert.deepEqual([video.paused,video.muted,video.style.objectFit],[false,false,'contain']);
 });

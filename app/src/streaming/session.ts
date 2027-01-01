@@ -57,7 +57,7 @@ export const observePlayer = `(function(){
   }
   window.control246=function(paused,muted,fill){
     if(!target)return;
-    target.controls=false;
+    // Preserve the provider’s fullscreen button when it uses native controls.
     target.muted=muted;
     target.style.objectFit=fill?'cover':'contain';
     if(paused&&!target.paused)target.pause();

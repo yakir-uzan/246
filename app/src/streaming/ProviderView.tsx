@@ -49,7 +49,7 @@ export function ProviderView({ url, channel, fill, paused, muted, onPicture, onS
       allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
       geolocationEnabled={false} mediaCapturePermissionGrantType="deny" mixedContentMode="never"
       javaScriptCanOpenWindowsAutomatically={false} setSupportMultipleWindows onOpenWindow={() => {}}
-      allowsInlineMediaPlayback allowsFullscreenVideo={false} mediaPlaybackRequiresUserAction={false}
+      allowsInlineMediaPlayback allowsFullscreenVideo mediaPlaybackRequiresUserAction={false}
       allowsBackForwardNavigationGestures={false} nestedScrollEnabled
       originWhitelist={['*']} onShouldStartLoadWithRequest={r => allowed(r.url, r.isTopFrame)}
       onLoad={() => setStatus(old => old === 'loading' ? 'waiting' : old)}
