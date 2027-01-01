@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Modal, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { cubicBezier, Easing, FadeIn, FadeOut, Keyframe, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { cubicBezier, Easing, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 /** How everything in the app moves: starts at once, lands softly, never bounces. The one place for times and curves. */
 export const MS = { press: 160, swap: 260, sheet: 320, out: 190, film: 120 } as const;
@@ -9,16 +9,14 @@ export const SOFT = Easing.bezier(...CURVE);
 /** For a style that changes with the state: names what moves, the rest is the same everywhere. */
 export const soft = (what: ('opacity' | 'transform' | 'backgroundColor' | 'borderColor')[], ms: number = MS.swap) => ({ transitionProperty: what, transitionDuration: ms, transitionTimingFunction: cubicBezier(...CURVE) });
 
-/** Arrivals, as a style: the content itself is fully there, and the movement only passes over it. `entering` hides the content first and now and then never shows it (seen on a phone after swipes), so whole parts of a screen arrive only this way. */
-const arrive = (by: { translateX: number } | { translateY: number } = { translateY: 0 }, wait = 0) => ({ animationName: { from: { opacity: 0, transform: [by] }, to: { opacity: 1, transform: ['translateX' in by ? { translateX: 0 } : { translateY: 0 }] } }, animationDuration: MS.swap, animationDelay: wait, animationFillMode: 'backwards' as const, animationTimingFunction: cubicBezier(...CURVE) });
+/** Arrivals, as a style: the content itself is fully there, and the movement only passes over it. `entering` hides the content first and now and then never shows it (seen on a phone after swipes), so everything arrives only this way. */
+const arrive = (by?: { translateX: number } | { translateY: number }, wait = 0) => ({ animationName: by ? { from: { opacity: 0, transform: [by] }, to: { opacity: 1, transform: ['translateX' in by ? { translateX: 0 } : { translateY: 0 }] } } : { from: { opacity: 0 }, to: { opacity: 1 } }, animationDuration: MS.swap, animationDelay: wait, animationFillMode: 'backwards' as const, animationTimingFunction: cubicBezier(...CURVE) });
 export const come = arrive(), rise = arrive({ translateY: 12 }), /** Only when there is something to wait for. */ late = arrive(undefined, 150);
 // rtl-ok: a physical shift; what comes next in Hebrew arrives from the left
 const next = arrive({ translateX: -18 }), back = arrive({ translateX: 18 });
 
-/** Coming and going of a small thing over a picture. */
-export const COME = FadeIn.duration(MS.swap).easing(SOFT), GO = FadeOut.duration(MS.out);
-/** The same, from a little below. */
-export const RISE = new Keyframe({ 0: { opacity: 0, transform: [{ translateY: 12 }] }, 100: { opacity: 1, transform: [{ translateY: 0 }], easing: SOFT } }).duration(MS.swap);
+/** Leaving. */
+export const GO = FadeOut.duration(MS.out);
 
 /** One content instead of another, in the same place. at: its place in the row of choices, so it arrives from its own side. The first content is simply there. */
 export function Swap({ view, at = 0, style, children }: { view: string | number; at?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {

@@ -4,7 +4,7 @@ import type { EventLink } from '../streaming/events';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { COME, GO, MS, RISE, SOFT, soft } from '../ui/motion';
+import { come, GO, MS, rise, SOFT, soft } from '../ui/motion';
 import { Pic } from '../ui/Pic';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -71,7 +71,7 @@ export function Player({ src, image, onError, onReport, onSee, keepSize = false,
   const grow = <Press label={big ? 'הקטנה' : 'הגדלה למסך מלא'} onPress={() => { setSize(big ? 'in' : 'full'); setTouch((n) => n + 1); }} style={s.tool}>{big ? <Small size={22} /> : <Full size={22} />}</Press>;
   const options = menu === 'rate' ? RATES.map((r) => ({ t: `${r}x`, on: r === rate, go: () => { tell('rate', r); setRate(r); } })) : menu === 'quality' ? (quality?.list ?? []).map((t, i) => ({ t, on: i === quality?.at, go: () => tell('quality', i) })) : [];
   return (
-    <Animated.View entering={COME} style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]}>
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, come]}>
       <StatusBar style="light" hidden={size !== 'in'} />
       {live ? <Media channel={src.live.channel} url={src.live.url} fill={fill} paused={now.pic && !now.on} muted={mute}
         onFailure={onError} onSurface={() => { onSee?.('surface'); setSurfaceOnly(true); setSeen(true); }} onPicture={muted => {
@@ -110,11 +110,11 @@ export function Player({ src, image, onError, onReport, onSee, keepSize = false,
             </View>
             <View style={[s.mid, LTR]}>
               {live ? null : <IconButton label="עשר שניות אחורה" onPress={() => tell('seek', now.t - 10)}><Back10 size={32} /></IconButton>}
-              {now.wait ? <View style={s.big}>{showVideoLogo(liveMatch) ? <Morph width={56} /> : <T center size={12}>מתחברים לשידור</T>}</View> : <Press label={now.on ? 'השהיה' : 'ניגון'} onPress={() => tell(now.on ? 'pause' : 'play')} style={[s.big, s.white]}><Animated.View key={now.on ? 'on' : 'off'} entering={COME}>{now.on ? <Pause size={28} color="#000" /> : <Play size={28} color="#000" />}</Animated.View></Press>}
+              {now.wait ? <View style={s.big}>{showVideoLogo(liveMatch) ? <Morph width={56} /> : <T center size={12}>מתחברים לשידור</T>}</View> : <Press label={now.on ? 'השהיה' : 'ניגון'} onPress={() => tell(now.on ? 'pause' : 'play')} style={[s.big, s.white]}><Animated.View key={now.on ? 'on' : 'off'} style={come}>{now.on ? <Pause size={28} color="#000" /> : <Play size={28} color="#000" />}</Animated.View></Press>}
               {live ? null : <IconButton label="עשר שניות קדימה" onPress={() => tell('seek', now.t + 10)}><Next10 size={32} /></IconButton>}
             </View>
             <View>
-              {menu ? <Animated.View key={menu} entering={RISE} exiting={GO} style={s.menu}>{options.map((o) => <Press key={o.t} label={o.t} selected={o.on} onPress={() => { o.go(); setMenu(null); }} style={s.pick}><View style={[s.pill, o.on && { backgroundColor: '#fff' }]}><T size={13} w={600} color={o.on ? '#000' : '#fff'}>{/[א-ת]/.test(o.t) ? o.t : ltr(o.t)}</T></View></Press>)}</Animated.View> : null}
+              {menu ? <Animated.View key={menu} exiting={GO} style={[s.menu, rise]}>{options.map((o) => <Press key={o.t} label={o.t} selected={o.on} onPress={() => { o.go(); setMenu(null); }} style={s.pick}><View style={[s.pill, o.on && { backgroundColor: '#fff' }]}><T size={13} w={600} color={o.on ? '#000' : '#fff'}>{/[א-ת]/.test(o.t) ? o.t : ltr(o.t)}</T></View></Press>)}</Animated.View> : null}
               <View style={[s.foot, LTR]}>
                 {grow}{live ? <View style={[s.row, {flex:1,gap:6}]}><View style={s.liveDot} /><T size={12} w={700}>שידור חי</T><T numberOfLines={1} style={{flexShrink:1}} size={11}>{src.live.name}</T></View> : <><T size={12}>{ltr(clock(at))}</T><Seek at={at} all={now.d} onDrag={setDrag} onDone={(t) => { setDrag(null); setNow({ ...now, t }); tell('seek', t); }} /><T size={12}>{ltr(clock(now.d))}</T></>}
                 <View style={s.tools}>
