@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { channelEntry, channelMessage, channelSources, selectChannel, retryDelay, stationPage } from '../src/streaming/channels.ts';
+import { listedChannel, channelEntry, channelMessage, channelSources, selectChannel, retryDelay, stationPage } from '../src/streaming/channels.ts';
 test('channel selection never substitutes another station',()=>{
   for(const id of ['s1','s2','s3','s4','s5','m5','p5','st','l5','g5','on','o2']){
     const sources=channelSources(id);
@@ -95,4 +95,13 @@ test('Sport 5 opens the station route and observes the existing player without s
   const doc={readyState:'loading',querySelector:()=>({classList:{contains:(c:string)=>c==='active'},click:()=>assert.fail('unexpected second click')})};
   run({href},doc,win);run({href},doc,win);
   assert.equal(started,1);
+});
+
+test('Ness Ziona vs Holon can open the listed 5 Plus station without a direct event feed', () => {
+  const plus = { id: 'p5', name: '5 פלוס' };
+  assert.equal(listedChannel(true, [{id:'eu'}, plus]), plus);
+  assert.equal(channelSources(plus.id)[0]?.channel, 'sport5-plus');
+  assert.equal(listedChannel(false, [plus]), undefined);
+  assert.equal(listedChannel(true, []), undefined);
+  assert.equal(listedChannel(true, [{id:'eu'}]), undefined);
 });

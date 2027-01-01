@@ -21,6 +21,7 @@ import { router, useIsFocused } from 'expo-router';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import type { Game } from '../api/types';
 import { useLive } from '../api/useLive';
+import { listedChannel } from '../streaming/channels';
 import { gameChannels } from '../data/channels';
 import { until } from '../lib/day';
 import { isDone, isLive, isPre } from '../lib/game';
@@ -150,7 +151,13 @@ function LiveStage({ g, live, film, onPlaying, officialBusy, officialFailed, onR
       setActive(current => current === active ? { ...active, plan: next, allowed: trusted } : current);
   }, [active, focused, plan, allowed]);
   const {data} = existing;
-  const size = useSize(), pad = useSafeAreaInsets(), win = useWindowDimensions(), c = gameChannels(g)[0];
+  const size = useSize(), pad = useSafeAreaInsets(), win = useWindowDimensions();
+  const listed = gameChannels(g), station = listedChannel(live, listed), c = station ?? listed[0];
+  const openStation = () => {
+    if (!station) return;
+    again.cancel();
+    router.push({ pathname: '/channel', params: { id: station.id } });
+  };
   const official = officialSource(g);
   const busy = existing.busy || officialBusy || !inApp || !server || film === undefined && !officialFailed;
   // Coming back by itself is only for official and licensed sources, asked again each time.
@@ -219,11 +226,18 @@ function LiveStage({ g, live, film, onPlaying, officialBusy, officialFailed, onR
       : plan.sources.length ? <>
         <Press label="שידור חי" onPress={play} style={s.play}><Play size={30} color="#000" /></Press>
         <View style={s.low}><T size={12}>שידור חי</T></View>
+      </> : station ? <>
+        <Press label={`צפייה בערוץ ${station.name}`} onPress={openStation} style={s.play}><Play size={30} color="#000" /></Press>
+        <View style={s.low}>
+          <T size={12}>{`לפי הלוח · ${station.name}`}</T>
+          {!busy ? <Press label="בדיקה חוזרת" onPress={retry} slop={8}><T size={12} color={C.blue}>בדיקה חוזרת</T></Press> : null}
+        </View>
       </> : busy ? <State compact mood="search" title="מחפשים את השידור" />
         : <State compact showLogo={false} mood="link" title={plan.empty === 'unauthorized' ? 'נדרשת התחברות לספק' : officialFailed ? 'בדיקת השידור לא הצליחה' : 'לא נמצא שידור למשחק'} note={official ? 'אפשר לבדוק זמינות אצל המשדר הרשמי למטה' : 'התאמה בלוח אינה אישור לווידאו'}
             action={{ label: 'בדיקה חוזרת', onPress: retry }} />}
-      <View pointerEvents="none" style={s.top}>
-        {c ? <ChannelChip c={c} h={26} /> : <View />}
+      <View pointerEvents="box-none" style={s.top}>
+        {station && !showing ? <Press label={`פתיחת ערוץ ${station.name}`} onPress={openStation} slop={8}><ChannelChip c={station} h={26} /></Press>
+          : c ? <ChannelChip c={c} h={26} /> : <View />}
         {live && !broke ? <View style={s.live}><View style={s.dot} /><T size={11} w={700}>שידור חי</T></View> : null}
       </View>
       {broke ? <View style={[s.close, { top: size === 'in' ? 8 : pad.top + 8 }]}><IconButton label="סגירת השידור" onPress={() => stop()}><Close size={22} /></IconButton></View> : null}

@@ -79,3 +79,8 @@ export function channelMessage(url: string, channel: string, sender: string) {
   const page = sender.split('#')[0];
   return page === url.slice(0,-1) || page === url || page === station;
 }
+
+// Only offer a station explicitly listed for this live game and configured in the player.
+export function listedChannel<T extends {id:string}>(live: boolean, listed: readonly T[]) {
+  return live ? listed.find(c => channelSources(c.id).length > 0) : undefined;
+}
