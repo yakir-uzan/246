@@ -138,3 +138,59 @@ test('native fullscreen detaching a playing element does not trigger false failo
   for(let i=0;i<50;i++) tick();
   assert.deepEqual(messages,['playing']);
 });
+
+for (const kind of ['video', 'iframe']) test('recenter the same channel ' + kind + ' after layout changes and fullscreen', () => {
+  let tick = () => {}, top = 15, moves = 0;
+  const messages: string[] = [];
+  const media = {
+    paused: true,
+    getBoundingClientRect: () => ({ width: 320, height: 180, top }),
+    scrollIntoView(options: unknown) {
+      assert.deepEqual(options, {block:'center', inline:'nearest', behavior:'instant'});
+      moves++;
+      top = 15;
+    },
+  };
+  const doc = {
+    fullscreenElement: false,
+    querySelectorAll: (selector: string) => selector === kind ? [media] : [],
+  };
+  new Function('window','document','setInterval',observePlayer)(
+    {__selected246:true, innerHeight:210, ReactNativeWebView:{postMessage:(m:string)=>messages.push(m)}},
+    doc, (fn:()=>void)=>{tick=fn;return 1});
+  top = -100;
+  tick();
+  assert.equal(moves, 1);
+  doc.fullscreenElement = true;
+  top = 80;
+  tick();
+  assert.equal(moves, 1);
+  doc.fullscreenElement = false;
+  tick();
+  tick();
+  assert.equal(moves, 2);
+  assert.deepEqual(messages, kind === 'iframe' ? ['surface'] : []);
+});
+
+test('slow channel still centers and reports recovery after the startup stall', () => {
+  let tick = () => {}, top = 0;
+  const messages: string[] = [];
+  const media = {
+    paused:false, readyState:0, currentTime:0, videoWidth:640, videoHeight:360,
+    getBoundingClientRect: () => ({width:320,height:180,top}),
+    scrollIntoView() { top=0; },
+  };
+  const style = {touchAction:''};
+  new Function('window','document','setInterval','clearInterval',observePlayer)(
+    {__selected246:true, innerHeight:180, ReactNativeWebView:{postMessage:(m:string)=>messages.push(m)}},
+    {documentElement:{style},querySelectorAll:()=>[media]},
+    (fn:()=>void)=>{tick=fn;return 1},()=>{tick=()=>{};});
+  for(let i=0;i<60;i++) tick();
+  assert.equal(style.touchAction,'pan-x pinch-zoom');
+  top=-120;
+  media.currentTime=1;
+  media.readyState=3;
+  tick();
+  assert.equal(top,0);
+  assert.deepEqual(messages,['stalled','playing']);
+});

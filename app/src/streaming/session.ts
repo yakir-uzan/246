@@ -33,6 +33,9 @@ export function providerSignal(message: string, visible: boolean, confirmed: boo
 export const observePlayer = `(function(){
   if(window.__matchView)return;
   window.__matchView=true;
+  if(window.__selected246&&document.documentElement){
+    document.documentElement.style.touchAction='pan-x pinch-zoom';
+  }
   var target=null,started=false,requested=false,previous=-1,stall=0,surface=false;
   function send(status){window.ReactNativeWebView.postMessage(status)}
   function find(){
@@ -63,17 +66,27 @@ export const observePlayer = `(function(){
     if(paused&&!target.paused)target.pause();
     if(!paused&&target.paused)play(target);
   };
+  // Channel pages can move the same player after selection, rotation or fullscreen.
+  function centerChannel(el){
+    if(!window.__selected246||document.hidden||document.fullscreenElement||document.webkitFullscreenElement)return;
+    var r=el.getBoundingClientRect();
+    if(Math.abs(r.top+(r.height-window.innerHeight)/2)>3){
+      el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+    }
+  }
   function poll(){
     var v=find();
     if(!v){
       // A cross-origin embedded player is opaque to the parent document. Show
       // its own surface without claiming that a video frame has rendered.
-      if(!surface){
+      if(!surface||window.__selected246){
         var frames=document.querySelectorAll('iframe');
         for(var i=0;i<frames.length;i++){
           var f=frames[i],r=f.getBoundingClientRect();
           if(!f.hidden&&r.width>=150&&r.height>=80){
-            surface=true;send('surface');break;
+            centerChannel(f);
+            if(!surface){surface=true;send('surface')}
+            break;
           }
         }
       }
@@ -82,9 +95,10 @@ export const observePlayer = `(function(){
       stall=0;
       return
     }
+    centerChannel(v);
     if(target!==v){
       target=v;started=false;previous=-1;stall=0;requested=false;
-      v.scrollIntoView({block:'center',inline:'nearest'});
+      if(!window.__selected246)v.scrollIntoView({block:'center',inline:'nearest'});
     }
     if(v.error){clearInterval(timer);send('media-error');return}
     if(!v.paused)requested=true;
@@ -97,7 +111,11 @@ export const observePlayer = `(function(){
     if(v.readyState>=2&&v.videoWidth>0&&v.videoHeight>0&&previous>=0&&v.currentTime>previous){
       if(!started)send(v.muted?'playing-muted':'playing');
       started=true;stall=0;
-    }else if(++stall>=40){clearInterval(timer);send('stalled')}
+    }else if(++stall===40){
+      // An unconfirmed channel stays visible during a slow start. Keep its alignment alive.
+      if(!window.__selected246||started)clearInterval(timer);
+      send('stalled');
+    }
     previous=v.currentTime
   }
   var timer=setInterval(poll,500);poll()
