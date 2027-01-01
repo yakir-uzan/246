@@ -19,8 +19,8 @@ function Arrive({ id, children }: { id: string; children: ReactNode }) {
 /** The bar at the bottom steps aside while a list goes down; the phone's own strip under it stays. */
 function Nav(p: BottomTabBarProps) {
   const { bottom } = p.insets;
-  const tall = useAnimatedStyle(() => ({ height: bottom + BAR * navShown.value }));
-  return <Animated.View style={[a.nav, tall]}><BottomTabBar {...p} /></Animated.View>;
+  const tall = useAnimatedStyle(() => ({ height: bottom + BAR * navShown.value })), seen = useAnimatedStyle(() => ({ opacity: navShown.value }));
+  return <Animated.View style={[a.nav, tall]}><Animated.View style={seen}><BottomTabBar {...p} /></Animated.View></Animated.View>;
 }
 const BAR = 56;
 const a = StyleSheet.create({ fill: { flex: 1 }, nav: { overflow: 'hidden', backgroundColor: C.card } });
