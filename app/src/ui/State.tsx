@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { StyleSheet, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { AGAIN, forget, onExit, waiting } from '../lib/exit';
 import { onNet, isOnline, useOnline } from '../lib/net';
 import { Press } from './kit';
 import { Morph, type Mood } from './Morph';
-import { GO, MS, RISE, SOFT } from './motion';
+import { come, GO, late, rise } from './motion';
 import { T } from './T';
 import { C } from './theme';
 
@@ -23,7 +23,7 @@ type Props = {
 /** Everything that is not content - loading, waiting, empty, no connection - speaks in the digits of the logo. */
 export function State({ busy, down, mood, title, note, onRetry, action, compact, showLogo = true }: Props) {
   const focused = useIsFocused();
-  const online = useOnline(), [slow, setSlow] = useState(false), retry = useRef(onRetry);
+  const online = useOnline(), [slow, setSlow] = useState(false), [arrival] = useState(busy ? late : come), retry = useRef(onRetry);
   retry.current = onRetry;
   useEffect(() => { if (!busy) return; const t = setTimeout(() => setSlow(true), 5000); return () => { clearTimeout(t); setSlow(false); }; }, [busy]);
   useEffect(() => { if (!down) return; tell(1); const off = onNet(() => { if (isOnline()) retry.current?.(); }); return () => { off(); tell(-1); }; }, [down]);
@@ -33,7 +33,7 @@ export function State({ busy, down, mood, title, note, onRetry, action, compact,
   const sub = off ? 'זה ייטען לבד כשהיא תחזור' : down || busy ? undefined : note;
   const act = action ?? (onRetry && !busy ? { label: 'לנסות שוב', onPress: onRetry } : undefined);
   return (
-    <Animated.View entering={FadeIn.delay(busy ? 150 : 0).duration(MS.swap).easing(SOFT)} accessible={!act} accessibilityRole={busy ? 'progressbar' : undefined} accessibilityLabel={act ? undefined : [head ?? 'טוען', sub].filter(Boolean).join(', ')} accessibilityLiveRegion="polite" style={compact ? s.compact : s.state}>
+    <Animated.View accessible={!act} accessibilityRole={busy ? 'progressbar' : undefined} accessibilityLabel={act ? undefined : [head ?? 'טוען', sub].filter(Boolean).join(', ')} accessibilityLiveRegion="polite" style={[compact ? s.compact : s.state, arrival]}>
       {showLogo ? <Morph mood={m} width={compact ? 118 : 138} front={focused} /> : null}
       {head ? <View style={s.words}><T size={compact ? 13 : 14.5} w={500} center>{head}</T>{sub ? <T size={11} color={C.dim} center>{sub}</T> : null}</View> : null}
       {act ? <Press onPress={act.onPress} style={s.act}><T w={500}>{act.label}</T></Press> : null}
@@ -61,7 +61,7 @@ export function Pill() {
   useEffect(() => { if (!leaving) return; const t = setTimeout(forget, AGAIN); return () => clearTimeout(t); }, [leaving]);
   if (!leaving && (online ? !back : quiet)) return null;
   return (
-    <Animated.View key={leaving ? 'leave' : online ? 'back' : 'off'} pointerEvents="none" entering={RISE} exiting={GO} accessibilityLiveRegion="polite" style={[s.pill, { bottom: bottom + 74 }]}>
+    <Animated.View key={leaving ? 'leave' : online ? 'back' : 'off'} pointerEvents="none" exiting={GO} accessibilityLiveRegion="polite" style={[s.pill, { bottom: bottom + 74 }, rise]}>
       {leaving ? null : <Morph mood={online ? undefined : 'offline'} width={46} />}<T size={12} w={500}>{leaving ? 'לחיצה נוספת תסגור את האפליקציה' : online ? 'הקליטה חזרה' : 'אין קליטה, מוצג המידע האחרון'}</T>
     </Animated.View>
   );

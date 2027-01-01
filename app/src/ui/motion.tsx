@@ -9,19 +9,22 @@ export const SOFT = Easing.bezier(...CURVE);
 /** For a style that changes with the state: names what moves, the rest is the same everywhere. */
 export const soft = (what: ('opacity' | 'transform' | 'backgroundColor' | 'borderColor')[], ms: number = MS.swap) => ({ transitionProperty: what, transitionDuration: ms, transitionTimingFunction: cubicBezier(...CURVE) });
 
-/** Coming and going of one thing in its place. */
-export const COME = FadeIn.duration(MS.swap).easing(SOFT), GO = FadeOut.duration(MS.out);
-const slide = (axis: 'translateX' | 'translateY', by: number) => new Keyframe({ 0: { opacity: 0, transform: [{ [axis]: by }] }, 100: { opacity: 1, transform: [{ [axis]: 0 }], easing: SOFT } } as ConstructorParameters<typeof Keyframe>[0]).duration(MS.swap);
-/** The same, from a little below. */
-export const RISE = slide('translateY', 12);
+/** Arrivals, as a style: the content itself is fully there, and the movement only passes over it. `entering` hides the content first and now and then never shows it (seen on a phone after swipes), so whole parts of a screen arrive only this way. */
+const arrive = (by: { translateX: number } | { translateY: number } = { translateY: 0 }, wait = 0) => ({ animationName: { from: { opacity: 0, transform: [by] }, to: { opacity: 1, transform: ['translateX' in by ? { translateX: 0 } : { translateY: 0 }] } }, animationDuration: MS.swap, animationDelay: wait, animationFillMode: 'backwards' as const, animationTimingFunction: cubicBezier(...CURVE) });
+export const come = arrive(), rise = arrive({ translateY: 12 }), /** Only when there is something to wait for. */ late = arrive(undefined, 150);
 // rtl-ok: a physical shift; what comes next in Hebrew arrives from the left
-const NEXT = slide('translateX', -18), BACK = slide('translateX', 18);
+const next = arrive({ translateX: -18 }), back = arrive({ translateX: 18 });
+
+/** Coming and going of a small thing over a picture. */
+export const COME = FadeIn.duration(MS.swap).easing(SOFT), GO = FadeOut.duration(MS.out);
+/** The same, from a little below. */
+export const RISE = new Keyframe({ 0: { opacity: 0, transform: [{ translateY: 12 }] }, 100: { opacity: 1, transform: [{ translateY: 0 }], easing: SOFT } }).duration(MS.swap);
 
 /** One content instead of another, in the same place. at: its place in the row of choices, so it arrives from its own side. The first content is simply there. */
 export function Swap({ view, at = 0, style, children }: { view: string | number; at?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
-  const was = useRef<{ view: string | number; at: number; enter?: typeof NEXT | typeof COME }>({ view, at }).current;
-  if (was.view !== view) { was.enter = at === was.at ? COME : at > was.at ? NEXT : BACK; was.view = view; was.at = at; }
-  return <Animated.View key={view} entering={was.enter} style={style}>{children}</Animated.View>;
+  const was = useRef<{ view: string | number; at: number; enter?: typeof come }>({ view, at }).current;
+  if (was.view !== view) { was.enter = at === was.at ? come : at > was.at ? next : back; was.view = view; was.at = at; }
+  return <Animated.View key={view} style={[style, was.enter]}>{children}</Animated.View>;
 }
 
 /** A part that opens and closes in its place, and pushes what is under it gently. now: another look of the same open part, with another height. */

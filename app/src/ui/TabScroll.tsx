@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { COME, Swap } from './motion';
+import { come, Swap } from './motion';
 import { Swipe } from './Swipe';
 
 /** A page with a head that scrolls away, a bar that stays, and tabs. Changing the tab keeps the head's place but starts the tab from its top.
@@ -31,7 +31,7 @@ export function TabScroll({ tab, keys, onTab, at, head, bar, children, roof = '#
         <Animated.View style={stick === undefined ? undefined : [{ zIndex: 1 }, pinned]}>{bar}</Animated.View>
         <View style={full ? s.off : undefined}><Swipe keys={keys} value={tab} onChange={onTab} style={s.page}><Swap view={tab} at={at}>{children}</Swap></Swipe></View>
       </ScrollView>
-      {mini && gone && !full ? <Animated.View entering={COME} style={[s.mini, { top }]}>{mini}</Animated.View> : null}
+      {mini && gone && !full ? <Animated.View style={[s.mini, { top }, come]}>{mini}</Animated.View> : null}
     </View>
   );
 }

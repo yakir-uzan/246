@@ -9,7 +9,7 @@ import { openLeague, openPlayer, openTeam } from '../../src/ui/games';
 import { Crest, Face, IconButton, LeagueMark, Pills, Press } from '../../src/ui/kit';
 import { Ball, Basket, BellFull, Close, Down, Plus, Search, Star } from '../../src/ui/Icon';
 import Animated from 'react-native-reanimated';
-import { COME, Fold, GO, RISE, Swap, Turn } from '../../src/ui/motion';
+import { come, Fold, GO, rise, Swap, Turn } from '../../src/ui/motion';
 import { useRoof } from '../../src/ui/roof';
 import { Swipe } from '../../src/ui/Swipe';
 import { TopBar } from '../../src/ui/TopBar';
@@ -48,7 +48,7 @@ function Tile({ w, color, name, sport, fav, live, edit, onPress, onLong, childre
       <View style={s.sport}><Sport size={14} /></View>
       <View style={s.pic}>{children}</View>
       <T size={12} lh={15} center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ maxWidth: '100%' }}>{name}</T>
-      {edit ? <Animated.View entering={COME} exiting={GO} style={s.remove}><Close size={14} color="#fff" sw={2.4} /></Animated.View> : null}
+      {edit ? <Animated.View exiting={GO} style={[s.remove, come]}><Close size={14} color="#fff" sw={2.4} /></Animated.View> : null}
     </Press>
   );
 }
@@ -137,7 +137,7 @@ export default function Picks() {
         {show('players') ? <><Head title="השחקנים שלי" count={mine.players.length} {...fold('players')} /><Fold open={!shut.players}><View style={s.grid}><AddTile w={w} />{mine.players.map(player)}</View></Fold></> : null}
       </Swap></ScrollView></Swipe>
       {undo ? (
-        <Animated.View entering={RISE} exiting={GO} style={s.undo}>
+        <Animated.View exiting={GO} style={[s.undo, rise]}>
           <T size={12} style={{ flex: 1 }} numberOfLines={1}>{undo.text}</T>
           <Press onPress={() => { clearTimeout(timer.current); undo.run(); setUndo(null); }} label="ביטול" style={s.undoBtn}><T size={12.5} w={600} color={C.blue}>ביטול</T></Press>
         </Animated.View>

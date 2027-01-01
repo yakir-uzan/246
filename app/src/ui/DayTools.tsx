@@ -4,7 +4,7 @@ import { dayName } from '../lib/day';
 import { Down, Up } from './Icon';
 import { IconButton, Press } from './kit';
 import Animated from 'react-native-reanimated';
-import { COME, GO, soft } from './motion';
+import { come, GO, soft } from './motion';
 import { T } from './T';
 import { C } from './theme';
 
@@ -28,7 +28,7 @@ export const DayBreak = ({ day, total }: { day: Date; total: number }) => (
 /** Back to today, from any other day. At the far side of the top, beside the title of the part that is held there. */
 export const TodayButton = ({ day, onPress }: { day: Date; onPress: () => void }) => {
   const Arrow = day > new Date() ? Up : Down;
-  return <Animated.View entering={COME} exiting={GO} pointerEvents="box-none" style={s.todayBox}><Press label="חזרה להיום" slop={11} onPress={onPress} style={s.today}><T size={13.5} lh={18}>היום</T><Arrow size={13} /></Press></Animated.View>;
+  return <Animated.View exiting={GO} pointerEvents="box-none" style={[s.todayBox, come]}><Press label="חזרה להיום" slop={11} onPress={onPress} style={s.today}><T size={13.5} lh={18}>היום</T><Arrow size={13} /></Press></Animated.View>;
 };
 const s = StyleSheet.create({
   cal: { width: 20, height: 20 }, calN: { position: 'absolute', start: 0, end: 0, top: 5.500, textAlign: 'center' },
