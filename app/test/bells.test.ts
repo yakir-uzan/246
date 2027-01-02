@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bells, readOff, type Ring } from '../src/lib/bells.ts';
+import { after, bells, gameOf, readOff, type Ring } from '../src/lib/bells.ts';
 import type { Next } from '../src/lib/morning.ts';
 
 const now = new Date(2027, 0, 1, 12), at = (h: number, m = 0, d = 1) => new Date(2027, 0, d, h, m);
@@ -12,3 +12,12 @@ test('each kind is turned off by itself', () => { assert.deepEqual(run([g(5, 1, 
 test('five minutes before the start only the start is left; a game that began is silent', () => { assert.deepEqual(run([g(5, 1, 9, at(12, 5))]), ['start-5 12:5']); assert.deepEqual(run([g(5, 1, 9, at(11))]), []); });
 test('the same game once, and nothing beyond a week', () => { const x = g(5, 1, 9, at(20)); assert.equal(run([x, x]).length, 2); assert.deepEqual(run([g(5, 1, 9, at(20, 0, 20))]), []); });
 test('what was turned off is read back, and a broken note turns nothing off', () => { assert.deepEqual(readOff('["recap","start","x"]'), ['start', 'recap']); assert.deepEqual(readOff(null), []); assert.deepEqual(readOff('{'), []); });
+test('the words hold the hour, so a late ring is still true', () => assert.deepEqual(bells([g(5, 1, 9, at(20))], [1], [], () => true, now).map((b) => b.body), ['מתחיל ב-20:00', 'המשחק מתחיל, 20:00']));
+test('a ring is taken down when it is no longer true, and a game that was called off is told', () => {
+  const on = ['game-5', 'start-5', 'game-6', 'morning-2027-01-02'], x = (statusGroup: number, statusText = '') => after({ id: 5, statusGroup, statusText }, on);
+  assert.deepEqual(x(2), { drop: [], word: null });
+  assert.deepEqual(x(3), { drop: ['game-5'], word: null });
+  assert.deepEqual(x(4, 'הסתיים'), { drop: ['game-5', 'start-5'], word: null });
+  assert.deepEqual(x(4, 'נדחה'), { drop: ['game-5', 'start-5'], word: 'המשחק נדחה' });
+});
+test('only the rings of a game lead to a game', () => assert.deepEqual(['game-5', 'start-7', 'off-5', 'morning-2027-01-02', '5-live'].map(gameOf), [5, 7, null, null, null]));
